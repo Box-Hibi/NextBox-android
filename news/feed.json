@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "id": "1797710635473",
+      "date": "2026-12-19",
+      "title": "Gracias por probar la app",
+      "body": "Cualquier error o problemas con la aplicación reportar a discord, en ajustes podrán encontrar el servidor de discord"
+    },
+    {
       "id": "1797710079412",
       "date": "2026-12-19",
       "title": "Nextbox 2.0.0",
