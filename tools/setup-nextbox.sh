@@ -58,7 +58,22 @@ if [[ "${1:-}" != --solo-firma ]]; then
     [[ "$project" =~ ^nextbox-[a-f0-9]{12}$ ]]
     fb projects:list --json > projects.json
     if ! jq -e --arg id "$project" '.result[]|select(.projectId==$id)' projects.json >/dev/null; then
-        fb projects:create "$project" --display-name Nextbox --non-interactive
+        echo "Proyecto de Nextbox: $project"
+        if gcloud projects describe "$project" --format='value(projectId)' > cloud-id 2>/dev/null && grep -Fxq "$project" cloud-id; then
+            operation=projects:addfirebase
+            args=()
+        else
+            operation=projects:create
+            args=(--display-name Nextbox)
+        fi
+        if ! fb "$operation" "$project" "${args[@]}" --non-interactive; then
+            echo 'No se pudo activar Firebase. Revisa las condiciones con tu cuenta en https://console.firebase.google.com/'
+            echo 'Diagnóstico sin credenciales:'
+            if [[ -f firebase-debug.log ]]; then
+                grep -Eo 'PERMISSION_DENIED|FAILED_PRECONDITION|RESOURCE_EXHAUSTED|ALREADY_EXISTS|UNAUTHENTICATED|NOT_FOUND|SERVICE_DISABLED|TERMS_OF_SERVICE|[Tt]erms of [Ss]ervice|HTTP Error: [0-9]{3}' firebase-debug.log | sort -u || true
+            fi
+            exit 1
+        fi
     fi
     fb apps:list ANDROID --project "$project" --json > apps.json
     app=$(jq -r --arg pkg "$pkg" '[.result[]|select(.packageName==$pkg or .displayName=="Nextbox")][0].appId // empty' apps.json)
