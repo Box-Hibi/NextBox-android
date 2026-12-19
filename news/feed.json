@@ -1,1 +1,16 @@
-{"items":[]}
+{
+  "items": [
+    {
+      "id": "1797710079412",
+      "date": "2026-12-19",
+      "title": "Nextbox 2.0.0",
+      "body": "Ya puedes descargar Nextbox 2.0.0 desde la bandeja de avisos. Android te pedirá confirmar la instalación."
+    }
+  ],
+  "release": {
+    "version": "2.0.0",
+    "code": 13,
+    "sha256": "12ac40003a848e3a08434047ffca6ff071d62ba61946de45a800a771c4489f2c",
+    "patch": false
+  }
+}
