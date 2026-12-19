@@ -117,13 +117,19 @@ if [[ "${1:-}" != --solo-firma ]]; then
       --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
       --attribute-condition="$conditions"
     path="projects/$number/locations/global/workloadIdentityPools/$pool"
-    wait_for_iam gcloud iam service-accounts add-iam-policy-binding "$account" --project "$project" \
-      --role=roles/iam.workloadIdentityUser --member="principalSet://iam.googleapis.com/$path/attribute.repository_id/$repo_id" >/dev/null
     gh secret set NEXTBOX_GOOGLE_SERVICES -R "$repo" < google-services.json
-    gh variable set FCM_ACCOUNT -R "$repo" --body "$account"
-    gh variable set WIF_PROVIDER -R "$repo" --body "$path/providers/github"
     gh variable set FIREBASE_PROJECT -R "$repo" --body "$project"
+    if wait_for_iam gcloud iam service-accounts add-iam-policy-binding "$account" --project "$project" \
+      --role=roles/iam.workloadIdentityUser --member="principalSet://iam.googleapis.com/$path/attribute.repository_id/$repo_id" >/dev/null; then
+        gh variable set FCM_ACCOUNT -R "$repo" --body "$account"
+        gh variable set WIF_PROVIDER -R "$repo" --body "$path/providers/github"
+        echo 'Permiso para enviar avisos concedido.'
+    else
+        echo 'Envío inmediato desde GitHub pendiente de autorización IAM. La bandeja periódica sigue disponible.' >&2
+        if [[ "${1:-}" != --publicar ]]; then exit 1; fi
+    fi
     echo "Firebase configurado en https://console.firebase.google.com/project/$project/overview"
 fi
+if [[ "${1:-}" == --solo-avisos ]]; then exit 0; fi
 gh workflow run publish.yml -R "$repo" --ref main -f patch=false
 echo "Publicación solicitada. https://github.com/$repo/actions/workflows/publish.yml"

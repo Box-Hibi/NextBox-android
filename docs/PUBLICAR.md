@@ -18,6 +18,8 @@ El archivo de firma queda en `$HOME/.nextbox-release/nextbox.p12` y la contrase�
 
 La clave se guarda como secreto de Actions y la huella pública como variable. El script se bloquea si detecta una firma diferente. Protege la rama principal y limita los permisos de escritura a personas de confianza, especialmente sobre `.github/workflows/`. La firma se ejecuta en una máquina separada del proceso de compilación. La cuenta de envío usa identidad federada y solo admite el repositorio, propietario, flujo y rama configurados.
 
+Si Google deniega el permiso para modificar la política de la cuenta de servicio, usa `bash tools/setup-nextbox.sh --publicar` para continuar con la configuración Android de Firebase y la bandeja periódica. Si el permiso sigue pendiente, el flujo omite los envíos instantáneos. Cuando el administrador resuelva el permiso, ejecuta `bash tools/setup-nextbox.sh --solo-avisos` para completar el envío sin publicar otra APK.
+
 ## Comprobar la APK
 
 Abre [Publicar Nextbox](https://github.com/Box-Hibi/NyxBox/actions/workflows/publish.yml). El proceso se inicia automáticamente al terminar el script. Cuando termine, busca **Nextbox.apk** y **SHA256SUMS.txt** en [Releases](https://github.com/Box-Hibi/NyxBox/releases). El identificador oficial es `io.github.boxhibi.nyxbox`. La prueba utiliza un identificador diferente y conserva su propia biblioteca. En la versión anterior puedes exportar una copia de tus playlists y restaurarla en la nueva. Conserva también tus archivos de música originales.

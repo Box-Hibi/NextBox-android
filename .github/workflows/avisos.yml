@@ -44,7 +44,7 @@ jobs:
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   push:
     needs: notice
-    if: inputs.avisar && vars.FIREBASE_PROJECT != ''
+    if: inputs.avisar && vars.FIREBASE_PROJECT != '' && vars.FCM_ACCOUNT != '' && vars.WIF_PROVIDER != ''
     permissions:
       contents: read
       id-token: write
