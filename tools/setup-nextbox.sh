@@ -89,7 +89,20 @@ if [[ "${1:-}" != --solo-firma ]]; then
     if ! gcloud iam service-accounts describe "$account" --project "$project" >/dev/null 2>&1; then
         gcloud iam service-accounts create nextbox-notices --display-name="Nextbox FCM" --project "$project"
     fi
-    gcloud projects add-iam-policy-binding "$project" --member="serviceAccount:$account" --role=roles/firebasecloudmessaging.admin --condition=None --quiet >/dev/null
+    wait_for_iam(){
+        local delay
+        for delay in 2 4 8 16 32 45; do
+            if "$@" 2>"$temp/iam.err"; then return 0; fi
+            if ! grep -Eqi 'does not exist|not found|NOT_FOUND|please retry|ABORTED|temporarily unavailable' "$temp/iam.err"; then
+                cat "$temp/iam.err" >&2
+                return 1
+            fi
+            echo "Google aún está registrando los permisos. Nuevo intento en $delay segundos…" >&2
+            sleep "$delay"
+        done
+        "$@"
+    }
+    wait_for_iam gcloud projects add-iam-policy-binding "$project" --member="serviceAccount:$account" --role=roles/firebasecloudmessaging.admin --condition=None --quiet >/dev/null
     pool=nextbox-github
     scope=(--location=global --project="$project")
     if ! gcloud iam workload-identity-pools describe "$pool" "${scope[@]}" >/dev/null 2>&1; then
@@ -99,12 +112,12 @@ if [[ "${1:-}" != --solo-firma ]]; then
     conditions="assertion.repository_id=='$repo_id' && assertion.actor_id=='$user_id' && assertion.ref=='refs/heads/main' && assertion.workflow_ref=='$repo/.github/workflows/avisos.yml@refs/heads/main' && assertion.event_name=='workflow_dispatch'"
     cmd=create-oidc
     if gcloud iam workload-identity-pools providers describe github "${flags[@]}" >/dev/null 2>&1; then cmd=update-oidc; fi
-    gcloud iam workload-identity-pools providers "$cmd" github "${flags[@]}" \
+    wait_for_iam gcloud iam workload-identity-pools providers "$cmd" github "${flags[@]}" \
       --issuer-uri=https://token.actions.githubusercontent.com \
       --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
       --attribute-condition="$conditions"
     path="projects/$number/locations/global/workloadIdentityPools/$pool"
-    gcloud iam service-accounts add-iam-policy-binding "$account" --project "$project" \
+    wait_for_iam gcloud iam service-accounts add-iam-policy-binding "$account" --project "$project" \
       --role=roles/iam.workloadIdentityUser --member="principalSet://iam.googleapis.com/$path/attribute.repository_id/$repo_id" >/dev/null
     gh secret set NEXTBOX_GOOGLE_SERVICES -R "$repo" < google-services.json
     gh variable set FCM_ACCOUNT -R "$repo" --body "$account"
