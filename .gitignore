@@ -15,3 +15,7 @@ captures/
 .DS_Store
 node_modules/
 /app/local/
+*.p12
+*.pfx
+**/google-services.json
+*.password

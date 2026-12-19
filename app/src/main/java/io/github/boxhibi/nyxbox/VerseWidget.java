@@ -27,7 +27,7 @@ public final class VerseWidget extends AppWidgetProvider {
             Intent cmd=new Intent(c,Deck.class).setAction("nyx.control").putExtra("key",Deck.widgetKey(c)).putExtra("cmd",keys[i]);
             view.setOnClickPendingIntent(controls[i],PendingIntent.getService(c,201+i,cmd,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
         }
-        view.setTextViewText(R.id.title,"NyxBox");
+        view.setTextViewText(R.id.title,"Nextbox");
         return view;
     }
     static final class Sync implements Runnable {

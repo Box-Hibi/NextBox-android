@@ -7,7 +7,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: nyxbox-${{ github.ref }}-${{ startsWith(github.event.head_commit.message, 'test(ui):') }}
+  group: nextbox-v2-${{ github.ref }}-${{ startsWith(github.event.head_commit.message, 'test(ui):') }}
   cancel-in-progress: true
 jobs:
   interface:
@@ -161,3 +161,32 @@ jobs:
           path: regreso.png
           if-no-files-found: ignore
 
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/nyx-2.0' && startsWith(github.event.head_commit.message, 'preview:')
+        with:
+          name: nextbox-tested
+          path: Nextbox-2.0.0-prueba.apk
+          compression-level: 0
+          retention-days: 1
+  preview:
+    if: github.actor == 'Box-Hibi' && github.ref == 'refs/heads/nyx-2.0' && startsWith(github.event.head_commit.message, 'preview:')
+    needs: [android,interface]
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nextbox-tested
+      - name: Publicar APK de prueba
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum Nextbox-2.0.0-prueba.apk > SHA256SUMS.txt
+          gh release create v2.0.0-prueba Nextbox-2.0.0-prueba.apk SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title 'Nextbox 2.0.0 · Prueba para Android' \
+            --notes 'Versión de prueba con firma temporal y paquete separado. Puedes conservar la versión anterior. Incluye precarga, ajustes de caché y volumen, DJ Hibi, biblioteca de Android y bandeja de avisos. La firma definitiva y Firebase se habilitan por separado en la edición oficial. Código y licencia GPL en el repositorio.'

@@ -170,6 +170,30 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 deck.mix.update(new JSONObject().put("level",100));
                 return null;
             });
+            var disk=deck.disk;
+            disk.configure(5,5120);
+            if(disk.limit()!=5120)throw new AssertionError("Límite de caché");
+            for(int i=0;i<10;i++){
+                String id="track"+i,key=id+"|140|demo|1|4096";
+                disk.window(id,java.util.List.of("track"+(i+1),"track"+(i+2),"track"+(i+3)));
+                disk.remember(id,key);
+                var span=Deck.mediaCache.startReadWrite(key,0,4096);
+                try{
+                    int bytes=i==9?1024:4096;
+                    var dest=Deck.mediaCache.startFile(key,0,bytes);
+                    java.nio.file.Files.write(dest.toPath(),new byte[bytes]);
+                    Deck.mediaCache.commitFile(dest,bytes);
+                }finally{Deck.mediaCache.releaseHoleSpan(span);}
+                disk.trim(false);
+            }
+            if(disk.complete("track3")!=null||disk.complete("track4")==null||disk.complete("track8")==null
+                ||disk.complete("track9")!=null||disk.used()!=5*4096+1024)throw new AssertionError("Ventana de caché "+disk.used());
+            disk.trim(true);
+            if(disk.used()!=0)throw new AssertionError("Borrado de caché");
+            disk.configure(5,512);
+            News.merge(app,new JSONArray().put(new JSONObject().put("id","1").put("title","Demo").put("body","Mensaje")),null,true);
+            News.merge(app,new JSONArray(),null,false);
+            if(News.snapshot(app).getJSONArray("items").length()!=1||News.snapshot(app).optBoolean("official"))throw new AssertionError("Mensajes");
             var token=new androidx.media3.session.SessionToken(app,new ComponentName(app,Deck.class));
             var connection=ui(()->new androidx.media3.session.MediaController.Builder(app,token).buildAsync());
             var external=connection.get(12,TimeUnit.SECONDS);

@@ -17,7 +17,7 @@ public final class NowWidget extends AppWidgetProvider {
         var prefs=c.getSharedPreferences("widget",0);
         if(player!=null){
             var meta=player.getMediaMetadata();
-            prefs.edit().putString("title",String.valueOf(meta.title==null?"NyxBox":meta.title))
+            prefs.edit().putString("title",String.valueOf(meta.title==null?"Nextbox":meta.title))
                 .putString("artist",String.valueOf(meta.artist==null?"Mi música":meta.artist)).apply();
         }
         if(art==null&&prefs.contains("image"))art=android.graphics.BitmapFactory.decodeFile(prefs.getString("image",""));
@@ -30,7 +30,7 @@ public final class NowWidget extends AppWidgetProvider {
         var bmp=android.graphics.Bitmap.createBitmap(480,120,android.graphics.Bitmap.Config.ARGB_8888);
         background.setCornerRadius(28);background.setBounds(0,0,480,120);
         background.draw(new android.graphics.Canvas(bmp));view.setImageViewBitmap(R.id.widgetBg,bmp);
-        view.setTextViewText(R.id.title,prefs.getString("title","NyxBox"));
+        view.setTextViewText(R.id.title,prefs.getString("title","Nextbox"));
         view.setTextViewText(R.id.artist,prefs.getString("artist","Abre tu biblioteca"));
         view.setImageViewResource(R.id.toggle,player!=null && player.isPlaying()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
         view.setOnClickPendingIntent(R.id.info,PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE));

@@ -7,11 +7,21 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <queries>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
     </queries>
     <application android:icon="@mipmap/launcher" android:label="${nyxLabel}" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/NyxTheme">
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false"/>
+        <service android:name=".NewsPush" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter>
+        </service>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/updates"/>
+        </provider>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize">
@@ -29,7 +39,7 @@
                 <action android:name="android.media.browse.MediaBrowserService"/>
             </intent-filter>
         </service>
-        <receiver android:name=".NowWidget" android:exported="false" android:label="NyxBox"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/></receiver>
-        <receiver android:name=".VerseWidget" android:exported="false" android:label="NyxBox · Letras"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/verse_info"/></receiver>
+        <receiver android:name=".NowWidget" android:exported="false" android:label="Nextbox"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/></receiver>
+        <receiver android:name=".VerseWidget" android:exported="false" android:label="Nextbox · Letras"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/verse_info"/></receiver>
     </application>
 </manifest>

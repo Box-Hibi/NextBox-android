@@ -27,7 +27,7 @@ final class Mixer {
     }
     void adjust(int delta){
         change(clip(level()+delta));
-        deck.notifyUi("NyxBox · "+level()+" %");
+        deck.notifyUi("Nextbox · "+level()+" %");
     }
     private void change(int value){
         if(gaming)game=value;else normal=value;

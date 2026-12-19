@@ -25,6 +25,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     final PlaylistImport importing=new PlaylistImport(this);
     final Hibi hibi=new Hibi(this);
     final HibiMic mic=new HibiMic(this);
+    final SharedPreferences.OnSharedPreferenceChangeListener newsListener=(p,key)->{
+        if(this.visible&&this.ready&&!"last".equals(key))sendNews();
+    };
+    void sendNews(){try{event("news",News.snapshot(this));}catch(Exception ignored){}}
     private boolean showInbox;
     private void acceptIntent(Intent i){
         if(i!=null&&"io.github.boxhibi.OPEN_INBOX".equals(i.getAction())){
@@ -83,7 +87,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         }
     };
     @Override public void onCreate(Bundle saved){
-        super.onCreate(saved);acceptIntent(getIntent());
+        super.onCreate(saved);acceptIntent(getIntent());News.start(this);
         frame=new FrameLayout(this);
         frame.setBackgroundColor(baseColor);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(baseColor));
@@ -159,7 +163,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);if(showInbox){showInbox=false;event("openInbox",true);}
+            event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -235,7 +239,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             curtain.setImageDrawable(null);
     }
     @Override public void onResume(){
-        super.onResume();visible=true;
+        super.onResume();visible=true;News.prefs(this).registerOnSharedPreferenceChangeListener(newsListener);sendNews();
         if(web!=null)web.onResume();
         if(wasStopped)seen=-1;
         event("foreground",true);
@@ -251,7 +255,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(deck!=null&&!isChangingConfigurations()){deck.backgroundVideo(true);deck.bubble.background(true);}
     }
     @Override public void onPause(){
-        mic.pause();visible=false;retainFrame();event("foreground",false);
+        News.prefs(this).unregisterOnSharedPreferenceChangeListener(newsListener);mic.pause();visible=false;retainFrame();event("foreground",false);
         if(web!=null)web.onPause();
         monitor(watching);main.removeCallbacks(tick);super.onPause();
     }
@@ -309,6 +313,22 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "hibiSettings" -> deck.radio.configure(a);
                         case "stopHibiRadio" -> {mic.cancel();hibi.stopRadio();hibi.finish();}
                         case "cancelHibi" -> {mic.cancel();hibi.stopRadio();hibi.finish();event("hibiStatus","Sesión cancelada");}
+                        case "newsRefresh" -> News.refresh(MainActivity.this);
+                        case "newsOpt" -> {
+                            boolean enable=a.optBoolean("enabled");
+                            if(enable&&Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},News.PERMISSION);
+                            }else if(enable&&!News.permission(MainActivity.this)){
+                                startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));
+                            }else News.opt(MainActivity.this,enable);
+                        }
+                        case "patchOpt" -> {
+                            boolean enabled=a.optBoolean("enabled");
+                            News.prefs(MainActivity.this).edit().putBoolean("patches",enabled).apply();
+                            if(enabled)Updates.schedule(MainActivity.this,false);
+                            else androidx.work.WorkManager.getInstance(MainActivity.this).cancelUniqueWork("nextbox-update");
+                        }
+                        case "updateNow" -> Updates.open(MainActivity.this);
                         case "jsonShare" -> ShareExport.share(MainActivity.this,a);
                         case "meter" -> monitor(a.optBoolean("on"));
                         case "translate" -> translate(a);
@@ -330,7 +350,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "export" -> {
                             export=a.getString("data");
                             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
-                                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"NyxBox.json"),4);
+                                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Nextbox.json"),4);
                         }
                         case "forget" -> {deck.vault.forget(a.getString("id"));event("library",deck.vault.library());}
                         case "share" -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -407,6 +427,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==News.PERMISSION){News.opt(this,News.permission(this));sendNews();}
         if(code==HibiMic.PERMISSION)mic.permission(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);
     }
     @Override protected void onActivityResult(int code,int result,Intent data){

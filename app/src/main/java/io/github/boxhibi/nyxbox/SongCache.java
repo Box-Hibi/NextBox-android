@@ -73,12 +73,24 @@ final class SongCache {
         if(key.equals(keys.put(id,key)))return;
         index.edit().putString("keys",new JSONObject(keys).toString()).apply();
     }
+    long length(String id,String key){
+        long n=ContentMetadata.getContentLength(cache.getContentMetadata(key));
+        if(n<=0&&key.startsWith(id+"|")){
+            try{n=Long.parseLong(key.substring(key.lastIndexOf('|')+1));}catch(NumberFormatException ignored){}
+        }
+        return n;
+    }
     synchronized Catalog.Source complete(String id){
         String key=keys.get(id);
         if(key==null)return null;
-        long len=ContentMetadata.getContentLength(cache.getContentMetadata(key));
+        long len=length(id,key);
         // A partial recording still needs the provider. Do not keep an expired stream URL.
         if(len<=0||!cache.isCached(key,0,len))return null;
+        if(ContentMetadata.getContentLength(cache.getContentMetadata(key))!=len){
+            // ExoPlayer must see EOF at this exact byte, including on an offline replay.
+            try{cache.applyContentMetadataMutations(key,ContentMetadataMutations.setContentLength(new ContentMetadataMutations(),len));}
+            catch(Cache.CacheException e){return null;}
+        }
         return new Catalog.Source("https://nextbox.invalid/cached","cache",0,key);
     }
     void trim(boolean clear){

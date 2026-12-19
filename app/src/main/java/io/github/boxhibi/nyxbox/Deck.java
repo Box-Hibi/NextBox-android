@@ -149,7 +149,8 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                     player.getCurrentPosition(),player.getBufferedPosition())&&!vault.audio(current()).isFile()){
                 recoverSource(true);
             }
-            if(player.getPlayWhenReady()&&player.getPlaybackState()!=Player.STATE_ENDED)main.postDelayed(this,2000);
+            main.removeCallbacks(this);
+            if(!waitingNetwork&&player.getPlayWhenReady()&&player.getPlaybackState()!=Player.STATE_ENDED)main.postDelayed(this,2000);
         }
     };
     boolean allowWarm(ConnectivityManager cm){
@@ -193,12 +194,16 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                     if(ticket!=warmGeneration)return;
                     disk.remember(id,src.key);
                     long n=pass==0?bytes:Math.min(32*SongCache.MB,limit.max/10);
-                    long len=ContentMetadata.getContentLength(mediaCache.getContentMetadata(src.key));
+                    long len=disk.length(id,src.key);
                     if(len>0)n=Math.min(n,len);
                     if(mediaCache.isCached(src.key,0,n))continue;
                     DataSpec spec=new DataSpec.Builder().setUri(src.url).setKey(src.key).setLength(n).build();
+                    long[] lastCheck={0};
                     CacheWriter task=new CacheWriter(network.createDataSource(),spec,null,
                         (total,cached,increment)->{
+                            long now=SystemClock.elapsedRealtime();
+                            if(ticket==warmGeneration&&now-lastCheck[0]<1000)return;
+                            lastCheck[0]=now;
                             if(ticket!=warmGeneration||!allowWarm(cm)||metered!=cm.isActiveNetworkMetered()){
                                 CacheWriter w=writer;if(w!=null)w.cancel();
                             }
@@ -330,6 +335,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             player.setPlaybackSpeed(prefs.getFloat("speed",1));
         }catch(Exception ignored){}
         player.addListener(this);
+        scheduleWarm();
         onAudioSessionIdChanged(player.getAudioSessionId());
         main.postDelayed(savePoint,5000);
     }
@@ -357,7 +363,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         String id=song.getString("id");
         Uri address=new Uri.Builder().scheme("nyx").authority(asVideo?"video":"audio").appendQueryParameter("id",id).build();
         MediaMetadata.Builder meta=new MediaMetadata.Builder().setTitle(song.getString("title")).setArtist(song.optString("artist"))
-            .setAlbumTitle(song.optString("album","NyxBox")).setIsPlayable(true);
+            .setAlbumTitle(song.optString("album","Nextbox")).setIsPlayable(true);
         String art=song.optString("cover");
         if(art.startsWith("https://")) meta.setArtworkUri(Uri.parse(art));
         if(vault.art(id).isFile()) meta.setArtworkUri(Uri.fromFile(vault.art(id)));

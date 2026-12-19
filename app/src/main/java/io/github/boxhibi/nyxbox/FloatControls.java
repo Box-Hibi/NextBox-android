@@ -45,9 +45,9 @@ final class FloatControls {
             if(cmd.equals("show")){
                 if(bar.getChildCount()>1){bar.removeViews(1,bar.getChildCount()-1);toggle=null;label=null;}
                 else{
-                    levelButton("−","Bajar volumen de NyxBox",-5);
+                    levelButton("−","Bajar volumen de Nextbox",-5);
                     label=levelButton("","Cambiar modo juego",0);
-                    levelButton("+","Subir volumen de NyxBox",5);
+                    levelButton("+","Subir volumen de Nextbox",5);
                     toggle=button(android.R.drawable.ic_media_play,"Reproducir o pausar","toggle");
                     button(android.R.drawable.ic_media_next,"Siguiente","next");
                     button(android.R.drawable.ic_menu_close_clear_cancel,"Desactivar","close");
@@ -71,7 +71,7 @@ final class FloatControls {
     void refresh(){
         if(!outside||d.current().isEmpty()||!enabled()){close();return;}
         if(bar!=null){
-            if(label!=null){label.setText(d.mix.level()+"%");label.setContentDescription("NyxBox "+d.mix.level()+" %, cambiar modo juego");}
+            if(label!=null){label.setText(d.mix.level()+"%");label.setContentDescription("Nextbox "+d.mix.level()+" %, cambiar modo juego");}
             if(toggle!=null)toggle.setImageResource(d.player.getPlayWhenReady()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
             return;
         }

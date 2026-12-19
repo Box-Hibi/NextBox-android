@@ -42,7 +42,7 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
         return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED));
     }
     @Override public ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(MediaLibrarySession s,ControllerInfo c,LibraryParams p){
-        return allowed(c)?Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT,"NyxBox"),p)):denied();
+        return allowed(c)?Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT,"Nextbox"),p)):denied();
     }
     private JSONArray favorites(){
         try{return new JSONArray(deck.prefs.getString("voiceLikes","[]"));}catch(Exception e){return new JSONArray();}
@@ -64,7 +64,7 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
     @Override public ListenableFuture<LibraryResult<MediaItem>> onGetItem(MediaLibrarySession s,ControllerInfo c,String id){
         if(!allowed(c))return denied();
         return workers.submit(()->{
-            if(ROOT.equals(id))return LibraryResult.ofItem(folder(ROOT,"NyxBox"),null);
+            if(ROOT.equals(id))return LibraryResult.ofItem(folder(ROOT,"Nextbox"),null);
             for(var item:folders())if(item.mediaId.equals(id))return LibraryResult.ofItem(item,null);
             JSONObject found=known(id);
             if(found==null)return LibraryResult.ofError(SessionError.ERROR_BAD_VALUE);

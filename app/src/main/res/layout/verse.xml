@@ -10,7 +10,7 @@
 </LinearLayout>
 <LinearLayout android:gravity="center" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:layout_width="match_parent">
 <TextView android:id="@+id/above" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#99ffffff" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:text=""/>
-<TextView android:id="@+id/verse" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#ffffff" android:textSize="18sp" android:maxLines="2" android:ellipsize="end" android:textStyle="bold" android:text="Abre NyxBox"/>
+<TextView android:id="@+id/verse" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#ffffff" android:textSize="18sp" android:maxLines="2" android:ellipsize="end" android:textStyle="bold" android:text="Abre Nextbox"/>
 <TextView android:id="@+id/below" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#99ffffff" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:text=""/>
 </LinearLayout>
 <ProgressBar android:id="@+id/playtime" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp" android:progressTint="#ddbdff"/>

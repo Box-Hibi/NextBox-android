@@ -322,7 +322,7 @@ function readInbox(){
  document.querySelectorAll('[data-do=inbox]').forEach(el=>el.classList.toggle('unread',hasNews()));
  show('inbox',tr('Notificaciones','Notifications'),
  action('newsOpt',bulletins.alerts?'check':'moon','Avisos en el teléfono','',bulletins.alerts?(bulletins.push?'Activados · Firebase':'Activados · revisión periódica'):'Desactivados')+
- (bulletins.official?action('patchOpt',bulletins.patches?'check':'download','Parches automáticos','',bulletins.patches?'Descargar por Wi-Fi · tú decides cuándo instalar':'Desactivados'):'')+
+ (bulletins.official?action('patchOpt',bulletins.patches?'check':'download','Parches automáticos','',bulletins.patches?'Red sin límite · tú decides cuándo instalar':'Desactivados'):'')+
  (bulletins.update?primary('updateNow','download',(bulletins.ready?'Instalar ':'Descargar ')+bulletins.update):'')+
  section('Novedades')+(news.length?news.map(n=>`<article class="notice"><small>${esc(n.date||'')}</small><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></article>`).join(''):empty('moon','Estás al día')))
 }
