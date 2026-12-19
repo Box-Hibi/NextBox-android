@@ -1,3 +1,36 @@
+# Verificación de Nextbox 2.0.0
+
+[Nextbox-2.0.0-prueba.apk](https://github.com/Box-Hibi/NyxBox/releases/download/v2.0.0-prueba/Nextbox-2.0.0-prueba.apk) · [Compilación y emulador](https://github.com/Box-Hibi/NyxBox/actions/runs/50526367143) · [Fuentes de la prueba](https://github.com/Box-Hibi/NyxBox/tree/dec078419a188f80fc75c50ab2433bf3c7aa70e0)
+
+La APK de prueba pesa 198 797 920 bytes. El paquete `io.github.boxhibi.nyxbox.preview.nextbox` usa una firma de depuración temporal. Puedes conservar tus instalaciones anteriores. La edición oficial se genera aparte mediante [el proceso del titular](PUBLICAR.md).
+
+SHA-256 de la APK de prueba
+
+```text
+228ef4e84904d362e1b96e652fae1c3d73f2797a7409d31721ac30427be5965c
+```
+
+## Cobertura
+
+- **Android 15 en emulador** comprobó el inicio y regreso al mismo proceso, una conexión MediaController, la raíz y las tres carpetas de MediaBrowser, la cola, el avance de radio y la reproducción desde descargas. Con una primera fuente que falla, la segunda recupera la reproducción cerca de la posición anterior. Se comprueba que pausar y saltar cancelen la recuperación.
+- **Caché en disco** escribió diez pistas sintéticas, simuló una última incompleta y comprobó que se conservan cinco anteriores, que el fragmento parcial queda fuera de las pistas completas y que el borrado deja el contador a cero. También se configuró el límite de 5 GB.
+- **Red** simuló una posición fija en el segundo dos, una pausa y una descarga que sí avanza. Las pruebas de Java comprueban la selección de calidad y el límite en redes de pago. Son pruebas controladas. La pérdida de cobertura de una operadora real sigue pendiente.
+- **Audio** probó los niveles de música y juego, la reducción de volumen durante la locución y la recuperación del nivel previo. Se validaron los WAV de la emisora y la carga local de voz y dictado. La percepción de la voz requiere escucha en un teléfono.
+- **Interfaz** probó en Chromium varios tamaños verticales y horizontales, navegación, álbumes, cola, edición de playlists, letras, copia y restauración. También se comprobó que el control de ganancia envía su nivel, la selección de 5 GB y el tratamiento de texto en los avisos.
+- **Bandeja** simuló la recepción de un mensaje seguido de una respuesta anterior del servidor. Los usuarios reales no recibieron avisos de prueba.
+- **Distribución** tiene un [ensayo de la firma](https://github.com/Box-Hibi/NyxBox/actions/runs/50526960354) que ejecuta la generación real de una clave temporal con Google y GitHub simulados. Comprueba la segunda ejecución, la contraseña y el rechazo de una huella diferente. La [compilación de publicación](https://github.com/Box-Hibi/NyxBox/actions/runs/50526660760) comprobó el paquete oficial con un registro Android simulado y verificó la firma temporal en los esquemas APK v2 y v3.
+
+## Prueba recomendada con un teléfono
+
+1. Activa la precarga con datos móviles en Reproducción. Inicia una cola de seis pistas y deja que avance el búfer. Corta los datos durante unos segundos y vuelve a activarlos. Observa si la pista continúa sola y si una pausa voluntaria se respeta.
+2. Reproduce una descarga, vacía la caché temporal y vuelve a abrir la descarga sin conexión.
+3. Abre un juego con la burbuja de Nextbox activa. Prueba el modo Juego con los altavoces. Verifica si el juego permite compartir el foco de audio. Prueba también tu asistente externo con una canción de la biblioteca.
+4. Cuando exista una edición con Firebase real, habilita los avisos y prueba una entrega en segundo plano. Comprueba la instalación de una actualización con el mismo certificado cuando exista una segunda versión.
+
+---
+
+## Historial de pruebas anteriores
+
 # Verificación de NyxBox 1.9.1 · Radio Hibi
 
 [Compilación y resultados](https://github.com/Box-Hibi/NyxBox/actions/runs/50522019641) · [Código de los instaladores](https://github.com/Box-Hibi/NyxBox/commit/ce70aa6ffb8add094ed8dede2a7176c3ebf20774)
