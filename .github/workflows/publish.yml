@@ -1,0 +1,191 @@
+name: Publicar Nextbox
+on:
+  workflow_dispatch:
+    inputs:
+      patch:
+        description: Parche compatible para descarga automática opcional
+        required: true
+        type: boolean
+        default: false
+  push:
+    branches: [nyx-2.0]
+    paths: ['.github/workflows/publish.yml','tools/setup-nextbox.sh']
+permissions:
+  contents: read
+concurrency:
+  group: nextbox-publish-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/nyx-2.0' && github.event_name == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Comprobar automatización
+        run: |
+          set -euo pipefail
+          bash -n tools/setup-nextbox.sh
+          python3 -m pip install --quiet PyYAML
+          python3 -c 'import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob(".github/workflows/*.yml")]'
+          HEADLINE="Prueba" DETAILS="Prueba de formato" node tools/notices.mjs
+          git restore news/feed.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973"
+      - name: Prepare local engines
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973" node tools/prepare.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        id: radio
+        with:
+          path: app/local/assets/air
+          key: pulso-v2-${{ hashFiles('tools/voicebank.py', 'tools/prepare.mjs') }}
+      - name: Render local radio spots
+        if: steps.radio.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
+          python3 -m pip install --quiet onnxruntime==1.22.0 'numpy<2.4'
+          curl -fsSL --retry 3 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model.onnx' -o /tmp/kokoro-render.onnx
+          echo "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb  /tmp/kokoro-render.onnx" | sha256sum -c -
+          python3 tools/voicebank.py
+      - name: Verify radio library
+        run: test "$(find app/local/assets/air -name '*.wav' | wc -l)" -eq 66
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Configurar Android para la publicación
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CONFIG: ${{ secrets.NEXTBOX_GOOGLE_SERVICES }}
+          PROJECT: ${{ vars.FIREBASE_PROJECT }}
+          CERT: ${{ vars.NEXTBOX_CERT }}
+        run: |
+          set -euo pipefail
+          test -n "$CERT"
+          if [[ -n "$PROJECT" ]]; then
+            printf '%s' "$CONFIG" > app/google-services.json
+            jq -e --arg p "$PROJECT" '.project_info.project_id==$p and any(.client[]; .client_info.android_client_info.package_name=="io.github.boxhibi.nyxbox")' app/google-services.json >/dev/null
+          fi
+      - name: Simular el registro de Android solo para compilar en la rama de prueba
+        if: github.event_name == 'push'
+        run: |
+          echo '{"project_info":{"project_number":"123456789","project_id":"nextbox-local-check"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789:android:0000000000000000","android_client_info":{"package_name":"io.github.boxhibi.nyxbox"}},"api_key":[{"current_key":"TEST_ONLY"}]}]}' > app/google-services.json
+      - name: Compilar paquete oficial
+        run: |
+          gradle -PnyxPreview -PnyxProduction :app:assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging unsigned.apk | grep "^package: name='io.github.boxhibi.nyxbox'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: unsigned.apk
+          retention-days: 1
+          compression-level: 0
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      code: ${{ steps.sign.outputs.code }}
+      version: ${{ steps.sign.outputs.version }}
+      digest: ${{ steps.sign.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+      - name: Instalar utilidades de Android
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
+      - name: Validar con clave desechable en la rama de prueba
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          export PW=$(openssl rand -hex 32)
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 -alias nextbox -keyalg RSA -keysize 4096 -validity 11000 -storepass:env PW -dname "CN=Prueba"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/test.p12" --ks-key-alias nextbox --ks-pass env:PW --out test.apk unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose test.apk
+      - name: Firmar con el certificado permanente
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        id: sign
+        env:
+          P12: ${{ secrets.NEXTBOX_P12 }}
+          PW: ${{ secrets.NEXTBOX_PASSWORD }}
+          CERT: ${{ vars.NEXTBOX_CERT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/release.p12"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$P12" | base64 -d > "$key"
+          unset P12
+          fingerprint=$(keytool -exportcert -keystore "$key" -alias nextbox -storepass:env PW | sha256sum | cut -d' ' -f1)
+          [[ "$fingerprint" == "$CERT" ]]
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias nextbox --ks-pass env:PW --out Nextbox.apk unsigned.apk
+          unset PW
+          "$sdk/apksigner" verify --print-certs Nextbox.apk | grep -F "certificate SHA-256 digest: $CERT"
+          "$sdk/aapt" dump badging Nextbox.apk > info
+          grep "^package: name='io.github.boxhibi.nyxbox'" info
+          if grep -q '^application-debuggable' info; then exit 1; fi
+          version=$(sed -n "s/^package: .*versionName='\\([^']*\\)'.*/\\1/p" info)
+          code=$(sed -n "s/^package: .*versionCode='\\([0-9]*\\)'.*/\\1/p" info)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$code" =~ ^[0-9]+$ ]]
+          sha256sum Nextbox.apk > SHA256SUMS.txt
+          echo "digest=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: signed
+          retention-days: 2
+          compression-level: 0
+          path: |
+            Nextbox.apk
+            SHA256SUMS.txt
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: sign
+    runs-on: ubuntu-latest
+    concurrency: nextbox-feed
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed
+      - name: Publicar la APK y actualizar la bandeja
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.sign.outputs.version }}
+          CODE: ${{ needs.sign.outputs.code }}
+          DIGEST: ${{ needs.sign.outputs.digest }}
+          PATCH: ${{ inputs.patch }}
+        run: |
+          set -euo pipefail
+          echo "$DIGEST  Nextbox.apk" | sha256sum -c -
+          node tools/notices.mjs release
+          gh release create "v$VERSION" Nextbox.apk SHA256SUMS.txt --target "$GITHUB_SHA" \
+            --title "Nextbox $VERSION" --notes "Instalador oficial para Android 8 o posterior. Código fuente, licencia y atribuciones en el repositorio."
+          git config user.name "Nextbox"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news/feed.json
+          git commit -m "Anunciar Nextbox $VERSION"
+          git push origin HEAD:main

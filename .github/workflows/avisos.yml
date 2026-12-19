@@ -1,0 +1,73 @@
+name: Enviar aviso de Nextbox
+on:
+  workflow_dispatch:
+    inputs:
+      titulo:
+        description: Título de hasta 120 caracteres
+        required: true
+        type: string
+      mensaje:
+        description: Mensaje para la bandeja de Nextbox
+        required: true
+        type: string
+      avisar:
+        description: Enviar también por Firebase a quienes activaron los avisos
+        default: true
+        type: boolean
+permissions: {}
+concurrency:
+  group: nextbox-feed
+  cancel-in-progress: false
+jobs:
+  notice:
+    if: github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.publish.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: publish
+        env:
+          HEADLINE: ${{ inputs.titulo }}
+          DETAILS: ${{ inputs.mensaje }}
+        run: |
+          node tools/notices.mjs
+          git config user.name "Nextbox"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news/feed.json
+          git commit -m 'Publicar aviso de Nextbox'
+          git push origin HEAD:main
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  push:
+    needs: notice
+    if: inputs.avisar && vars.FIREBASE_PROJECT != ''
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ needs.notice.outputs.commit }}
+          sparse-checkout: news
+      - uses: google-github-actions/auth@v3
+        id: auth
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.FCM_ACCOUNT }}
+          token_format: access_token
+          create_credentials_file: false
+          access_token_scopes: https://www.googleapis.com/auth/firebase.messaging
+      - name: Enviar al tema nextbox
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT }}
+          ACCESS: ${{ steps.auth.outputs.access_token }}
+        run: |
+          jq '{message:{topic:"nextbox",data:.items[0],android:{priority:"HIGH",ttl:"86400s"}}}' news/feed.json > "$RUNNER_TEMP/message.json"
+          curl -fsS -H "Authorization: Bearer $ACCESS" -H 'Content-Type: application/json' \
+            --data-binary "@$RUNNER_TEMP/message.json" "https://fcm.googleapis.com/v1/projects/$PROJECT/messages:send"
