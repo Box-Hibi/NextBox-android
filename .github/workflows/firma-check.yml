@@ -1,0 +1,17 @@
+name: Ensayo de creación de firma
+on:
+  push:
+    branches: [nyx-2.0]
+    paths: ['tools/setup-nextbox.sh', 'tests/setup.sh', '.github/workflows/firma-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Simular las cuentas con archivos privados temporales
+        run: bash tests/setup.sh
