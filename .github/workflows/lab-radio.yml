@@ -3,34 +3,22 @@ on:
   push:
     branches: [lab-radio]
 permissions:
-  contents: read
+  contents: write
 jobs:
   radio:
+    if: github.repository == 'Box-Hibi/NyxBox' && github.ref == 'refs/heads/lab-radio' && github.actor == 'Box-Hibi'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-      - name: Revisar fuentes de la radio
+          persist-credentials: true
+      - name: Crear catálogo público, solo para el laboratorio
         run: |
-          python - <<'PY'
-          from html.parser import HTMLParser
-          import concurrent.futures,re,urllib.request as u,urllib.parse as p
-          class Links(HTMLParser):
-           def handle_starttag(self,t,attrs):
-            if t!='a':return
-            a=dict(attrs).get('href') or ''
-            if re.match(r'^https?://(www\.)?(instagram\.com|facebook\.com|x\.com|twitter\.com|youtube\.com|tiktok\.com)/',a,re.I):
-             path=p.urlparse(a).path
-             if re.fullmatch(r'/((user|channel|c)/)?[@a-zA-Z0-9_.-]+/?',path) and not re.search('share|watch|intent',path):self.found.add(p.urlparse(a).netloc+path)
-          def check(item):
-           i,home=item
-           try:
-            with u.urlopen(u.Request('https://'+home,headers={'User-Agent':'Nextbox-Radio/0.2 (station profile links)'}),timeout=7) as r:
-             l=Links();l.found=set();l.feed(r.read(1300000).decode('utf8','ignore'))
-             print("RADIO",i,p.urlparse(r.url).netloc,sorted(l.found)[:8])
-           except Exception as e:print("FALLO",i,str(e)[:35])
-          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-           list(pool.map(check,enumerate(["www.canelaradio.com","www.fmmundo.com","www.laotrafm.com","www.radio.unam.mx","jornal.usp.br/radio","www.radionacional.com.ar","radioparadise.com","www.kcrw.com","wfmu.org","wdcb.org","www.rtve.es/play/radio/","antena3.rtp.pt","www.radiofrance.fr/fip","www.nts.live","www.radioswissjazz.ch","www.srf.ch","www.raiplaysound.it/radio2","www.deutschlandfunk.de","radionova.no","www.radiohelsinki.fi","www.capetalk.co.za","www.melisten.sg/radio/gold-905","asiadreamradio.com","www.sbs.com.au","www.rnz.co.nz","fmmundo.com","www.fmmundo.com.ec","www.beachfm.co.jp","www.kexp.org","www.jazz24.org","www.abc.net.au/listen","www.radiofrance.fr","www.exafm.com","www.los40.com","www.wradio.com.co","www.primicias.ec/radio/","www.radiopichincha.com","www.radioquito.com.ec","www.radiolared.com.ec","www.ecuadoradio.ec","www.radioactiva.com","www.radiocarolina.cl","www.rockandpop.cl","www.studio92.com","www.rockfm.fm"])))
-          PY
+          set -euo pipefail
+          python radio/catalog.py
+          git config user.name 'Nextbox'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- radio/catalog.json
+          git commit -m 'Catálogo de radio para pruebas con datos públicos de Radio Browser y GeoNames' -- radio/catalog.json
+          git push origin HEAD:refs/heads/lab-radio
