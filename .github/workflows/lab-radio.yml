@@ -29,7 +29,7 @@ jobs:
             try{
               const live=await browser.newPage();
               await live.goto('file://'+process.cwd()+'/Nextbox-Radio.html');
-              for(const i of [0,6]){
+              for(const i of [0,6,25]){
                 await live.evaluate(k=>select(k),i);
                 try{await live.waitForFunction(()=>audio?.currentTime>0.1,null,{timeout:9500});console.log('RADIO',i,'playback OK')}catch{console.log('FALLO',i,await live.textContent('#status'))}
                 await live.evaluate(()=>stop())
@@ -66,6 +66,7 @@ jobs:
                 await page.locator('#earth').click({position:{x,y}});await page.waitForFunction(()=>document.querySelector('#query').value==='Quito');
                 assert.ok(await page.locator('.station').count()>=3);
                 await page.selectOption('#country','EC');assert.ok(await page.evaluate(()=>filtered.length>250));
+                await page.click('#withSocial');assert.ok(await page.evaluate(()=>filtered.length>=2&&filtered.length<250));
                 await page.click('#favs');assert.equal(await page.locator('.station').count(),1);
                 await page.click('#all');await page.fill('#query','japon');assert.ok(await page.locator('.station').count()>1);
                 await page.locator('.choose').first().click();assert.match(await page.textContent('#name'),/J-Pop/);
