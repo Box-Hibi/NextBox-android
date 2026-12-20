@@ -37,10 +37,12 @@ final class HibiRadio implements Player.Listener {
     }
     void configure(JSONObject settings){
         if(!active)return;
-        try{for(String key:new String[]{"speaker","mood","breaks","djLang"})if(settings.has(key))prefs.put(key,settings.get(key));}
+        try{for(String key:new String[]{"speaker","mood","breaks","less","djLang"})if(settings.has(key))prefs.put(key,settings.get(key));}
         catch(Exception ignored){}
+        if(less()){ready=null;preparedId="";deck.main.removeCallbacks(warm);}
         scheduleMiddle();
     }
+    private boolean less(){return prefs!=null&&prefs.optBoolean("less");}
     void begin(JSONObject args,JSONObject pick,boolean request)throws Exception{
         retuning=active;
         try{tune(args,pick,request);}
@@ -49,7 +51,7 @@ final class HibiRadio implements Player.Listener {
     private void tune(JSONObject args,JSONObject pick,boolean request)throws Exception{
         stop();
         prefs=new JSONObject();
-        for(String key:new String[]{"name","speaker","mood","breaks","djLang","online","provider","reason"})if(args.has(key))prefs.put(key,args.get(key));
+        for(String key:new String[]{"name","speaker","mood","breaks","less","djLang","online","provider","reason"})if(args.has(key))prefs.put(key,args.get(key));
         prefs.put("mood","up").put("speaker","pulso");
         first=true;explicit=request;played=0;
         turn=deck.getSharedPreferences("hibi",0).getInt("radioTurn",0);
@@ -175,7 +177,7 @@ final class HibiRadio implements Player.Listener {
     }
     private void intro(){
         waiting=false;
-        if(!active||quiet||!player().isPlaying()||deck.videoOpen())return;
+        if(!active||quiet||!player().isPlaying()||deck.videoOpen()||less()&&!first&&(played-1)%4!=0)return;
         try{
             JSONObject song=deck.at(player().getCurrentMediaItemIndex());
             JSONObject cue=context.getOrDefault(deck.current(),new JSONObject());
@@ -193,7 +195,7 @@ final class HibiRadio implements Player.Listener {
     private final Runnable warm=this::warmNext;
     private void warmNext(){
         Player p=player();
-        if(!active||quiet||deck.low||deck.getSystemService(android.app.ActivityManager.class).isLowRamDevice()||!p.isPlaying()||!"es".equals(prefs.optString("djLang","es"))||played%3!=1)return;
+        if(!active||quiet||less()||deck.low||deck.getSystemService(android.app.ActivityManager.class).isLowRamDevice()||!p.isPlaying()||!"es".equals(prefs.optString("djLang","es"))||played%3!=1)return;
         int next=p.getNextMediaItemIndex();
         if(!own(next)||p.getDuration()-p.getCurrentPosition()<25000)return;
         try{
@@ -239,7 +241,7 @@ final class HibiRadio implements Player.Listener {
             mix();
         }
         deck.main.removeCallbacks(middle);
-        if(!active||quiet||played%3!=2||interlude||!prefs.optBoolean("breaks",true)||!player().isPlaying())return;
+        if(!active||quiet||less()||played%3!=2||interlude||!prefs.optBoolean("breaks",true)||!player().isPlaying())return;
         long length=player().getDuration();
         if(length<105000)return;
         long left=length/2-player().getCurrentPosition();

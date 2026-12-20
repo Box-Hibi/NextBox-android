@@ -1,0 +1,184 @@
+name: Nextbox Beta
+on:
+  push:
+    branches: [nextbox-beta]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: nextbox-beta
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Comprobar automatización
+        run: |
+          set -euo pipefail
+          bash -n tools/setup-nextbox.sh
+          python3 -m pip install --quiet PyYAML
+          python3 -c 'import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob(".github/workflows/*.yml")]'
+          HEADLINE="Prueba" DETAILS="Prueba de formato" node tools/notices.mjs
+          git restore news/feed.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973"
+      - name: Prepare local engines
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973" node tools/prepare.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        id: radio
+        with:
+          path: app/local/assets/air
+          key: pulso-v2-${{ hashFiles('tools/voicebank.py', 'tools/prepare.mjs') }}
+      - name: Render local radio spots
+        if: steps.radio.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
+          python3 -m pip install --quiet onnxruntime==1.22.0 'numpy<2.4'
+          curl -fsSL --retry 3 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model.onnx' -o /tmp/kokoro-render.onnx
+          echo "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb  /tmp/kokoro-render.onnx" | sha256sum -c -
+          python3 tools/voicebank.py
+      - name: Verify radio library
+        run: test "$(find app/local/assets/air -name '*.wav' | wc -l)" -eq 66
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Configurar Android para la publicación
+        env:
+          CONFIG: ${{ secrets.NEXTBOX_GOOGLE_SERVICES }}
+          PROJECT: ${{ vars.FIREBASE_PROJECT }}
+          CERT: ${{ vars.NEXTBOX_CERT }}
+        run: |
+          set -euo pipefail
+          test -n "$CERT"
+          if [[ -n "$PROJECT" ]]; then
+            printf '%s' "$CONFIG" > app/google-services.json
+            jq -e --arg p "$PROJECT" '.project_info.project_id==$p and any(.client[]; .client_info.android_client_info.package_name=="io.github.boxhibi.nyxbox")' app/google-services.json >/dev/null
+          fi
+      - name: Compilar beta sin publicar
+        run: |
+          gradle -PnyxPreview -PnyxProduction :app:assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging unsigned.apk | grep "^package: name='io.github.boxhibi.nyxbox'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: unsigned.apk
+          retention-days: 1
+          compression-level: 0
+  sign:
+    if: github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      code: ${{ steps.sign.outputs.code }}
+      version: ${{ steps.sign.outputs.version }}
+      digest: ${{ steps.sign.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+      - name: Instalar utilidades de Android
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
+      - name: Firmar con el certificado permanente
+        id: sign
+        env:
+          P12: ${{ secrets.NEXTBOX_P12 }}
+          PW: ${{ secrets.NEXTBOX_PASSWORD }}
+          CERT: ${{ vars.NEXTBOX_CERT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/release.p12"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$P12" | base64 -d > "$key"
+          unset P12
+          fingerprint=$(keytool -exportcert -keystore "$key" -alias nextbox -storepass:env PW | sha256sum | cut -d' ' -f1)
+          [[ "$fingerprint" == "$CERT" ]]
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias nextbox --ks-pass env:PW --out Nextbox.apk unsigned.apk
+          unset PW
+          "$sdk/apksigner" verify --print-certs Nextbox.apk | grep -F "certificate SHA-256 digest: $CERT"
+          "$sdk/aapt" dump badging Nextbox.apk > info
+          grep "^package: name='io.github.boxhibi.nyxbox'" info
+          if grep -q '^application-debuggable' info; then exit 1; fi
+          version=$(sed -n "s/^package: .*versionName='\\([^']*\\)'.*/\\1/p" info)
+          code=$(sed -n "s/^package: .*versionCode='\\([0-9]*\\)'.*/\\1/p" info)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ && "$code" =~ ^[0-9]+$ ]]
+          sha256sum Nextbox.apk > SHA256SUMS.txt
+          echo "digest=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          mv Nextbox.apk Nextbox-beta.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Nextbox-beta.apk
+          archive: false
+          retention-days: 30
+  upgrade:
+    needs: sign
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Nextbox-beta.apk
+          skip-decompress: true
+      - name: Verify previous package
+        run: |
+          curl --fail -LsS --retry 2 https://github.com/Box-Hibi/NyxBox/releases/download/v2.0.0/Nextbox.apk -o previous.apk
+          unzip -t Nextbox-beta.apk assets/world.html assets/catalog.json
+      - name: Android emulator
+        timeout-minutes: 10
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          adb start-server
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n nyx -p "$ANDROID_AVD_HOME/nyx.avd" -k "system-images;android-35;google_apis;x86_64"
+          if [ ! -f "$ANDROID_AVD_HOME/nyx.ini" ]; then
+            test -f "$ANDROID_AVD_HOME/nyx.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/nyx.avd" > "$ANDROID_AVD_HOME/nyx.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x nyx
+          sudo chown "$USER" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd nyx -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emulator.log 2>&1 &
+          trap 'tail -40 /tmp/emulator.log; timeout 5 adb logcat -d | grep -Ei "ExoPlayer|MediaSession|AudioFocus|AndroidRuntime|PlaybackException|FATAL EXCEPTION|CONSOLE|chromium|WebView" | tail -80' ERR
+          sleep 3
+          kill -0 $!
+          timeout 100 adb wait-for-device
+          for n in {1..65}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1
+          adb shell input keyevent 82
+          adb shell wm size 720x1520
+          adb shell wm density 320
+          pkg=io.github.boxhibi.nyxbox
+          adb install previous.apk
+          adb install -r Nextbox-beta.apk
+          adb shell dumpsys package "$pkg" | grep versionName
+          adb shell am start -W -n "$pkg/.MainActivity"
+          sleep 8
+          adb shell pidof "$pkg"
+          adb emu kill

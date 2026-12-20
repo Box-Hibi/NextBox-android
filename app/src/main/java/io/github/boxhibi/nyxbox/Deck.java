@@ -225,10 +225,27 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     void scheduleWarm(){
         cancelWarm();
+        if(world)return;
         disk.window(current(),upcoming());
         prefetch.execute(()->disk.trim(false));
         if(!low&&player.isPlaying())main.postDelayed(warmNext,900);
     }
+    private final Runnable refreshConnection=this::refreshOnNetwork;
+    private void refreshOnNetwork(){
+        if(waitingNetwork){main.removeCallbacks(reconnect);main.post(reconnect);}
+        else if(player.isPlaying())scheduleWarm();
+    }
+    private final ConnectivityManager.NetworkCallback connection=new ConnectivityManager.NetworkCallback(){
+        private android.net.Network last;
+        private boolean free;
+        @Override public void onLost(android.net.Network n){if(n.equals(last))last=null;}
+        @Override public void onCapabilitiesChanged(android.net.Network n,android.net.NetworkCapabilities c){
+            if(!c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)){last=null;return;}
+            boolean unmetered=c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+            if(n.equals(last)&&free==unmetered)return;
+            last=n;free=unmetered;main.removeCallbacks(refreshConnection);main.postDelayed(refreshConnection,450);
+        }
+    };
     private boolean waitingNetwork;
     private boolean connected(){
         ConnectivityManager cm=getSystemService(ConnectivityManager.class);
@@ -335,6 +352,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             player.setPlaybackSpeed(prefs.getFloat("speed",1));
         }catch(Exception ignored){}
         player.addListener(this);
+        try{getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(connection);}catch(RuntimeException ignored){}
         scheduleWarm();
         onAudioSessionIdChanged(player.getAudioSessionId());
         main.postDelayed(savePoint,5000);
@@ -373,6 +391,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         set(list,idx,pos,play,false);
     }
     void set(JSONArray list,int idx,long pos,boolean play,boolean visual) throws Exception {
+        if(world)leaveWorld();
         if(radio.active)radio.stop();
         List<MediaItem> tracks=new ArrayList<>();
         int adjusted=idx;
@@ -406,7 +425,45 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         return a;
     }
     String current(){return player.getCurrentMediaItem()==null?"":player.getCurrentMediaItem().mediaId;}
+    // Share the session, bypass the music cache. Snapshot is also safe on process death.
+    private boolean world;
+    private int station;
+    private boolean skipBefore;
+    private final Runnable tuneTimeout=()->{
+        if(world&&!player.isPlaying()){player.pause();player.stop();error="Sin señal";changed();}
+    };
+    void tuneWorld(JSONObject a)throws Exception{
+        android.net.Uri stream=android.net.Uri.parse(a.getString("url"));
+        if(!"https".equals(stream.getScheme())||stream.getHost()==null||stream.getUserInfo()!=null)return;
+        if(!world){
+            if(radio.active)radio.stop();
+            toggleVideo(false);save(true);skipBefore=player.getSkipSilenceEnabled();world=true;
+        }
+        cancelRecovery();cancelWarm();player.stop();error="";
+        player.setShuffleModeEnabled(false);player.setRepeatMode(Player.REPEAT_MODE_OFF);
+        player.setPlaybackSpeed(1f);player.setSkipSilenceEnabled(false);
+        station=a.getInt("station");
+        String key="live:"+station;
+        JSONObject tag=new JSONObject().put("id",key).put("kind","broadcast").put("title",a.getString("name")).put("artist",a.optString("place"));
+        MediaItem live=new MediaItem.Builder().setUri(stream).setMediaId(key).setTag(tag.toString())
+            .setMediaMetadata(new MediaMetadata.Builder().setTitle(a.getString("name")).setArtist(a.optString("place")).build()).build();
+        var http=new DefaultHttpDataSource.Factory().setUserAgent("Nextbox Radio/2.0").setConnectTimeoutMs(9000).setReadTimeoutMs(12000);
+        player.setMediaSource(new DefaultMediaSourceFactory(http).createMediaSource(live));
+        player.prepare();player.play();
+        main.removeCallbacks(tuneTimeout);main.postDelayed(tuneTimeout,18000);
+    }
+    void leaveWorld()throws Exception{
+        if(!world)return;
+        main.removeCallbacks(tuneTimeout);
+        player.pause();player.stop();player.clearMediaItems();
+        player.setRepeatMode(prefs.getInt("repeat",0));player.setShuffleModeEnabled(prefs.getBoolean("shuffle",false));
+        player.setPlaybackSpeed(prefs.getFloat("speed",1));player.setSkipSilenceEnabled(skipBefore);
+        JSONArray songs=new JSONArray(prefs.getString("queue","[]"));world=false;error="";
+        if(songs.length()>0)set(songs,prefs.getInt("idx",0),prefs.getLong("ms",0),false);
+        rev++;if(ui!=null)ui.event("state",state(-1));changed();
+    }
     void save(boolean list){
+        if(world)return;
         var edit=prefs.edit().putInt("idx",player.getCurrentMediaItemIndex()).putLong("ms",player.getCurrentPosition())
             .putBoolean("shuffle",player.getShuffleModeEnabled()).putInt("repeat",player.getRepeatMode())
             .putFloat("speed",player.getPlaybackParameters().speed).putBoolean("low",low).putBoolean("automatic",automatic).putBoolean("mobileWarm",mobileWarm);
@@ -414,6 +471,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         edit.apply();
     }
     void count(){
+        if(world)return;
         try{
             String month=new java.text.SimpleDateFormat("yyyy-MM",Locale.ROOT).format(new Date());
             String key="stats-"+month;
@@ -437,6 +495,8 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         return o;
     }
     JSONObject state(int seen) throws Exception {
+        if(world)return new JSONObject().put("live",true).put("station",station).put("rev",rev)
+            .put("playing",player.isPlaying()).put("waiting",player.getPlayWhenReady()&&player.getPlaybackState()==Player.STATE_BUFFERING).put("error",error);
         JSONObject o=new JSONObject().put("cacheMB",disk.limit()).put("keepPast",disk.past).put("cacheBytes",disk.used()).put("mix",mix.state()).put("onAir",radio.onAir()).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
             .put("ms",player.getCurrentPosition()).put("dur",Math.max(0,player.getDuration()))
             .put("playing",player.isPlaying()).put("waiting",recovering || player.getPlaybackState()==Player.STATE_BUFFERING)
@@ -472,7 +532,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         }
     }
     @Override public void onMediaItemTransition(MediaItem i,int reason){
-        if(i!=null)try{repairCover(at(player.getCurrentMediaItemIndex()));}catch(Exception ignored){}
+        if(i!=null&&!world)try{repairCover(at(player.getCurrentMediaItemIndex()));}catch(Exception ignored){}
         if(!visualTrack.isEmpty()&&!current().equals(visualTrack))toggleVideo(false);
         cancelRecovery();
         error="";
@@ -484,9 +544,12 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         main.removeCallbacks(watchdog);
         if(player.getPlayWhenReady()&&state!=Player.STATE_ENDED)main.postDelayed(watchdog,2000);
         if(state==Player.STATE_ENDED)endTrack=false;
-        if(state==Player.STATE_READY){error="";recovering=false;}
+        if(state==Player.STATE_READY){main.removeCallbacks(tuneTimeout);error="";recovering=false;}
     }
-    @Override public void onPlayerError(PlaybackException e){recoverSource(false);}
+    @Override public void onPlayerError(PlaybackException e){
+        if(world){main.removeCallbacks(tuneTimeout);error="Sin señal";player.pause();changed();return;}
+        recoverSource(false);
+    }
     void recoverSource(boolean stalled){
         String id=current();
         if(recovering)return;
@@ -667,6 +730,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         eq=null;bass=null;surround=null;
     }
     @Override public void onDestroy(){
+        try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(connection);}catch(RuntimeException ignored){}
         radio.release();cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);

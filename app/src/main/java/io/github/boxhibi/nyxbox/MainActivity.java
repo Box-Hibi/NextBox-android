@@ -135,7 +135,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.addJavascriptInterface(new Bridge(),"Nyx");
         web.setWebViewClient(new WebViewClient(){
-            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()||!(ORIGIN+"world.html").equals(r.getUrl().toString());}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                 String url=r.getUrl().toString();
                 if(!url.startsWith(ORIGIN))return null;
@@ -144,6 +144,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     if(path.matches("pic/[0-9a-f-]{36}\\.jpg"))return new WebResourceResponse("image/jpeg",null,new FileInputStream(new File(getFilesDir(),"pictures/"+path.substring(4))));
                     if(path.matches("art/[0-9a-f-]{36}\\.jpg")) return new WebResourceResponse("image/jpeg",null,
                         new FileInputStream(new File(getFilesDir(),"tracks/"+path.substring(4))));
+                    if(path.equals("catalog.json"))return new WebResourceResponse("application/json","UTF-8",getAssets().open(path));
                     if(path.equals("hibi-covers.png"))return new WebResourceResponse("image/png",null,getAssets().open(path));
                     if(!path.matches("[a-z0-9.-]+\\.(js|html|css|svg|webp)")) throw new IOException();
                     String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":
@@ -286,6 +287,13 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             String url=PublicPlaylist.page(a.optString("id"));
                             if(url.isEmpty())network(cmd,a);
                             else importing.start(a,url.startsWith("https://music.apple.com/")?a.getString("id").split("[?#]",2)[0]:url);
+                        }
+                        case "liveTune" -> deck.tuneWorld(a);
+                        case "liveStop" -> deck.leaveWorld();
+                        case "radioWeb" -> {
+                            Uri page=Uri.parse(a.getString("url"));
+                            if("https".equals(page.getScheme())&&page.getHost()!=null&&page.getUserInfo()==null)
+                                startActivity(new Intent(Intent.ACTION_VIEW,page).addCategory(Intent.CATEGORY_BROWSABLE));
                         }
                         case "cancelImport" -> importing.cancel();
                         case "search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);

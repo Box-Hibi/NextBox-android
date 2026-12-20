@@ -125,7 +125,9 @@ function hibiPanel(){
   <p id="previewStatus">${tr('32 locuciones listas por idioma','32 ready-to-play clips per language')}</p></div></div>
   <div class="buttons">${primary('dj','play',tr('Ir a la radio','Open radio'))+B('djPreview',tr('Probar voz','Preview'),'djPreview')}</div></div>
   <h3>${tr('Idioma de Hibi y del dictado','Hibi and dictation language')}</h3>${languageOptions('djLanguage',language())}
-  ${B('djBreaks',tr('Hablar durante la canción','Speak during songs')+'<span></span>','breakSwitch').replace('<button ','<button role="switch" aria-checked="'+(db.hibiBreaks!==false)+'" ')}
+  <h3>${tr('Frecuencia de voz','Voice frequency')}</h3>
+  <div class="choices">${B('djFrequency','Normal','choice'+(!db.hibiLess?' active':''),'normal')+B('djFrequency',tr('Hablar menos','Talk less'),'choice'+(db.hibiLess?' active':''),'less')}</div>
+  ${db.hibiLess?'<p class="sub">'+tr('Saludo y una presentación cada cuatro canciones, sin interrupciones.','Greeting and one intro every four tracks, no interruptions.')+'</p>':B('djBreaks',tr('Hablar durante la canción','Speak during songs')+'<span></span>','breakSwitch').replace('<button ','<button role="switch" aria-checked="'+(db.hibiBreaks!==false)+'" ')}
   <h3>${tr('Micrófono','Microphone')}</h3><div id="micOptions">${micOptions()}</div>`);
  if(modelState!==language()+'-loading')send('micModel',{djLang:language()})
 }
@@ -134,7 +136,7 @@ function languagePanel(){
 }
 function leaveHibi(){send('leaveHibi')}
 function hibiContext(t,segue=false){
- const prefs={name:db.name||'',speaker:'pulso',breaks:db.hibiBreaks!==false,mood:'up',comment:'radio',djLang:language()};
+ const prefs={name:db.name||'',speaker:'pulso',less:!!db.hibiLess,breaks:db.hibiBreaks!==false,mood:'up',comment:'radio',djLang:language()};
  if(!t)return prefs;
  const other=t.artist&&db.history.find(h=>h.artist===t.artist&&h.id!==t.id&&h.title!==t.title);
  const recent=db.history.some(h=>h.id===t.id);
@@ -248,6 +250,7 @@ const socialActions={
  dj:startStation,djSetup:hibiPanel,djMix:()=>requestHibi(),
  djCancel(){starting=false;send('cancelHibi')},
  radioSave:()=>download([current()]),
+ djFrequency(mode){db.hibiLess=mode==='less';save();send('hibiSettings',hibiContext());hibiPanel()},
  djBreaks(){db.hibiBreaks=db.hibiBreaks===false;save();$('[data-do=djBreaks]').setAttribute('aria-checked',String(db.hibiBreaks));if(air)send('hibiSettings',hibiContext())},
  djMic:()=>send('listenHibi',{djLang:language(),androidVoice:!!db.androidVoice}),
  djSystem(){$('#systemVoice').hidden=true;send('listenHibi',{system:true,djLang:language()})},

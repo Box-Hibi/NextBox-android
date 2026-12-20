@@ -11,10 +11,11 @@ android {
         def preview = project.hasProperty('nyxPreview')
         manifestPlaceholders = [nyxLabel: 'Nextbox']
         if (preview && !project.hasProperty('nyxProduction')) applicationIdSuffix = '.preview.nextbox'
-        versionCode 13
-        versionName "2.0.0"
+        versionCode 14
+        versionName "2.0.1-beta.1"
     }
     sourceSets.main.assets.srcDir 'local/assets'
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')
     sourceSets.main.jniLibs.srcDir 'local/jni'
     androidResources.noCompress += ['onnx','cact','bin','wav']
     compileOptions {
@@ -47,3 +48,10 @@ dependencies {
     implementation 'androidx.media3:media3-session:1.7.1'
     implementation 'com.github.TeamNewPipe:NewPipeExtractor:v0.27.1'
 }
+
+def prepareWorld = tasks.register('prepareWorld', Sync) {
+    from(rootProject.file('Nextbox-Radio.html')) { rename { 'world.html' } }
+    from(rootProject.file('radio/catalog.json'))
+    into layout.buildDirectory.dir('generated/world')
+}
+tasks.named('preBuild').configure { dependsOn prepareWorld }
