@@ -1,0 +1,28 @@
+name: Prueba aislada del globo
+on:
+  push:
+    branches: [lab-radio]
+permissions:
+  contents: read
+jobs:
+  radio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Comprobar el inicio de las emisiones
+        run: |
+          python - <<'PY'
+          import urllib.request, concurrent.futures
+          def check(item):
+              i,url=item
+              try:
+                  req=urllib.request.Request('https://'+url,headers={'User-Agent':'NextboxRadio/0.1 (personal playback check)'})
+                  with urllib.request.urlopen(req,timeout=7) as r:
+                      print('RADIO',i,r.headers.get('Content-Type'),r.headers.get('icy-name'),r.read(5).hex())
+              except Exception as e: print('FALLO',i,str(e)[:64])
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+              list(pool.map(check,[[0,"streamingecuador.com:9810/stream"],[1,"laotrafm.makrodigital.com/stream/laotrafmquito"],[2,"canelaradio.makrodigital.com:9280/stream"],[3,"streaming.rtvc.gov.co/RadioNacionalColombia"],[5,"radios.ucr.ac.cr/radiouniversidad.mp3"],[6,"stream.radioparadise.com/mp3-128"],[7,"kexp-mp3-128.streamguys1.com/kexp128.mp3"],[8,"stream0.wfmu.org/freeform-128k"],[9,"wdcb-ice.streamguys1.com/wdcb128"],[10,"kut.streamguys1.com/kutx-free"],[11,"icecast.radiofrance.fr/fip-midfi.mp3"],[12,"stream.srg-ssr.ch/m/rsj/mp3_128"],[13,"rtvelivestream.akamaized.net/rtvesec/rne/rne_r3_main.mp3"],[14,"stream.radiohelsinki.fi/stream"],[15,"stream-relay-geo.ntslive.net/stream"],[16,"radiocast.rtp.pt/antena380a.mp3"],[17,"stream.radionova.no/fm993.mp3"],[18,"flow.emm.usp.br:8007/radiousp-128.mp3"],[20,"streamuchile.teslati.com/uchile.aac"],[22,"radionz-ice.streamguys1.com/national.mp3"],[23,"ondemand.rrr.org.au/stream/ws-hq"],[24,"stream.2ser.com/stream"],[25,"kathy.torontocast.com:3560/stream"],[26,"playerservices.streamtheworld.com/api/livestream-redirect/GOLD905.mp3"],[28,"playerservices.streamtheworld.com/api/livestream-redirect/CAPE_TALK.mp3"],[32,"sa.mp3.icecast.magma.edge-access.net/sc_rad1"],[33,"streaming.nacionaltv.irtp.gob.pe/nacionalmp3"],[36,"lr6mp0.latvijasradio.lv:8016/"],[37,"live.radiostudent.si:8000/stream"],[38,"radionz-ice.streamguys1.com/concert.mp3"]]))
+          PY
