@@ -68,6 +68,16 @@ const assert = require('node:assert/strict');
       return filtered.length===marker.count
     });
     assert.ok(good);console.log('OKTEST layers & clusters');
+    assert.ok(await globe.evaluate(()=>{
+      abortFlight();zoom=1;
+      const down=(id,x)=>({pointerId:id,x,y:80,clientX:x,clientY:80});
+      const capture=cv.setPointerCapture;cv.setPointerCapture=()=>{};
+      try{
+        cv.onpointerdown(down(1,50));cv.onpointerdown(down(2,110));cv.onpointermove(down(2,170));
+        cv.onpointerup(down(2,170));cv.onpointerup(down(1,50));
+        return zoom===2&&pointer===null&&pinch===null
+      }finally{cv.setPointerCapture=capture}
+    }));console.log('OKTEST pinch');
     await radio.locator('#closeList').click();
     await radio.locator('#skin').click();
     await radio.locator('#random').click();
