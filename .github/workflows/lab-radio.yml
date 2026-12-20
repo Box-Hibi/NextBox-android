@@ -21,12 +21,20 @@ jobs:
           (async()=>{
             const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
             try{
+              const live=await browser.newPage();
+              await live.goto('file://'+process.cwd()+'/Nextbox-Radio.html');
+              for(const i of [0,6]){
+                await live.evaluate(k=>select(k),i);
+                try{await live.waitForFunction(()=>audio?.currentTime>0.1,null,{timeout:9500});console.log('RADIO',i,'playback OK')}catch{console.log('FALLO',i,await live.textContent('#status'))}
+                await live.evaluate(()=>stop())
+              }
+              await live.close();
               for(let [width,height] of [[390,844],[320,568],[1280,820],[720,390]]){
                 const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});page.setDefaultTimeout(5200);
                 let errors=[];page.on('pageerror',e=>errors.push(e.message));
                 await page.goto('file://'+process.cwd()+'/Nextbox-Radio.html');
                 await page.waitForFunction(()=>document.querySelector('#name').textContent.length>0);
-                await page.evaluate(()=>{window.Audio=class{play(){this.onplaying();return Promise.resolve()}pause(){}load(){}}});
+                await page.evaluate(()=>{window.Audio=class{play(){this.onplaying();return Promise.resolve()}pause(){}load(){}removeAttribute(){}}});
                 assert.equal(await page.locator('.station').count(),25);
                 const box=await page.locator('#earth').boundingBox();assert.ok(box.width>200&&box.height>160);
                 await page.click('#play');await page.waitForTimeout(90);assert.equal(await page.textContent('#status'),'En directo');
