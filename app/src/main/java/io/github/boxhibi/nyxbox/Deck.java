@@ -118,9 +118,10 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     boolean privateListening;
     void saveDownloads(){
         JSONArray q=new JSONArray();
-        for(String id:downloadQueue.keySet())q.put(downloadQueue.get(id));
+        for(JSONObject pendingSong:downloadQueue.values())q.put(pendingSong);
         prefs.edit().putString("downloads",q.toString()).apply();
     }
+    final Map<String,Future<?>> downloadTasks=new HashMap<>();
     final Map<String,JSONObject> downloadQueue=new LinkedHashMap<>();
     volatile long cautiousUntil;
     androidx.media3.exoplayer.upstream.DefaultBandwidthMeter bandwidth;
@@ -272,10 +273,11 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     final Runnable stable=()->{if(player.isPlaying()){failures=0;liveFailures=0;}};
     @Override public void onIsPlayingChanged(boolean playing){
         main.removeCallbacks(stable);
-        if(playing)main.postDelayed(stable,20000);
+        if(playing){main.postDelayed(stable,20000);main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);}
     }
     @Override public void onPlayWhenReadyChanged(boolean play,int reason){
-        if(!play)cancelRecovery();
+        if(!play){cancelRecovery();main.removeCallbacks(tuneTimeout);main.removeCallbacks(reconnectLive);}
+        else if(world&&!player.isPlaying())armLiveTimeout();
         main.removeCallbacks(watchdog);if(play)main.postDelayed(watchdog,2000);
     }
     final Runnable sleep=()->{player.pause(); sleepAt=0; changed();};
@@ -589,7 +591,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(player.getPlayWhenReady()&&state!=Player.STATE_ENDED)main.postDelayed(watchdog,2000);
         if(state==Player.STATE_ENDED)endTrack=false;
         if(world&&state==Player.STATE_BUFFERING&&player.getPlayWhenReady())armLiveTimeout();
-        if(world&&state==Player.STATE_ENDED)retryLive();
+        if(world&&state==Player.STATE_ENDED)main.post(this::retryLive);
         if(state==Player.STATE_READY){main.removeCallbacks(tuneTimeout);error="";recovering=false;}
     }
     @Override public void onPlayerError(PlaybackException e){
@@ -663,6 +665,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         player.play();
     }
     void command(String cmd,JSONObject arg) throws Exception {
+        if(world&&Arrays.asList("enqueue","remove","move","clear","skip","clip","video","shuffle","repeat","seek").contains(cmd))leaveWorld();
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
         switch(cmd){
             case "privateListening" -> {privateListening=arg.optBoolean("enabled");prefs.edit().putBoolean("privateListening",privateListening).apply();}
@@ -672,6 +675,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 editor.apply();if(ui!=null)ui.event("stats",new JSONObject());
             }
             case "warmCount" -> {warmCount=Math.max(0,Math.min(5,j));prefs.edit().putInt("warmCount",warmCount).apply();scheduleWarm();}
+            case "skipSpeech" -> radio.silence();
             case "verseMode" -> verses.mode();
             case "start" -> set(arg.getJSONArray("queue"),j,Math.max(0,arg.optLong("resume")),true,arg.optBoolean("video"));
             case "toggle" -> {if(player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)player.pause();else play();}
@@ -734,10 +738,19 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 if(j>0) main.postDelayed(sleep,j*60000L);
             }
             case "eq" -> {prefs.edit().putString("fx",arg.toString()).apply();applyEffects();}
+            case "cancelDownload" -> {
+                String id=arg.getString("id");
+                var job=downloadTasks.remove(id);
+                if(job!=null&&job.cancel(true)){
+                    pending.remove(id);JSONObject queued=downloadQueue.remove(id);saveDownloads();
+                    transferEvent(queued,0,-1,"cancelled");
+                }
+            }
             case "download" -> download(arg.getJSONObject("song"));
         }
         save(false);changed();
     }
+    void replayPending(){for(JSONObject track:downloadQueue.values())transferEvent(track,0,-1,"queued");}
     void transferEvent(JSONObject song,long bytes,long total,String status){
         if(ui==null)return;
         try{ui.event("transfer",new JSONObject().put("song",song).put("bytes",bytes).put("total",total)
@@ -746,23 +759,25 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     void download(JSONObject song) throws Exception {
         String id=song.getString("id");
         if(!pending.add(id)){notifyUi("Esta canción ya está en la cola");return;}
-        downloadQueue.put(id,new JSONObject(song.toString()));saveDownloads();
+        JSONObject entry=new JSONObject(song.toString());
+        downloadQueue.put(id,entry);saveDownloads();
         transferEvent(song,0,-1,"queued");
-        downloads.execute(()->{
+        downloadTasks.put(id,downloads.submit(()->{
             boolean ok;
-            main.post(()->transferEvent(song,0,-1,"active"));
+            main.post(()->{if(downloadQueue.get(id)==entry)transferEvent(song,0,-1,"active");});
             try{
-                vault.download(song,low,(bytes,total)->main.post(()->transferEvent(song,bytes,total,total==-2?"retry":"active")));
+                vault.download(song,low,(bytes,total)->main.post(()->{if(downloadQueue.get(id)==entry)transferEvent(song,bytes,total,total==-2?"retry":"active");}));
                 ok=true;
             }catch(Exception|LinkageError e){ok=false;}
             
             final boolean saved=ok;
             main.post(()->{
-                pending.remove(id);downloadQueue.remove(id);saveDownloads();
+                if(downloadQueue.get(id)!=entry){if(saved&&ui!=null)ui.event("library",vault.library());return;}
+                downloadTasks.remove(id);pending.remove(id);downloadQueue.remove(id);saveDownloads();
                 transferEvent(song,song.optLong("bytes"),-1,saved?"done":"failed");
                 if(saved){repairCover(song);if(ui!=null)ui.event("library",vault.library());}
             });
-        });
+        }));
     }
     @Override public void onAudioSessionIdChanged(int id){
         if(id==effectSession)return;

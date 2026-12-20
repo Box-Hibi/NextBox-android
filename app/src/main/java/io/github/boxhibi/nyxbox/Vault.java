@@ -214,6 +214,7 @@ final class Vault {
             try{
                 Catalog.Source stream=Catalog.resolve(id,low,false);
                 transfer(stream.url,tmp,Catalog::open,progress);
+                if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
                 saveDownload(song,tmp);
                 return;
             }catch(Exception e){

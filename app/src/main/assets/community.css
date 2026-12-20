@@ -172,3 +172,12 @@ body.speakingDj:not(.still,.suspended) .radioDisc .ripples{animation:radioBeat 7
 .tasteGrid .active{background:color-mix(in srgb,var(--accent) 18%,var(--card));box-shadow:inset 0 0 0 1px var(--accent)}
 .tasteDone{position:sticky;bottom:0;padding:20px 0;background:linear-gradient(transparent,var(--base) 25%)}
 .tasteDone button{width:100%}.tasteDone button:disabled{opacity:.4}
+
+#radioDock{max-width:510px;flex:1;min-width:0;margin:0 auto 7px;background:#19191b;color:#fff;border-radius:24px;border:1px solid #ffffff22;padding:6px 9px;pointer-events:auto}
+#radioDock .icon{min-width:44px;min-height:44px}
+#radioDock .grow{overflow:hidden;text-align:left}
+.radioDocked #mini{display:none}
+.lightMode *{backdrop-filter:none!important;animation:none!important;transition:none!important}
+.lightMode .ambient{display:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

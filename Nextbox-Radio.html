@@ -42,8 +42,12 @@ footer.row{grid-template-columns:42px minmax(0,1fr) 42px 60px auto}.controls{gri
 #catalog{font-size:12px;color:var(--dim)}dialog{max-height:88dvh;overflow:auto}
 @media(max-width:425px){header{gap:3px;padding-inline:7px}header b{font-size:15px}header .pill{font-size:11px;padding-inline:8px;gap:4px}header #random svg{display:none}.embedded header b{font-size:0}.embedded header b:after{content:'Radio';font-size:16px}}
 @media(max-height:550px){.tools{gap:2px}.tools button{min-height:36px}.title h1{display:none}}
+#liveExtras,#dockWorld{display:none}.embedded #liveExtras{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.embedded #dockWorld{display:flex;min-width:40px;min-height:40px}.embedded #dockWorld[hidden]{display:none!important}
+@media(max-height:440px){.embedded #dockWorld{position:fixed;right:64px;top:8px;z-index:5}}
+@media(max-width:365px){.embedded #random{font-size:0;gap:0;padding:0 10px}}
+button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 </style>
-<header><button id="exitWorld" aria-label="Volver a mi música"><svg viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7"/></svg></button><div class="brand" data-icon="cat"></div><b>Nextbox</b><span class="grow"></span><button id="random" class="pill" aria-label="Escuchar al azar"><span data-icon="shuffle"></span>Sorpréndeme</button><button id="finder" class="hideDesktop" data-icon="search" aria-label="Buscar emisoras"></button><button id="info" data-icon="info" aria-label="Acerca de Nextbox Radio Beta"></button></header>
+<header><button id="exitWorld" aria-label="Volver a mi música"><svg viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7"/></svg></button><button id="dockWorld" hidden aria-label="Minimizar radio"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button><div class="brand" data-icon="cat"></div><b>Nextbox</b><span class="grow"></span><button id="random" class="pill" aria-label="Escuchar al azar"><span data-icon="shuffle"></span>Sorpréndeme</button><button id="finder" class="hideDesktop" data-icon="search" aria-label="Buscar emisoras"></button><button id="info" data-icon="info" aria-label="Acerca de Nextbox Radio Beta"></button></header>
 <main><section class="space"><canvas id="earth" tabindex="0" aria-label="Mapa mundial de radios. Gira con las flechas, usa más y menos para acercarte o elige una emisora de la lista."></canvas>
 <div class="title"><div class="mono" id="total"></div><h1>Radio del mundo</h1></div>
 <div class="loc"><b id="city"></b><div class="mono" id="coords"></div></div>
@@ -55,7 +59,7 @@ footer.row{grid-template-columns:42px minmax(0,1fr) 42px 60px auto}.controls{gri
 <div class="controls"><button id="prev" aria-label="Emisora anterior" data-icon="prev"></button><button id="play" aria-label="Reproducir" data-icon="play"></button><button id="next" aria-label="Siguiente emisora" data-icon="next"></button></div>
 <div class="grow row right"><div id="meter"></div><a id="site" target="_blank" rel="noopener noreferrer">Web ↗</a></div>
 <button id="profile" aria-label="Redes y web de la emisora">Redes</button><button id="more" class="hideDesktop" aria-label="Emisoras" data-icon="search"></button></footer>
-<dialog id="profileCard"><div class="row"><div class="mono grow">Conecta con la radio</div><button id="closeProfile" data-icon="close" aria-label="Cerrar"></button></div><h2 id="profileName"></h2><small id="profileLocation"></small><a id="homepage" target="_blank" rel="noopener noreferrer"></a><div id="networkLinks"></div><small id="profileNote"></small></dialog>
+<dialog id="profileCard"><div class="row"><div class="mono grow">Conecta con la radio</div><button id="closeProfile" data-icon="close" aria-label="Cerrar"></button></div><h2 id="profileName"></h2><small id="profileLocation"></small><a id="homepage" target="_blank" rel="noopener noreferrer"></a><div id="networkLinks"></div><small id="profileNote"></small><div id="liveExtras"><button class="pill" id="shareStation">Compartir emisora</button><button class="pill" id="reportStation">Informar de un fallo</button></div></dialog>
 <dialog id="about"><div class="row"><h2 class="grow">Nextbox Radio · Beta</h2><button data-icon="close" id="closeInfo" aria-label="Cerrar"></button></div>
 <p>Explora la Tierra o pulsa <b>Sorpréndeme</b>. Toca <b>Puntos / Tierra</b> para cambiar de mapa. Los anillos reúnen varias señales. Usa dos dedos o los botones de zoom para ver cantidades o toca un grupo para elegir.</p>
 <p>El audio en vivo usa internet y puede consumir datos móviles. Algunas emisoras pueden estar fuera de servicio, cambiar de enlace, usar un formato incompatible o tener restricciones regionales. Si una falla, prueba la siguiente.</p>
@@ -410,11 +414,12 @@ function state(label,live=false){
 }
 function stop(){
  clearTimeout(timeout);let old=audio;audio=null;busy=false;
- if(inApp){lastStatus='';bridge('liveStop')}else if(old){old.pause();old.removeAttribute('src');old.load()}
+ if(inApp){$('dockWorld').hidden=true;lastStatus='';bridge('liveStop')}else if(old){old.pause();old.removeAttribute('src');old.load()}
  $('error').textContent='';state('En pausa')
 }
 let lastStatus='',pendingStation=null;
 window.syncLive=v=>{
+ $('dockWorld').hidden=false;
  if(!stations[v.station]){pendingStation=v;return}
  if(v.station!==active){
    if(audio)return;
@@ -424,7 +429,7 @@ window.syncLive=v=>{
  if(lastStatus===status)return;lastStatus=status;
  busy=!!v.waiting;audio=busy||v.playing?true:null;state(status,v.playing);
  $('error').textContent=v.error?'Señal no disponible. Prueba otra emisora.':'';
- if(v.playing){heard(active)}
+ if(v.playing){heard(active);if(!inApp||!parent.isPrivateSession?.())try{localStorage.setItem('nb-world-last',stations[active][7])}catch{}}
 };
 function tune(){
  if(inApp){
@@ -496,6 +501,7 @@ async function loadWorld(){
   if(!inApp)dirData=data;totals();
   directoryReady=true;fav=read('fav');historyIds=read('history').slice(0,20);keep('fav',fav);keep('history',historyIds);
   $('catalog').textContent='Catálogo del '+data.date+' · '+cities.filter(g=>!g.national).length+' ciudades. Puede haber varias señales por emisora.';
+  if(!pendingStation&&!audio&&!flying&&active===0&&(!inApp||!parent.isPrivateSession?.()))try{const ref=localStorage.getItem('nb-world-last');const idx=stations.findIndex(s=>s[7]===ref);if(idx>=0){active=idx;meta();center()}}catch{}
   showFav();list();render();if(pendingStation)window.syncLive(pendingStation)
  }catch(e){$('catalog').textContent='Directorio sin conexión. Quedan disponibles las emisoras incluidas.';$('error').textContent='El catálogo no se pudo cargar. Toca aquí para reintentar.';$('error').onclick=()=>{ $('error').textContent='';$('error').onclick=()=>$('error').textContent='';loadWorld()}}
 }
@@ -503,6 +509,9 @@ $('accept').onclick=()=>$('about').close();
 if(inApp){
  document.body.classList.add('embedded');$('nativeNote').hidden=false;
  $('exitWorld').onclick=()=>parent.closeWorld();
+ $('dockWorld').onclick=()=>parent.dockRadio(stations[active][0]);
+ $('shareStation').onclick=()=>{const a=stations[active];bridge('share',{text:a[0]+' · '+a[2]+'\nhttps://'+(a[8]||a[7])})};
+ $('reportStation').onclick=()=>{const a=stations[active];bridge('share',{text:'Nextbox Radio · Informe de señal\n'+a[0]+' · '+a[1]+' · '+a[2]+'\nhttps://'+a[7]+'\n'+$('status').textContent+' · '+new Date().toISOString()})};
  document.addEventListener('click',event=>{
    const link=event.target.closest('a[href]');if(!link)return;
    event.preventDefault();if(link.protocol==='https:')bridge('radioWeb',{url:link.href})

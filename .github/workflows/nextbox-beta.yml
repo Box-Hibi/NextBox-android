@@ -21,6 +21,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Comprobar bloqueos y precarga
+        run: |
+          javac -d "$RUNNER_TEMP" app/src/main/java/io/github/boxhibi/nyxbox/NetworkPolicy.java tests/BufferRegression.java
+          java -ea -cp "$RUNNER_TEMP" io.github.boxhibi.nyxbox.BufferRegression
       - name: Comprobar automatización
         run: |
           set -euo pipefail
