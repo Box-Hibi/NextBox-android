@@ -12,17 +12,39 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Comprobar el inicio de las emisiones
+      - name: Verificar la interfaz y el reproductor
         run: |
-          python - <<'PY'
-          import urllib.request, concurrent.futures
-          def check(item):
-              i,url=item
-              try:
-                  req=urllib.request.Request('https://'+url,headers={'User-Agent':'NextboxRadio/0.1 (personal playback check)'})
-                  with urllib.request.urlopen(req,timeout=7) as r:
-                      print('RADIO',i,r.headers.get('Content-Type'),r.headers.get('icy-name'),r.read(5).hex())
-              except Exception as e: print('FALLO',i,str(e)[:64])
-          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
-              list(pool.map(check,[[39,"mediaserviceslive.akamaized.net/hls/live/2038319/abcjazz/master.m3u8"],[40,"live-radio01.mediahubaustralia.com/DJDW/mp3/"],[41,"ondemand.rrr.org.au/stream/ws-aac"],[42,"radionz-ice.streamguys.com/national.mp3"],[43,"tv.radiohosting.online:9486/stream"],[44,"liveradio.com.co:8070/stream"],[45,"streaming.laxmedellin.com:9440/stream"],[46,"dispatcher.rndfnk.com/crtve/rne1/main/mp3/high"],[47,"dispatcher.rndfnk.com/crtve/rne3/main/mp3/high"],[48,"stream-ice.radionz.co.nz/national.mp3"],[49,"rfiafrique64k.ice.infomaniak.ch/rfiafrique-64.mp3"],[50,"sbs-ice.streamguys1.com/sbs1"],[51,"radios.ucr.ac.cr:8443/radiouniversidad"],[52,"stream.srg-ssr.ch/m/drs3/mp3_128"],[53,"icestreaming.rai.it/2.mp3"],[54,"st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3"],[55,"stream-ice.radionz.co.nz/national.aac"],[56,"kexp.streamguys1.com/kexp160.aac"],[57,"streams.kcrw.com/kcrw_mp3"],[58,"radios.ebc.com.br/RadioNacionalBrasilia"]]))
-          PY
+          npm install --no-save playwright@1.55.1
+          export CHROME_BIN=$(which google-chrome)
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+            try{
+              for(let [width,height] of [[390,844],[320,568],[1280,820],[720,390]]){
+                const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});page.setDefaultTimeout(5200);
+                let errors=[];page.on('pageerror',e=>errors.push(e.message));
+                await page.goto('file://'+process.cwd()+'/Nextbox-Radio.html');
+                await page.waitForFunction(()=>document.querySelector('#name').textContent.length>0);
+                await page.evaluate(()=>{window.Audio=class{play(){this.onplaying();return Promise.resolve()}pause(){}load(){}}});
+                assert.equal(await page.locator('.station').count(),25);
+                const box=await page.locator('#earth').boundingBox();assert.ok(box.width>200&&box.height>160);
+                await page.click('#play');await page.waitForTimeout(90);assert.equal(await page.textContent('#status'),'En directo');
+                await page.click('#play');await page.click('#next');await page.click('#heart');
+                await page.click('#prev');await page.waitForTimeout(80);
+                const [x,y]=await page.evaluate(()=>{let p=markers.find(m=>m.g.city==='Quito');return [p.x,p.y]});
+                await page.mouse.click(box.x+x,box.y+y);await page.waitForTimeout(70);
+                assert.equal(await page.locator('.station').count(),3);
+                await page.click('#favs');assert.equal(await page.locator('.station').count(),1);
+                await page.click('#all');await page.fill('#query','japon');assert.equal(await page.locator('.station').count(),1);
+                await page.click('.choose');assert.match(await page.textContent('#name'),/J-Pop/);
+                await page.click('#play');await page.click('#minus');await page.click('#plus');
+                assert.deepEqual(errors,[]);console.log('OKTEST',width,height);await page.close();
+              }
+            }finally{await browser.close()}
+          })().catch(e=>{console.error('FAIL',e);process.exitCode=1})
+          JS
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: Nextbox-Radio.html
