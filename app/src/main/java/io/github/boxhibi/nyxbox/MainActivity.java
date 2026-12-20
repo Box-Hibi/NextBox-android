@@ -140,6 +140,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 String url=r.getUrl().toString();
                 if(!url.startsWith(ORIGIN))return null;
                 String path=url.substring(ORIGIN.length());
+                if(path.startsWith("art/"))path=path.replaceFirst("[?]v=[0-9]+$","");
                 try{
                     if(path.matches("pic/[0-9a-f-]{36}\\.jpg"))return new WebResourceResponse("image/jpeg",null,new FileInputStream(new File(getFilesDir(),"pictures/"+path.substring(4))));
                     if(path.matches("art/[0-9a-f-]{36}\\.jpg")) return new WebResourceResponse("image/jpeg",null,
@@ -164,7 +165,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
+            event("library",deck.vault.library());event("stats",deck.stats());event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -392,6 +393,49 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             });
         }
     }
+    // Only locally owned portraits and playlist covers. Keep binary data out of the WebView.
+    private String pictures(String data,boolean writing)throws Exception{
+        JSONObject root=new JSONObject(data);
+        if(!"nyxbox-1".equals(root.optString("format")))return data;
+        JSONObject db=root.getJSONObject("data");
+        JSONArray lists=db.getJSONArray("lists");
+        db.getJSONArray("likes");
+        File dir=new File(getFilesDir(),"pictures");dir.mkdirs();
+        JSONObject images=writing?new JSONObject():root.optJSONObject("pictures");
+        var used=new java.util.HashMap<String,String>();
+        int bytes=0;boolean omitted=false;
+        for(int i=-2;i<lists.length();i++){
+            JSONObject item=i<0?db:lists.optJSONObject(i);
+            if(item==null)continue;
+            String key=i==-2?"photo":i==-1?"hibiImage":"image";
+            String ref=item.optString(key);
+            if(!ref.matches("pic/[a-f0-9-]{36}\\.jpg")){item.remove(key);continue;}
+            if(used.containsKey(ref)){item.put(key,used.get(ref));continue;}
+            try{
+                if(writing){
+                    File file=new File(dir,ref.substring(4));
+                    if(!file.isFile()||file.length()>1500000||bytes+file.length()>4000000)throw new IOException();
+                    byte[] image=java.nio.file.Files.readAllBytes(file.toPath());bytes+=image.length;
+                    images.put(ref,android.util.Base64.encodeToString(image,android.util.Base64.NO_WRAP));
+                    used.put(ref,ref);
+                }else{
+                    if(images==null||images.optString(ref).length()>2000000)throw new IOException();
+                    byte[] image=android.util.Base64.decode(images.getString(ref),android.util.Base64.DEFAULT);
+                    bytes+=image.length;if(bytes>4000000)throw new IOException();
+                    var opts=new android.graphics.BitmapFactory.Options();opts.inJustDecodeBounds=true;
+                    android.graphics.BitmapFactory.decodeByteArray(image,0,image.length,opts);
+                    if(!"image/jpeg".equals(opts.outMimeType)||opts.outWidth!=opts.outHeight||opts.outWidth<1||opts.outWidth>960)throw new IOException();
+                    String file=java.util.UUID.nameUUIDFromBytes(image)+".jpg";
+                    File dest=new File(dir,file);
+                    if(!dest.isFile())java.nio.file.Files.write(dest.toPath(),image);
+                    item.put(key,"pic/"+file);used.put(ref,"pic/"+file);
+                }
+            }catch(IllegalArgumentException|IOException|JSONException problem){item.remove(key);omitted=true;}
+        }
+        if(writing)root.put("pictures",images);else root.remove("pictures");
+        if(omitted)root.put("omittedPictures",true);
+        return root.toString();
+    }
     void translate(JSONObject args){
         String id=args.optString("id");
         java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean();
@@ -416,7 +460,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 Object data=switch(cmd){
                     case "importUrl" -> Catalog.imported(a.getString("id"));
                     case "search" -> Catalog.search(a.getString("q").trim(),a.optString("src"),a.optString("kind"));
-                    case "feed" -> MusicFeed.load(a.optString("area"));
+                    case "feed" -> MusicFeed.load(a.optString("area"),a.optString("market","EC"),a.optString("lang","es"));
                     case "station" -> MusicFeed.radio(a.getString("videoId"));
                     case "artistMeta" -> Catalog.artistMeta(a.getString("id"));
                     case "collection" -> a.optBoolean("artist")?MusicFeed.artistPage(a):a.has("browse")?MusicFeed.collection(a.getString("browse")):
@@ -483,13 +527,17 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     JSONArray arr=vault.library();
                     main.post(()->{event("library",arr);event("toast",msg);});
                 }else if(code==4){
+                    String payload=pictures(export,true);
+                    byte[] backup=payload.getBytes(StandardCharsets.UTF_8);
+                    if(backup.length>16000000){main.post(()->event("toast","Copia superior a 16 MB. No se guardó."));return;}
+                    boolean partial=new JSONObject(payload).optBoolean("omittedPictures");
                     try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
-                        out.write(export.getBytes(StandardCharsets.UTF_8));
+                        out.write(backup);
                     }
-                    main.post(()->event("toast","Copia guardada"));
+                    main.post(()->event("toast",partial?"Copia guardada sin algunas fotos":"Copia guardada"));
                 }else{
                     String content=Catalog.text(getContentResolver().openInputStream(data.getData()),code==2?300000:code==8?500000:16000000);
-                    JSONObject doc=new JSONObject().put("text",content).put("id",lyricId);
+                    JSONObject doc=new JSONObject().put("text",code==3?pictures(content,false):content).put("id",lyricId);
                     main.post(()->event(code==2?"lrc":code==5?"csv":code==8?"receivedJson":"import",doc));
                 }
             }catch(Exception e){main.post(()->event("toast","No se pudo leer o guardar el archivo"));}

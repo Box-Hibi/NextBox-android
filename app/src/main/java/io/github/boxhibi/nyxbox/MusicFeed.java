@@ -12,16 +12,19 @@ final class MusicFeed {
     static final String REGION="EC";
     static final int LIMIT=160;
     private static JSONObject request(String endpoint,JSONObject body) throws Exception {
+        return request(endpoint,body,REGION,"es");
+    }
+    private static JSONObject request(String endpoint,JSONObject body,String market,String lang) throws Exception {
         HttpURLConnection c=Catalog.open("https://music.youtube.com/youtubei/v1/"+endpoint+"?alt=json&prettyPrint=false");
         try{
             String version=YoutubeParsingHelper.getYoutubeMusicClientVersion();
             JSONObject client=new JSONObject().put("clientName","WEB_REMIX").put("clientVersion",version)
-                .put("hl","es").put("gl",REGION).put("utcOffsetMinutes",-300);
+                .put("hl",lang).put("gl",market).put("utcOffsetMinutes",java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())/60000);
             body.put("context",new JSONObject().put("client",client));
             c.setRequestMethod("POST");c.setDoOutput(true);
             YoutubeParsingHelper.getYoutubeMusicHeaders().forEach((k,v)->c.setRequestProperty(k,String.join(", ",v)));
             c.setRequestProperty("Content-Type","application/json; charset=UTF-8");
-            c.setRequestProperty("Accept-Language","es-EC,es;q=0.9");
+            c.setRequestProperty("Accept-Language",lang+"-"+market+","+lang+";q=0.9");
             byte[] b=body.toString().getBytes(StandardCharsets.UTF_8);
             c.setFixedLengthStreamingMode(b.length);
             try(OutputStream out=c.getOutputStream()){out.write(b);}
@@ -29,15 +32,18 @@ final class MusicFeed {
             return new JSONObject(Catalog.text(c.getInputStream(),12000000));
         }finally{c.disconnect();}
     }
-    static JSONArray load(String area) throws Exception {
+    static JSONArray load(String area) throws Exception {return load(area,REGION,"es");}
+    static JSONArray load(String area,String market,String lang) throws Exception {
+        if(!market.matches("[A-Z]{2}"))market=REGION;
+        if(!"en".equals(lang))lang="es";
         String id=switch(area){
             case "home" -> "FEmusic_home";
             case "charts" -> "FEmusic_charts";
             default -> throw new IOException("Sección desconocida");
         };
         JSONObject payload=new JSONObject().put("browseId",id);
-        if(area.equals("charts"))payload.put("formData",new JSONObject().put("selectedValues",new JSONArray().put(REGION)));
-        JSONArray rows=shelves(request("browse",payload));
+        if(area.equals("charts"))payload.put("formData",new JSONObject().put("selectedValues",new JSONArray().put(market)));
+        JSONArray rows=shelves(request("browse",payload,market,lang));
         if(rows.length()==0)throw new IOException("Catálogo vacío");
         return rows;
     }

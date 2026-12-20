@@ -80,6 +80,13 @@ final class SongCache {
         }
         return n;
     }
+    synchronized long cachedStart(String id){
+        String key=keys.get(id);
+        if(key==null)return 0;
+        long n=length(id,key);
+        long bytes=Math.max(0,cache.getCachedLength(key,0,n>0?n:Long.MAX_VALUE));
+        return n>0&&bytes>=n?-1:bytes;
+    }
     synchronized Catalog.Source complete(String id){
         String key=keys.get(id);
         if(key==null)return null;

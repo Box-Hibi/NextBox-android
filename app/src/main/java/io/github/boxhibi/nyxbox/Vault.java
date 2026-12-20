@@ -36,16 +36,22 @@ final class Vault {
         for(Object value:prefs.getAll().values()) try{
             JSONObject t=new JSONObject((String)value);
             String id=t.getString("id");
-            if(art(id).isFile())t.put("localCover","art/"+key(id)+".jpg");
+            if(art(id).isFile())t.put("localCover","art/"+key(id)+".jpg?v="+art(id).lastModified());
             else t.remove("localCover");
             if(id.startsWith("content://")||audio(id).isFile())out.put(t);
         }catch(Exception ignored){}
         return out;
     }
     // The large image belongs to the download. The widget bitmap has its own cache.
+    private static int width(File file){
+        if(!file.isFile())return 0;
+        var opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
+        BitmapFactory.decodeFile(file.getPath(),opts);
+        return Math.max(0,Math.max(opts.outWidth,opts.outHeight));
+    }
     void keepCover(JSONObject song){
         String id=song.optString("id"),raw=song.optString("cover");
-        if(!id.startsWith("https://")||!audio(id).isFile()||art(id).isFile())return;
+        if(!id.startsWith("https://")||!audio(id).isFile()||width(art(id))>=960)return;
         var urls=new LinkedHashSet<String>();
         if(raw.matches("https://[a-zA-Z0-9.-]+/.*")){
             String host=Uri.parse(raw).getHost().toLowerCase(Locale.ROOT);
@@ -89,7 +95,7 @@ final class Vault {
             if(opt.inSampleSize!=1||!"image/jpeg".equals(opt.outMimeType)){
                 try(var out=new FileOutputStream(tmp)){if(!pic.compress(Bitmap.CompressFormat.JPEG,95,out))return false;}
             }
-            if(!audio(id).isFile())return false;
+            if(!audio(id).isFile()||width(art(id))>=Math.max(pic.getWidth(),pic.getHeight()))return false;
             Files.move(tmp.toPath(),art(id).toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             return true;
         }finally{pic.recycle();}

@@ -1844,6 +1844,12 @@ document.addEventListener('touchend',e=>{
  settle(el);if(el!==player)settle(player);
 },{passive:true});
 function receive(name,v){
+ if(name==='warmReport'){
+   const box=$('#preloadStatus');if(!box)return;
+   box.innerHTML=v.map(item=>{const song=queue.find(t=>t.id===item.id);
+      return '<div class="line">'+title(song?.title||'Pista',item.bytes<0?'Completa en el dispositivo':item.bytes?Math.round(item.bytes/1024)+' KB disponibles desde el inicio':'Sin precargar')+'</div>'
+   }).join('')||'<p class="sub">Sin pistas siguientes para preparar.</p>';return
+ }
  if(name==='version'){appVersion=String(v);return}
  if(name==='state'&&v.live){if(closingWorld)return;liveSnapshot=v;if($('#radioDock')){refreshDock(v);return}if(!worldFrame)openWorld();worldFrame?.contentWindow?.syncLive?.(v);return}
  if(name==='state'){closingWorld=false;liveSnapshot=null;if($('#radioDock'))clearDock()}

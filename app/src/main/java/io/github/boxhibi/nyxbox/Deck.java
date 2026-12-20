@@ -33,6 +33,30 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     boolean videoOpen(){return !visualId.isEmpty();}
     final Handler main=new Handler(Looper.getMainLooper());
     final ExecutorService downloads=Executors.newSingleThreadExecutor();
+    boolean fixingCovers;
+    void upgradeCovers(){
+        if(fixingCovers){notifyUi("Ya se están revisando las portadas");return;}
+        ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+        if(!connected()||cm==null||cm.isActiveNetworkMetered()){notifyUi("Conéctate a una red sin límite de datos");return;}
+        fixingCovers=true;notifyUi("Revisando portadas descargadas…");
+        downloads.execute(()->{
+            int count=0;
+            try{
+                JSONArray library=vault.library();
+                for(int n=0;n<library.length()&&!Thread.currentThread().isInterrupted();n++){
+                    if(cm.isActiveNetworkMetered()||cm.getActiveNetwork()==null)break;
+                    JSONObject track=library.optJSONObject(n);
+                    if(track==null||!track.optBoolean("downloaded"))continue;
+                    java.io.File file=vault.art(track.optString("id"));
+                    long before=file.lastModified();vault.keepCover(track);
+                    if(file.lastModified()!=before)count++;
+                }
+            }finally{
+                int total=count;
+                main.post(()->{fixingCovers=false;notifyUi("Portadas mejoradas · "+total);if(ui!=null)ui.event("library",vault.library());});
+            }
+        });
+    }
     final Set<String> coversInFlight=ConcurrentHashMap.newKeySet();
     void repairCover(JSONObject song){
         String id=song.optString("id");
@@ -194,7 +218,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         int ticket=warmGeneration;
         warmer=prefetch.submit(()->{
             boolean incomplete=false;
-            // Seed the first seconds of all three before filling longer recordings.
+            // Seed each selected track before filling longer recordings.
             for(int pass=0;pass<(extended?2:1);pass++)for(String id:ids){
                 if(ticket!=warmGeneration||!allowWarm(cm)||metered!=cm.isActiveNetworkMetered())return;
                 if(!id.startsWith("https://")||vault.audio(id).isFile()||disk.complete(id)!=null)continue;
@@ -241,6 +265,9 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     private final Runnable refreshConnection=this::refreshOnNetwork;
     private void refreshOnNetwork(){
+        if(world&&player.getPlayWhenReady()&&!player.isPlaying()){
+            main.removeCallbacks(reconnectLive);main.post(reconnectLive);return;
+        }
         if(waitingNetwork){main.removeCallbacks(reconnect);main.post(reconnect);}
         else if(player.isPlaying())scheduleWarm();
     }
@@ -276,7 +303,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(playing){main.postDelayed(stable,20000);main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);}
     }
     @Override public void onPlayWhenReadyChanged(boolean play,int reason){
-        if(!play){cancelRecovery();main.removeCallbacks(tuneTimeout);main.removeCallbacks(reconnectLive);}
+        if(!play){flushStats();cancelRecovery();main.removeCallbacks(tuneTimeout);main.removeCallbacks(reconnectLive);}
         else if(world&&!player.isPlaying())armLiveTimeout();
         main.removeCallbacks(watchdog);if(play)main.postDelayed(watchdog,2000);
     }
@@ -368,7 +395,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             JSONArray q=new JSONArray(prefs.getString("downloads","[]"));
             for(int k=0;k<q.length();k++){
                 JSONObject song=q.optJSONObject(k);
-                if(song!=null&&song.has("id")&&!vault.audio(song.getString("id")).isFile())downloadQueue.put(song.getString("id"),song);
+                if(song!=null&&song.has("id"))downloadQueue.put(song.getString("id"),song);
             }
             for(JSONObject song:new ArrayList<>(downloadQueue.values()))download(song);
             saveDownloads();
@@ -503,22 +530,34 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(list)edit.putString("queue",queue().toString());
         edit.apply();
     }
+    private String monthKey="";
+    private JSONObject monthData;
+    private int unsavedTicks;
+    void flushStats(){
+        if(monthData!=null&&unsavedTicks>0){
+            prefs.edit().putString(monthKey,monthData.toString()).apply();unsavedTicks=0;
+        }
+    }
     void count(){
         if(privateListening)return;
         if(world)return;
         try{
             String month=new java.text.SimpleDateFormat("yyyy-MM",Locale.ROOT).format(new Date());
             String key="stats-"+month;
-            JSONObject stats=new JSONObject(prefs.getString(key,"{}"));
+            if(!key.equals(monthKey)||monthData==null){
+                flushStats();monthData=new JSONObject(prefs.getString(key,"{}"));monthKey=key;
+            }
+            JSONObject stats=monthData;
             String id=current();
             JSONObject song=stats.optJSONObject(id);
             if(song==null) song=at(player.getCurrentMediaItemIndex());
             song.put("seconds",song.optInt("seconds")+5).put("last",System.currentTimeMillis());
             stats.put(id,song);
-            prefs.edit().putString(key,stats.toString()).apply();
+            if(++unsavedTicks>=6)flushStats();
         }catch(Exception ignored){}
     }
     JSONObject stats() throws Exception {
+        flushStats();
         JSONObject o=new JSONObject();
         for(var e:prefs.getAll().entrySet()) if(e.getKey().startsWith("stats-"))
         {
@@ -670,6 +709,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         switch(cmd){
             case "privateListening" -> {privateListening=arg.optBoolean("enabled");prefs.edit().putBoolean("privateListening",privateListening).apply();}
             case "clearStats" -> {
+                monthData=null;monthKey="";unsavedTicks=0;
                 var editor=prefs.edit();
                 for(String key:prefs.getAll().keySet())if(key.startsWith("stats-"))editor.remove(key);
                 editor.apply();if(ui!=null)ui.event("stats",new JSONObject());
@@ -738,6 +778,22 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 if(j>0) main.postDelayed(sleep,j*60000L);
             }
             case "eq" -> {prefs.edit().putString("fx",arg.toString()).apply();applyEffects();}
+            case "warmReport" -> {
+                List<String> ids=upcoming();
+                int generation=warmGeneration;
+                prefetch.execute(()->{
+                    JSONArray report=new JSONArray();
+                    for(String id:ids){
+                        if(generation!=warmGeneration)return;
+                        try{
+                            long bytes=id.startsWith("content://")||vault.audio(id).isFile()?-1:disk.cachedStart(id);
+                            report.put(new JSONObject().put("id",id).put("bytes",bytes));
+                        }catch(Exception ignored){}
+                    }
+                    main.post(()->{if(ui!=null&&generation==warmGeneration)ui.event("warmReport",report);});
+                });
+            }
+            case "repairArt" -> upgradeCovers();
             case "cancelDownload" -> {
                 String id=arg.getString("id");
                 var job=downloadTasks.remove(id);
@@ -809,6 +865,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         eq=null;bass=null;surround=null;
     }
     @Override public void onDestroy(){
+        flushStats();
         main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);
         try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(connection);}catch(RuntimeException ignored){}
         radio.release();cancelRecovery();warmGeneration++;

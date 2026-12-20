@@ -24,7 +24,8 @@ function micButton(action){return B(action,hibiMicIcon,'icon hibiMic','','Hablar
 function ranking(change=false){
  const frequent=popular(),local=new Set(library.map(t=>t.id)),liked=new Set(db.likes.map(t=>t.id));
  const online=navigator.onLine!==false&&db.src!=='local';
- const pool=uniq([...library,...db.history,...all(),...frequent,...queue,...feedTracks()]).filter(t=>t.kind==='song'&&/^(content|https):\/\//.test(t.id)&&(online||local.has(t.id)));
+ const excluded=new Set(db.hiddenTracks||[]);
+ const pool=uniq([...library,...db.history,...all(),...frequent,...queue,...feedTracks()]).filter(t=>!excluded.has(t.id)&&t.kind==='song'&&/^(content|https):\/\//.test(t.id)&&(online||local.has(t.id)));
  const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+- topic$/,'').trim();
  const who=t=>norm(t?.artist).split(/,| & | x /)[0];
  const key=t=>norm(t.title)+'|'+who(t);
@@ -39,7 +40,7 @@ function ranking(change=false){
   const k=key(t),a=who(t);
   if(fresh.has(k))continue;fresh.add(k);
   const gap=recent.get(k);
-  const points=Math.random()*3+(liked.has(t.id)?1.25:0)+(local.has(t.id)?.8:0)+
+  const points=Math.random()*3+(db.preferred?.includes(a)?2:0)-Math.min(6,(db.skips?.[t.id]||0)*2)+(liked.has(t.id)?1.25:0)+(local.has(t.id)?.8:0)+
     Math.min(1.9,artists.get(a)||0)+Math.min(1,counts.get(t.id)||0)-
     (gap==null?0:22-gap)-(t.id===now?.id||now&&k===key(now)?70:0)-(change&&a===who(now)?5:0);
   ranked.push({t,a,points})
@@ -239,7 +240,7 @@ function socialEvent(name,v){
  return false
 }
 const socialActions={
- volumePanel,cachePanel,
+ volumePanel,cachePanel,warmReport(){send('warmReport')},
  mixGame(){send('mix',{game:!state.mix?.game})},
  mixKeys(){send('mix',{keys:!state.mix?.keys})},
  cacheSize(v){state.cacheMB=+v;send('cacheSettings',{size:+v});cachePanel()},
@@ -321,6 +322,7 @@ function cachePanel(){
  '<p class="sub">Primero se carga la canción actual. Si hay margen, se preparan las siguientes. Los fragmentos guardados ayudan cuando se corta la conexión. Usa Descargas para escuchar pistas completas sin red.</p>'+
  section('Próximas canciones')+picker('warmCount',[0,1,2,3,4,5],state.warmCount??3,n=>n?String(n):'Ninguna')+
  '<p class="sub">Búfer al abrir · '+Math.floor((state.bufferMs||0)/1000)+' s. En ahorro de datos se suspende la precarga.</p>'+
+ '<div id="preloadStatus" aria-live="polite"></div>'+action('warmReport','sync','Comprobar canciones precargadas')+
  section('Canciones anteriores')+picker('keepPast',[0,1,3,5,10,15,25],state.keepPast??5,String)+
  section('Espacio máximo')+picker('cacheSize',[64,128,256,512,1024,2048,3072,4096,5120],state.cacheMB||512,mbLabel)+
  action('playback','tune','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada':'Desactivada')+action('emptyCache','trash','Vaciar caché'))

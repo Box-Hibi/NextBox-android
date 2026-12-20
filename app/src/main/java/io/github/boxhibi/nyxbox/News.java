@@ -50,10 +50,18 @@ public final class News extends Worker {
         WorkManager.getInstance(c).enqueueUniqueWork("get-bulletins",ExistingWorkPolicy.KEEP,
             new OneTimeWorkRequest.Builder(News.class).setConstraints(network()).build());
     }
+    private static boolean visible(JSONObject item){
+        if(item==null||item.optBoolean("removed"))return false;
+        long expires=item.optLong("expiresAt",0);
+        if(expires>0&&expires<100000000000L)expires*=1000L;
+        return expires<=0||expires>System.currentTimeMillis();
+    }
     static JSONObject snapshot(Context c)throws Exception{
         var p=prefs(c);
         var out=new JSONObject(p.getString("feed","{}"));
-        if(!out.has("items"))out.put("items",new JSONArray());
+        JSONArray rows=out.optJSONArray("items"),shown=new JSONArray();
+        if(rows!=null)for(int i=0;i<rows.length();i++)if(visible(rows.optJSONObject(i)))shown.put(rows.optJSONObject(i));
+        out.put("items",shown);
         out.put("alerts",permission(c)&&p.getBoolean("alerts",false))
             .put("push",firebase(c)&&p.getBoolean("push",false)).put("patches",p.getBoolean("patches",false));
         Updates.describe(c,out);
@@ -84,6 +92,7 @@ public final class News extends Worker {
             for(int i=0;i<batch.length()&&combined.length()<80;i++){
                 var n=batch.optJSONObject(i);
                 if(n==null||!n.optString("id").matches("[0-9]{1,20}")||!ids.add(n.getString("id")))continue;
+                if(!visible(n))continue;
                 if(n.optString("title").length()>120||n.optString("body").length()>1800)continue;
                 combined.put(n);
             }
