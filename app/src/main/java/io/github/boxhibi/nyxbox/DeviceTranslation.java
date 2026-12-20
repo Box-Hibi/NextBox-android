@@ -7,10 +7,10 @@ import java.util.*;
 import java.util.function.Consumer;
 
 final class DeviceTranslation {
-    static void run(Context c,String from,String text,Consumer<String> result){
+    static void run(Context c,String from,String to,String text,Consumer<String> result){
         TranslationManager svc=c.getSystemService(TranslationManager.class);
         var source=new TranslationSpec(new ULocale(from),TranslationSpec.DATA_FORMAT_TEXT);
-        var target=new TranslationSpec(new ULocale("es"),TranslationSpec.DATA_FORMAT_TEXT);
+        var target=new TranslationSpec(new ULocale(to),TranslationSpec.DATA_FORMAT_TEXT);
         var executor=c.getMainExecutor();
         svc.createOnDeviceTranslator(new TranslationContext.Builder(source,target).build(),executor,translator->{
             if(translator==null){result.accept("");return;}

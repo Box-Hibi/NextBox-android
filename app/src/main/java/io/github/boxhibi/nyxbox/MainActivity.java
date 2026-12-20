@@ -397,11 +397,11 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean();
         java.util.function.Consumer<String> result=text->main.post(()->{
             if(!done.compareAndSet(false,true))return;
-            try{event("translation",new JSONObject().put("id",id).put("text",text));}catch(Exception ignored){}
+            try{event("translation",new JSONObject().put("id",id).put("ticket",args.optInt("ticket")).put("text",text));}catch(Exception ignored){}
         });
         main.postDelayed(()->result.accept(""),12000);
         if(Build.VERSION.SDK_INT<31){result.accept("");return;}
-        try{DeviceTranslation.run(this,args.optString("from"),args.optString("text"),result);}
+        try{DeviceTranslation.run(this,args.optString("from"),args.optString("to","es"),args.optString("text"),result);}
         catch(Exception failure){result.accept("");}
     }
     Future<?> searchTask;

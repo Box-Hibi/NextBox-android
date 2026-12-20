@@ -1066,7 +1066,7 @@ function looks(){
  <input type="range" min="0" max="44" aria-label="Radio de la portada" id="radius" value="${db.radius}" style="--progress:${100*db.radius/44}%">${artwork(t)}</div>
  ${section('Tipografía')+chips('face',{sans:'Natural',round:'Redonda',serif:'Editorial'},db.face)}
  ${section('Movimiento')+chips('tempo',[['0.7','Ágil'],['1','Fluido'],['1.4','Suave'],['0','Sin animación']],db.motion?db.tempo:0)}
- ${setting('lightMode',tr('Modo ligero','Lightweight mode'))+setting('blur','Desenfoque')+setting('dock','Navegación flotante')}</div>`);
+ ${setting('disableSwipe',tr('Bloquear deslizamiento de canción','Lock track swiping'))+setting('lightMode',tr('Modo ligero','Lightweight mode'))+setting('blur','Desenfoque')+setting('dock','Navegación flotante')}</div>`);
  const rail=$('.studio'),active=rail.querySelector('.selected');
  rail.scrollLeft=active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2;
  rail.onscroll=()=>{
@@ -1170,6 +1170,7 @@ function restore(doc){
  }
  if(Array.isArray(r.data.history))db.history=uniq([...db.history,...r.data.history.filter(valid)]).slice(0,100);
  if(typeof r.data.hibiLess==='boolean')db.hibiLess=r.data.hibiLess;
+ if(Object.prototype.hasOwnProperty.call(languageNames,r.data.translationTarget))db.translationTarget=r.data.translationTarget;
  if(['line','word'].includes(r.data.wordMode))db.wordMode=r.data.wordMode;
  const radio=r.data.radio||{},mergeRadio={};
  for(const k of ['fav','history'])if(typeof radio[k]==='string'){
@@ -1193,7 +1194,7 @@ function restore(doc){
   if(typeof r.data.softLines==='boolean')db.softLines=r.data.softLines;
   if(Number.isInteger(r.data.letterSize)&&r.data.letterSize>=20&&r.data.letterSize<=56)db.letterSize=r.data.letterSize;
   if(Object.prototype.hasOwnProperty.call(skins,r.data.style))db.style=r.data.style;
-  for(let k of ['dynamic','motion','blur','lightMode'])if(typeof r.data[k]==='boolean')db[k]=r.data[k];
+  for(let k of ['dynamic','motion','blur','lightMode','disableSwipe'])if(typeof r.data[k]==='boolean')db[k]=r.data[k];
   if(Object.prototype.hasOwnProperty.call(providers,r.data.src))db.src=r.data.src;
   if(!save()){db=previous;return}
  let full=true;try{for(const [key,value] of Object.entries(mergeRadio))localStorage.setItem(key,value)}catch{full=false}
@@ -1289,19 +1290,24 @@ function subLine(t,i){
  const value=i==null?translatedText.text:translatedText.lines[i];
  return value?'<small class="subLine">'+esc(value)+'</small>':''
 }
+let translationTicket=0;
+const languageNames={es:'Español',en:'Inglés',ja:'Japonés',ko:'Coreano',pt:'Portugués',fr:'Francés',it:'Italiano',de:'Alemán',zh:'Chino'};
+const targetLanguage=()=>db.translationTarget||db.uiLang||'es';
 function translationDialog(failed=false){
  const t=current();if(!t)return;
  if(!db.lyrics[t.id]||db.lyrics[t.id].startsWith('No hay letra'))return toast('Primero necesitas una letra');
- show('language','Traducir al español',
+ const target=targetLanguage();
+ show('language',tr('Traducir letra','Translate lyrics'),
+ section(tr('Traducir a','Translate to'))+'<div class="choices">'+Object.entries(languageNames).map(([k,v])=>choice('translationTarget',v,k,k===target)).join('')+'</div>'+
  (translated(t)?action('original','lyrics','Solo original'):'')+
  (failed?'<p class="sub">El traductor del teléfono no pudo traducir estas líneas. Puedes abrir otra aplicación.</p>':
  '<p class="sub">Selecciona el idioma original. La traducción en pantalla requiere un servicio compatible en el teléfono.</p>'+
- '<div class="choices">'+Object.entries({en:'Inglés',ja:'Japonés',ko:'Coreano',pt:'Portugués',fr:'Francés',it:'Italiano',de:'Alemán',zh:'Chino'}).map(([k,v])=>choice('language',v,k,false)).join('')+'</div>')+
+ '<div class="choices">'+Object.entries(languageNames).filter(([k])=>k!==target).map(([k,v])=>choice('language',v,k,false)).join('')+'</div>')+
  action('outside','link','Abrir en otra aplicación')+action('lyrics','lyrics','Volver a la letra'))
 }
 function translationResult(v){
  const t=current();
- if(!t||v.id!==t.id||requestedText?.raw!==db.lyrics[t.id])return;
+ if(!t||v.id!==t.id||!requestedText||requestedText.id!==t.id||v.ticket!=null&&requestedText.ticket!==v.ticket||requestedText.raw!==db.lyrics[t.id])return;
  const lines=v.text?.split(/\r?\n/)||[];
  if(!v.text?.trim()||letterLines(requestedText.raw).length&&lines.length!==letterLines(requestedText.raw).length){
   if(dialog==='lyrics'||dialog==='language')translationDialog(true);return
@@ -1335,11 +1341,12 @@ const pulseActions={
  otherVideo(){modalSong=current();commands.findVideo()},
  colorMode(v){db.colorMode=v;apply();save();looks()},
  translate(){translationDialog()},
- original(){translatedText=null;lyrics()},
+ original(){requestedText=null;translatedText=null;lyrics()},
+ translationTarget(code){db.translationTarget=code;translatedText=requestedText=null;save();translationDialog()},
  outside(){send('translator',{text:lyricPayload(current()).slice(0,18000)})},
  language(from){
-  const t=current();requestedText={id:t.id,raw:db.lyrics[t.id]};
-  send('translate',{id:t.id,text:lyricPayload(t),from});lyrics();toast('Traduciendo…')
+  const t=current();requestedText={id:t.id,raw:db.lyrics[t.id],ticket:++translationTicket};
+  send('translate',{id:t.id,text:lyricPayload(t),from,to:targetLanguage(),ticket:translationTicket});lyrics();toast('Traduciendo…')
  }
 };
 
@@ -1664,7 +1671,7 @@ const commands={
  credit:url=>send('open',{url}),
  reloadLyrics(){delete db.lyrics[current().id];lyricBusy='';lyrics()},
  restore(){send('pick',{type:3})},
- export(){const {likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks}=db;send('export',{data:JSON.stringify({format:'nyxbox-1',data:{likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks,name:db.name,history:db.history,searches:db.searches,followed:db.followed,preferred:db.preferred,hiddenTracks:db.hiddenTracks,wordMode:db.wordMode,hibiLess:db.hibiLess,lightMode:db.lightMode,radio:radioCopy()}})})},
+ export(){const {likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks}=db;send('export',{data:JSON.stringify({format:'nyxbox-1',data:{likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks,name:db.name,history:db.history,searches:db.searches,followed:db.followed,preferred:db.preferred,hiddenTracks:db.hiddenTracks,wordMode:db.wordMode,translationTarget:db.translationTarget,hibiLess:db.hibiLess,lightMode:db.lightMode,disableSwipe:db.disableSwipe,radio:radioCopy()}})})},
  clearHistory(){show('confirmHistory','¿Borrar actividad?','<p>Se eliminarán búsquedas, estadísticas, posiciones de escucha e historial de música y radio.</p>'+action('eraseHistory','trash','Borrar actividad')+action('close','close','Cancelar'))},
  eraseHistory(){searchCache.clear();db.history=[];db.searches=[];db.bookmarks={};db.skips={};stats={};localStorage.removeItem('nb-world-history');localStorage.removeItem('nb-world-last');send('clearStats');save();close();draw();toast('Historial borrado')},
  rename:()=>askName('rename','Nombre de perfil',db.name),newList(){createPlaylist()},fromBatch(){createPlaylist(batch)},
@@ -1809,7 +1816,7 @@ document.addEventListener('touchmove',e=>{
  clearTimeout(press);
  if(!motion())return;
  if(!touch.axis)touch.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
- if(touch.axis==='x'&&['mini','cover'].includes(touch.id))touch.el.style.transform=`translateX(${dx*.48}px) scale(${1-Math.min(.09,Math.abs(dx)/1800)})`;
+ if(!db.disableSwipe&&touch.axis==='x'&&['mini','cover'].includes(touch.id))touch.el.style.transform=`translateX(${dx*.48}px) scale(${1-Math.min(.09,Math.abs(dx)/1800)})`;
  if(touch.axis==='y'&&dy>0&&['cover','player'].includes(touch.id)&&player.scrollTop<2)
   player.style.transform=`translateY(${dy*.76}px) scale(${1-Math.min(.14,dy/1900)})`;
  if(touch.axis==='y'&&dy<0&&touch.id==='mini')mini.style.transform=`translateY(${dy*.45}px)`;
@@ -1820,7 +1827,7 @@ document.addEventListener('touchend',e=>{
  clearTimeout(press);if(!touch)return;
  const p=e.changedTouches[0],dx=p.clientX-touch.x,dy=p.clientY-touch.y,{id,el}=touch;touch=null;
  if(dy>70&&Math.abs(dx)<dy&&(id==='player'||id==='cover')&&player.scrollTop<2){hidePlayer();return}
- if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)&&['cover','mini'].includes(id)){switchDir=dx<0?1:-1;send(dx<0?'next':'prev')}
+ if(!db.disableSwipe&&Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)&&['cover','mini'].includes(id)){switchDir=dx<0?1:-1;send(dx<0?'next':'prev')}
  else if(dy>85&&id==='sheet'&&sheet.scrollTop===0)close();
  else if(dy<-50&&id==='mini')full();else if(dy<-70&&id==='cover')queueView();
  settle(el);if(el!==player)settle(player);
