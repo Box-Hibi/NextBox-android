@@ -57,7 +57,7 @@ footer.row{grid-template-columns:42px minmax(0,1fr) 42px 60px auto}.controls{gri
 <button id="profile" aria-label="Redes y web de la emisora">Redes</button><button id="more" class="hideDesktop" aria-label="Emisoras" data-icon="search"></button></footer>
 <dialog id="profileCard"><div class="row"><div class="mono grow">Conecta con la radio</div><button id="closeProfile" data-icon="close" aria-label="Cerrar"></button></div><h2 id="profileName"></h2><small id="profileLocation"></small><a id="homepage" target="_blank" rel="noopener noreferrer"></a><div id="networkLinks"></div><small id="profileNote"></small></dialog>
 <dialog id="about"><div class="row"><h2 class="grow">Nextbox Radio · Beta</h2><button data-icon="close" id="closeInfo" aria-label="Cerrar"></button></div>
-<p>Explora la Tierra o pulsa <b>Sorpréndeme</b>. Toca <b>Puntos / Tierra</b> para cambiar de mapa. Los anillos reúnen varias señales. Acércate para ver cantidades o toca un grupo para elegir.</p>
+<p>Explora la Tierra o pulsa <b>Sorpréndeme</b>. Toca <b>Puntos / Tierra</b> para cambiar de mapa. Los anillos reúnen varias señales. Usa dos dedos o los botones de zoom para ver cantidades o toca un grupo para elegir.</p>
 <p>El audio en vivo usa internet y puede consumir datos móviles. Algunas emisoras pueden estar fuera de servicio, cambiar de enlace, usar un formato incompatible o tener restricciones regionales. Si una falla, prueba la siguiente.</p>
 <p>Las ubicaciones son aproximadas. El azul indica emisoras sin ciudad confirmada. Los servidores de las emisoras y los sitios externos reciben tu conexión. Los favoritos y las últimas sintonías se guardan en este dispositivo.</p>
 <p id="nativeNote" hidden>Al sintonizar se pausa tu música y finaliza la sesión de DJ Hibi. Puedes escuchar con la pantalla apagada. Al volver desde el mapa se detiene la radio y se recupera tu cola en pausa.</p>
@@ -123,7 +123,7 @@ function makeAtlas(){
  const pal=c.createLinearGradient(0,0,0,900);
  ['#fff','#dcf2ed','#729475','#4b854d','#4a9663','#23735a','#579558','#846f48','#98af91','#ecffff','#fff'].forEach((v,i)=>pal.addColorStop(i/10,v));
  c.fillStyle=pal;c.fillRect(0,0,1800,900);
- for(let [x,y,w,h,col] of [[15,24,46,16,'#ecc686'],[54,26,32,15,'#d5a06e'],[94,42,36,13,'#c4a875'],[134,-25,24,18,'#ca8a57'],[-112,34,20,18,'#bd9c66'],[-60,-5,20,15,'#155d38'],[-71,-24,6,34,'#b2926b'],[24,-23,13,12,'#dca967'],[-42,76,36,18,'#fff']]){
+ for(let [x,y,w,h,col] of [[15,24,46,16,'#ecc686'],[54,26,32,15,'#d5a06e'],[94,42,36,13,'#c4a875'],[134,-25,24,18,'#ca8a57'],[-112,34,20,18,'#bd9c66'],[-60,-5,20,15,'#155d38'],[-71,-24,6,34,'#b2926b'],[24,-23,13,12,'#dca967'],[-42,76,36,18,'#ffffff']]){
    c.save();c.translate(900+x*5,450-y*5);c.scale(w*5,h*5);
    const g=c.createRadialGradient(0,0,.24,0,0,1);g.addColorStop(0,col);g.addColorStop(1,col+'00');c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
  }
@@ -165,7 +165,7 @@ function draw(){
  [[0,'#204669'],[.55,'#122c4c'],[.92,'#0a1c37'],[.99,'#183857'],[1,'#5487a8']].forEach(x=>sea.addColorStop(...x));disk(X,Y,r,sea);
  const fast=flying&&flight<.8;
  ctx.save();ctx.clip();
- if(natural)surface(r,u,v,fast||pointer||performance.now()<lastMove);else{
+ if(natural)surface(r,u,v,fast||pointer||pinch||performance.now()<lastMove);else{
  ctx.strokeStyle='#b3def521';ctx.lineWidth=.75;ctx.beginPath();
  function curve(a,b){let last=false;for(let t=0;t<=180;t+=3){let [x,y,z]=project(sphere(a===null?t-90:a,b===null?t*2:b));if(z>=0){if(last)ctx.lineTo(x,y);else ctx.moveTo(x,y)}last=z>=0}}
  for(let t=-75;t<=75;t+=15)curve(t,null);for(let t=-180;t<180;t+=15)curve(null,t);ctx.stroke();
@@ -216,8 +216,12 @@ function draw(){
   disk(x,y,17,'#c8ff7938');disk(x,y,10,'#132435');disk(x,y,8,'#d1fb7c');disk(x,y,3.3,'#1d391f')
  }
  const p=current;
- if(p&&p.x>=0&&p.x<=W&&p.y>42&&p.y<H){
+ if(p&&p.x>=0&&p.x<=W&&p.y>60&&p.y<H){
   ctx.font='bold 13px system-ui';let label=p.g.city.slice(0,22)+(p.count>1?'  ·  '+p.count:'');let w=ctx.measureText(label).width+28,x=lim(p.x-w/2,4,W-w-4),y=p.y-57;
+  if(markers.some(m=>m!==p&&m.x>=x-16&&m.x<=x+w+16&&m.y>=y-16&&m.y<=y+46)){
+    if(p.count>1){disk(p.x,p.y,14,'#d1fb7c');ctx.font='bold 11px system-ui';ctx.fillStyle='#102313';ctx.textAlign='center';ctx.fillText(p.count>99?'99+':p.count,p.x,p.y+4);ctx.textAlign='start'}
+    return
+  }
   ctx.fillStyle='#d1fb7c';ctx.fillRect(p.x-.65,y+27,1.3,20);ctx.beginPath();ctx.roundRect(x,y,w,30,15);ctx.fill();ctx.fillStyle='#102313';ctx.fillText(label,x+14,y+20);p.label=[x,y,w];
  }
 }
@@ -265,10 +269,21 @@ function scale(f){abortFlight();zoom=lim(zoom*f,.78,12);render()}
 $('plus').onclick=()=>scale(1.36);$('minus').onclick=()=>scale(1/1.36);$('reset').onclick=()=>center(1);
 cv.onwheel=e=>{e.preventDefault();scale(e.deltaY>0?.89:1.12)};
 cv.onkeydown=e=>{if(['+','=','-'].includes(e.key))return scale(e.key==='-'?.8:1.25);if(!e.key.startsWith('Arrow'))return;e.preventDefault();abortFlight();lon=wrap(lon+(e.key==='ArrowLeft'?-12:e.key==='ArrowRight'?12:0));lat=lim(lat+(e.key==='ArrowUp'?9:e.key==='ArrowDown'?-9:0),-85,85);render()};
-cv.onpointerdown=e=>{if(pointer)return;cv.setPointerCapture(e.pointerId);abortFlight();pointer=[e.clientX,e.clientY,lon,lat,e.pointerId]};
-cv.onpointermove=e=>{if(!pointer||pointer[4]!==e.pointerId)return;let k=62/(R*zoom);lon=wrap(pointer[2]-(e.clientX-pointer[0])*k);lat=lim(pointer[3]+(e.clientY-pointer[1])*k,-85,85);render()};
-cv.onpointercancel=()=>pointer=null;
+const touches=new Map();let pinch=null;
+const gap=()=>{const [a,b]=touches.values();return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+cv.onpointerdown=e=>{
+ cv.setPointerCapture(e.pointerId);abortFlight();touches.set(e.pointerId,e);
+ if(touches.size>=2){pointer=null;pinch={distance:gap(),start:zoom};return}
+ pointer=[e.clientX,e.clientY,lon,lat,e.pointerId]
+};
+cv.onpointermove=e=>{
+ if(touches.has(e.pointerId))touches.set(e.pointerId,e);
+ if(pinch&&touches.size>=2){zoom=lim(pinch.start*gap()/pinch.distance,.78,12);render();return}
+ if(!pointer||pointer[4]!==e.pointerId)return;let k=62/(R*zoom);lon=wrap(pointer[2]-(e.clientX-pointer[0])*k);lat=lim(pointer[3]+(e.clientY-pointer[1])*k,-85,85);render()};
+cv.onpointercancel=e=>{touches.clear();pinch=pointer=null;render()};
 cv.onpointerup=e=>{
+ touches.delete(e.pointerId);
+ if(pinch){if(touches.size<2)pinch=null;pointer=null;render();return}
  if(!pointer||pointer[4]!==e.pointerId)return;
  const moved=Math.hypot(e.clientX-pointer[0],e.clientY-pointer[1]);pointer=null;render();if(moved>9)return;
  let x=e.offsetX,y=e.offsetY,pick=null,dist=24;
