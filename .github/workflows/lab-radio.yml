@@ -29,6 +29,15 @@ jobs:
                 await live.evaluate(()=>stop())
               }
               await live.close();
+              const demo=await browser.newPage();
+              try{
+                await demo.goto('https://htmlpreview.github.io/?https://github.com/Box-Hibi/NyxBox/blob/'+process.env.GITHUB_SHA+'/Nextbox-Radio.html',{timeout:12000});
+                await demo.waitForFunction(()=>document.querySelectorAll('.station').length===25,null,{timeout:18000});
+                await demo.click('#info',{timeout:3000});
+                await demo.waitForSelector('#save',{timeout:3000});
+                console.log('OKTEST preview')
+              }catch(e){console.log('FALLO preview',e.message.slice(0,120))}
+              await demo.close();
               for(let [width,height] of [[390,844],[320,568],[1280,820],[720,390]]){
                 const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});page.setDefaultTimeout(5200);
                 let errors=[];page.on('pageerror',e=>errors.push(e.message));
