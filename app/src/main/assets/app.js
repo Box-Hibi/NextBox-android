@@ -232,7 +232,7 @@ function personalized(items,seed=null){
      +(seed?4/(1+i/5):0)+(x>>>0)/4294967296*(seed?1.5:5);
    ranked.push({t,score,by})
  });
- if(items.length<4&&!seed)return ranked.map(r=>r.t);
+ if(items.length<4)return ranked.map(r=>r.t);
  ranked.sort((a,b)=>b.score-a.score);
  const out=[],last=[performer(seed)];
  while(ranked.length&&out.length<40){

@@ -126,7 +126,8 @@ function hibiPanel(){
   <p id="previewStatus">${tr('32 locuciones listas por idioma','32 ready-to-play clips per language')}</p></div></div>
   <div class="buttons">${primary('dj','play',tr('Ir a la radio','Open radio'))+B('djPreview',tr('Probar voz','Preview'),'djPreview')}</div></div>
   <h3>${tr('Idioma de Hibi y del dictado','Hibi and dictation language')}</h3>${languageOptions('djLanguage',language())}
-  <h3>${tr('Frecuencia de voz','Voice frequency')}</h3>
+  <div class="buttons">${B('volumePanel',tr('Mezcla de voz','Voice mix'),'choice')+(air?B('skipSpeech',tr('Omitir locución','Skip speech'),'choice'):'')}</div>
+ <h3>${tr('Frecuencia de voz','Voice frequency')}</h3>
   <div class="choices">${B('djFrequency','Normal','choice'+(!db.hibiLess?' active':''),'normal')+B('djFrequency',tr('Hablar menos','Talk less'),'choice'+(db.hibiLess?' active':''),'less')}</div>
   ${db.hibiLess?'<p class="sub">'+tr('Saludo y una presentación cada cuatro canciones, sin interrupciones.','Greeting and one intro every four tracks, no interruptions.')+'</p>':B('djBreaks',tr('Hablar durante la canción','Speak during songs')+'<span></span>','breakSwitch').replace('<button ','<button role="switch" aria-checked="'+(db.hibiBreaks!==false)+'" ')}
   <h3>${tr('Micrófono','Microphone')}</h3><div id="micOptions">${micOptions()}</div>`);
@@ -245,11 +246,14 @@ const socialActions={
  keepPast(v){state.keepPast=+v;send('cacheSettings',{past:+v});cachePanel()},
  emptyCache(){show('emptyCache','¿Vaciar caché de reproducción?','<p class="sub">Tus descargas, playlists y favoritos se conservan.</p>'+primary('eraseAudio','trash','Vaciar caché'))},
  eraseAudio(){send('clearCache');close()},
+ markNotice(id){db.readNews=db.readNews||[];db.readNews=db.readNews.includes(id)?db.readNews.filter(k=>k!==id):[...db.readNews,id];save();readInbox()},
+ markAll(){db.readNews=bulletins.items.map(n=>n.id);save();readInbox()},
  newsOpt(){send('newsOpt',{enabled:!bulletins.alerts})},
  patchOpt(){send('patchOpt',{enabled:!bulletins.patches})},
  pauseUpdate(){send('pauseUpdate')},
  updateNow(){send('updateNow')},
  dj:startStation,djSetup:hibiPanel,djMix:()=>requestHibi(),
+ skipSpeech(){send("skipSpeech");close()},
  djCancel(){starting=false;send('cancelHibi')},
  radioSave:()=>download([current()]),
  djFrequency(mode){db.hibiLess=mode==='less';save();send('hibiSettings',hibiContext());hibiPanel()},
@@ -296,16 +300,16 @@ function refreshMixer(){
  const size=$('#cacheUsed');if(size)size.textContent=cacheSummary()
 }
 function volumePanel(){
- const m=state.mix||{level:100,bed:11};
+ const m={level:100,bed:11,voice:100,...state.mix};
  const range=(k,name,max)=>`<label class="gain"><span class="meta"><b>${name}</b><output>${m[k]} %</output></span><input type="range" aria-label="${name}" data-gain="${k}" min="0" max="${max}" value="${m[k]}" style="--progress:${m[k]*100/max}%"></label>`;
  show('volume',tr('Volumen de Nextbox','Nextbox volume'),range('level',m.game?tr('Juego','Game'):tr('Música','Music'),100)+
  '<p class="sub">'+tr('Ajusta la música sin cambiar el volumen del juego. Cada modo recuerda su nivel.','Adjust music separately from your game. Each mode remembers its level.')+'</p>'+
  action('mixGame',m.game?'check':'headphones',tr('Modo Juego','Game mode'),'',m.game?tr('Activado','On'):tr('Desactivado','Off'))+
  action('mixKeys',m.keys?'check':'tune',tr('Botones de volumen','Volume keys'),'',m.keys?tr('Solo la música mientras usas Nextbox','Music only while using Nextbox'):tr('Volumen del sistema','System volume'))+
- section('DJ Hibi')+range('bed',tr('Música mientras habla','Music under speech'),55))
+ section('DJ Hibi')+range('voice',tr('Volumen de la voz','Voice volume'),100)+range('bed',tr('Música mientras habla','Music under speech'),55))
 }
 document.addEventListener('input',({target:t})=>{
- const key=t.dataset.gain;if(!['level','bed'].includes(key))return;
+ const key=t.dataset.gain;if(!['level','bed','voice'].includes(key))return;
  t.previousElementSibling.querySelector('output').value=t.value+' %';
  t.style.setProperty('--progress',100*t.value/t.max+'%');send('mix',{[key]:+t.value})
 });
@@ -335,11 +339,11 @@ function updateButton(){
 }
 function readInbox(){
  const news=bulletins.items;
- db.readNews=news.map(n=>n.id);save();
+ db.readNews=(db.readNews||[]).filter(id=>news.some(n=>n.id===id));
  document.querySelectorAll('[data-do=inbox]').forEach(el=>el.classList.toggle('unread',hasNews()));
  show('inbox',tr('Notificaciones','Notifications'),
  action('newsOpt',bulletins.alerts?'check':'moon','Avisos en el teléfono','',bulletins.alerts?(bulletins.push?'Activados · Firebase':'Activados · revisión periódica'):'Desactivados')+
  (bulletins.official?action('patchOpt',bulletins.patches?'check':'download','Parches automáticos','',bulletins.patches?'Red sin límite · tú decides cuándo instalar':'Desactivados'):'')+
  updateButton()+
- section('Novedades')+(news.length?news.map(n=>`<article class="notice"><small>${esc(n.date||'')}</small><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></article>`).join(''):empty('moon','Estás al día')))
+ section('Novedades')+(news.some(n=>!db.readNews.includes(n.id))?action('markAll','check',tr('Marcar todas como leídas','Mark all as read')):'')+(news.length?news.map(n=>`<article class="notice"><small>${esc(n.date||'')}</small><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p>${B('markNotice',db.readNews.includes(n.id)?tr('Marcar como no leída','Mark unread'):tr('Marcar como leída','Mark read'),'choice',n.id)}</article>`).join(''):empty('moon','Estás al día')))
 }

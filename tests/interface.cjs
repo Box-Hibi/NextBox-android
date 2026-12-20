@@ -467,6 +467,8 @@ const assert = require('node:assert/strict');
     await call('news',{items:[{id:'n',title:'<img src=x>',body:'Prueba • 1'}]});
     assert.equal(await value(()=>hasNews()),true);
     await value(()=>commands.inbox());
+    assert.equal(await value(()=>hasNews()),true);
+    await click('markNotice','n');
     assert.equal(await value(()=>hasNews()),false);
     assert.equal(await page.locator('article.notice img').count(),0);
     await value(()=>close());
