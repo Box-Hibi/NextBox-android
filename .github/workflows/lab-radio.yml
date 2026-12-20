@@ -3,22 +3,79 @@ on:
   push:
     branches: [lab-radio]
 permissions:
-  contents: write
+  contents: read
 jobs:
   radio:
-    if: github.repository == 'Box-Hibi/NyxBox' && github.ref == 'refs/heads/lab-radio' && github.actor == 'Box-Hibi'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
-      - name: Crear catálogo público, solo para el laboratorio
+          persist-credentials: false
+      - name: Verificar la interfaz y el reproductor
         run: |
-          set -euo pipefail
-          python radio/catalog.py
-          git config user.name 'Nextbox'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- radio/catalog.json
-          git commit -m 'Catálogo de radio para pruebas con datos públicos de Radio Browser y GeoNames' -- radio/catalog.json
-          git push origin HEAD:refs/heads/lab-radio
+          npm install --no-save playwright@1.55.1
+          export CHROME_BIN=$(which google-chrome)
+          python - <<'PY'
+          import html,pathlib
+          file=pathlib.Path('Nextbox-Radio.html')
+          data=pathlib.Path('radio/catalog.json').read_text()
+          file.write_text(file.read_text().replace('<div hidden id="archive"></div>','<div hidden id="archive">'+html.escape(data,quote=False)+'</div>'))
+          PY
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+            try{
+              const live=await browser.newPage();
+              await live.goto('file://'+process.cwd()+'/Nextbox-Radio.html');
+              for(const i of [0,6]){
+                await live.evaluate(k=>select(k),i);
+                try{await live.waitForFunction(()=>audio?.currentTime>0.1,null,{timeout:9500});console.log('RADIO',i,'playback OK')}catch{console.log('FALLO',i,await live.textContent('#status'))}
+                await live.evaluate(()=>stop())
+              }
+              await live.waitForFunction(()=>dirData!==null);
+              console.log("OKTEST coverage",await live.evaluate(()=>[stations.length,byCountry.size,byCountry.get('EC').ids.length,stations.filter(s=>s[8]).length,stations.filter(s=>profiles(s[8]).length).length,stations.filter(s=>!!socialLink(s[8])).length,cities.filter(g=>!g.national).length]));
+              await live.evaluate(()=>{window.Audio=class{play(){this.onplaying();return Promise.resolve()}pause(){}load(){}removeAttribute(){}};window.distance=0;let x=lon;const track=()=>{distance+=Math.abs(wrap(lon-x));x=lon;if(flying)requestAnimationFrame(track)};surprise();requestAnimationFrame(track)});
+              await live.waitForFunction(()=>!flying,null,{timeout:11000});
+              const move=await live.evaluate(()=>[distance,zoom,Math.abs(wrap(lon-groups[active].b)),Math.abs(lat-groups[active].a)]);
+              console.log('OKTEST giro',move);assert.ok(move[0]>700&&move[1]>1.98&&move[2]<.001&&move[3]<.001);
+              await live.click('#random');await live.waitForTimeout(300);await live.click('#earth');assert.equal(await live.evaluate(()=>flying),false);
+              await live.close();
+              const demo=await browser.newPage();
+              try{
+                await demo.goto('https://htmlpreview.github.io/?https://github.com/Box-Hibi/NyxBox/blob/'+process.env.GITHUB_SHA+'/Nextbox-Radio.html',{timeout:18000});
+                await demo.waitForFunction(()=>document.querySelectorAll('#country option').length>220,null,{timeout:26000});
+                console.log('OKTEST preview',await demo.textContent('#total'))
+              }catch(e){console.log('FALLO preview',e.message.slice(0,120))}
+              await demo.close();
+              for(let [width,height] of [[390,844],[320,568],[1280,820],[720,390]]){
+                const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});page.setDefaultTimeout(5200);
+                let errors=[];page.on('pageerror',e=>errors.push(e.message));
+                await page.goto('file://'+process.cwd()+'/Nextbox-Radio.html');
+                await page.waitForFunction(()=>document.querySelector('#name').textContent.length>0);
+                await page.evaluate(()=>{window.Audio=class{play(){this.onplaying();return Promise.resolve()}pause(){}load(){}removeAttribute(){}}});
+                await page.waitForFunction(()=>dirData!==null);
+                await page.click('#profile');assert.equal(await page.locator('#networkLinks a').count(),5);await page.click('#closeProfile');
+                assert.equal(await page.locator('.station').count(),40);
+                const box=await page.locator('#earth').boundingBox();assert.ok(box.width>200&&box.height>160);
+                await page.click('#play');await page.waitForTimeout(90);assert.equal(await page.textContent('#status'),'En directo');
+                await page.click('#play');await page.click('#next');await page.click('#heart');
+                await page.click('#prev');await page.waitForTimeout(80);
+                await page.waitForFunction(()=>Math.abs(lon+78.49)<.01);const [x,y]=await page.evaluate(()=>{let p=markers.find(m=>m.g.city==='Quito');return [p.x,p.y]});
+                await page.locator('#earth').click({position:{x,y}});await page.waitForFunction(()=>document.querySelector('#query').value==='Quito');
+                assert.ok(await page.locator('.station').count()>=3);
+                await page.selectOption('#country','EC');assert.ok(await page.evaluate(()=>filtered.length>250));
+                await page.click('#favs');assert.equal(await page.locator('.station').count(),1);
+                await page.click('#all');await page.fill('#query','japon');assert.ok(await page.locator('.station').count()>1);
+                await page.locator('.choose').first().click();assert.match(await page.textContent('#name'),/J-Pop/);
+                await page.click('#play');await page.click('#minus');await page.click('#plus');
+                assert.deepEqual(errors,[]);console.log('OKTEST',width,height);await page.close();
+              }
+            }finally{await browser.close()}
+          })().catch(e=>{console.error('FAIL',e);process.exitCode=1})
+          JS
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: Nextbox-Radio.html

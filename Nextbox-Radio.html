@@ -5,21 +5,50 @@
 @media(max-width:820px){header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;gap:9px}header .pill{padding:0 12px}header b{font-size:19px}.brand{width:32px;height:32px}.hideMobile,.right,#meter{display:none}main{flex-direction:column}.title{top:14px;left:18px}.title .mono{font-size:10px}h1{font-size:27px}.loc{bottom:14px;left:18px}.loc b{font-size:17px}.loc .mono{font-size:10px}.tools{right:12px;bottom:12px;gap:5px}.panel{position:absolute;z-index:1;inset:0 0 auto;height:100%;width:auto;padding:calc(12px + env(safe-area-inset-top)) 18px calc(150px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;border:0;transition:transform .32s,visibility .32s}.open .panel{visibility:visible;transform:none}.hideDesktop{display:inline-flex}footer.row{display:grid;grid-template-columns:48px minmax(0,1fr) 44px 44px;gap:8px 12px;padding:12px 16px calc(10px + env(safe-area-inset-bottom))}#art{height:48px;width:48px;border-radius:14px}#name{font-size:18px}#status{font-size:10px}.controls{grid-column:1/-1;grid-row:2;justify-content:center;gap:20px}#play{width:56px;height:56px}#siteMobile{display:inline-flex;justify-content:center;align-items:center;height:44px}#siteMobile svg{width:19px}.open #error{display:none}}@media(max-width:360px){footer.row{gap:7px 5px;padding-inline:10px}#status{font-size:9px}header{gap:5px;padding-inline:9px}header .pill{padding:0 9px;font-size:12px}header b{font-size:17px}.brand{width:27px;height:27px}#info,#finder{min-width:36px}}
 @media(max-height:530px) and (max-width:820px) and (orientation:landscape){header{display:none}main .title h1{font-size:20px}.title .mono,.loc .mono{display:none}#more{position:absolute;right:10px;top:-1px;transform:translateY(-115%);background:#162235;display:flex}.tools{top:8px;bottom:auto;flex-direction:row}.panel{padding-bottom:88px}footer.row{grid-template-columns:44px minmax(0,1fr) 44px auto}.controls{grid-row:1;grid-column:4;gap:3px}#siteMobile{display:none}.loc{bottom:9px}#play{width:46px;height:46px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#scope{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#country{flex:1;min-width:0;max-width:100%;color:#f3f8ff;background:#192638;padding:0 10px;border:1px solid #ffffff16;min-height:38px;border-radius:12px;font:inherit;font-size:14px}
+#matches{white-space:nowrap;font-size:12px;color:var(--dim)}.search{margin:12px 0}
+#list .station{padding-right:0}#loadmore{width:100%}
+#profile{min-width:0;padding:0 12px;border:1px solid #ffffff28;color:var(--lime);font-weight:600}
+#networkLinks a,#homepage{display:flex;align-items:center;gap:12px;border-radius:14px;text-decoration:none;background:#ffffff0a;min-height:48px;margin:7px 0;padding:0 12px}
+#homepage[hidden]{display:none}#networkLinks a:hover,#homepage:hover{background:#ffffff18}
+#networkLinks svg{color:var(--lime);width:18px;margin-left:auto}
+#profileCard h2{overflow-wrap:anywhere}#profileCard{max-height:90dvh}#profileCard small{margin-bottom:15px;overflow-wrap:anywhere}
+#profileCard .mono{color:var(--lime)}#destination{position:absolute;bottom:10%;left:50%;transform:translateX(-50%);pointer-events:none;color:#eefcd8;border-radius:24px;white-space:nowrap;background:#091624e6;padding:10px 18px;font-size:13px;box-shadow:0 8px 30px #06121e}
+#destination:empty{display:none}.spin .loc,.spin #name,.spin #desc{visibility:hidden}.spin footer:after{content:'Sintonizando…';position:absolute;left:calc(4vw + 79px);top:50%;color:#d1fb7c;font-weight:600;letter-spacing:.01em}
+@media(max-width:820px){.spin footer:after{left:71px;top:36px;font-size:13px}.title .mono{letter-spacing:.045em;font-size:9px}}.spin #random{color:var(--lime);border-color:#d1fb7c75}
+#error{cursor:pointer}#error:empty{pointer-events:none}
+#catalog{font-size:12px;color:var(--dim);margin:12px 0}
+#random svg{display:block}#siteMobile{display:none}
+footer.row{gap:12px}#profile{order:0}
+@media(max-width:820px){#profile{grid-column:4;grid-row:1;padding:0 8px;font-size:12px;min-height:40px}
+footer.row{grid-template-columns:46px minmax(0,1fr) 40px 54px;gap:8px}
+.panel{padding-bottom:calc(150px + env(safe-area-inset-bottom))}.search{margin:6px 0 9px;min-height:41px}
+#scope{margin-bottom:0}
+#destination{bottom:6%;max-width:78%;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-height:530px) and (max-width:820px) and (orientation:landscape){
+footer.row{grid-template-columns:42px minmax(0,1fr) 42px 60px auto}.controls{grid-column:5}
+.panel{padding:6px 15px 82px}.panel>.row{position:absolute;right:12px;top:5px}.panel h2{display:none}
+.search{margin:0 50px 6px 0}#scope{width:47%;position:absolute;top:55px;right:10px}#matches{display:none}.tabs{gap:8px}.tabs button{font-size:12px}
+#random{position:fixed;z-index:2;top:8px;left:8px}.title{display:none}header{display:contents}header>:not(#random){display:none!important}.open #random{visibility:hidden}}
 </style>
 <header><div class="brand" data-icon="cat"></div><b>Nextbox</b><span class="grow"></span><button id="random" class="pill" aria-label="Escuchar al azar"><span data-icon="shuffle"></span>Sorpréndeme</button><button id="finder" class="hideDesktop" data-icon="search" aria-label="Buscar emisoras"></button><button id="info" data-icon="info" aria-label="Información y descarga"></button></header>
 <main><section class="space"><canvas id="earth" tabindex="0" aria-label="Mapa mundial de radios. Gira con las flechas, usa más y menos para acercarte o elige una emisora de la lista."></canvas>
 <div class="title"><div class="mono" id="total"></div><h1>Radio del mundo</h1></div>
 <div class="loc"><b id="city"></b><div class="mono" id="coords"></div></div>
-<div class="tools"><button id="plus" data-icon="plus" aria-label="Acercar"></button><button id="minus" data-icon="minus" aria-label="Alejar"></button><button id="reset" data-icon="target" aria-label="Volver a la emisora"></button></div></section>
+<div id="destination" role="status"></div><div class="tools"><button id="plus" data-icon="plus" aria-label="Acercar"></button><button id="minus" data-icon="minus" aria-label="Alejar"></button><button id="reset" data-icon="target" aria-label="Volver a la emisora"></button></div></section>
 <aside class="panel"><div class="row"><h2 class="grow">Emisoras</h2><button class="hideDesktop" id="closeList" aria-label="Cerrar" data-icon="close"></button></div>
 <label class="search"><span data-icon="search"></span><input type="search" id="query" placeholder="Emisora, ciudad, país o género" aria-label="Buscar emisora"></label>
-<div class="tabs"><button class="active" id="all">Explorar</button><button id="favs">Favoritas</button><button id="recent">Recientes</button></div><div id="list"></div></aside></main>
+<div id="scope"><select id="country" aria-label="Filtrar por país"><option value="">Todo el mundo</option></select><span id="matches"></span></div><div class="tabs"><button class="active" id="all">Explorar</button><button id="favs">Favoritas</button><button id="recent">Recientes</button></div><div id="list"></div></aside></main>
 <footer class="row"><div id="error" role="alert"></div><div id="art" data-icon="radio"></div><div class="grow"><div role="status" id="status">Pulsa reproducir</div><h3 id="name" class="cut"></h3><small id="desc" class="cut"></small></div><button id="heart" aria-label="Favorita"></button>
 <div class="controls"><button id="prev" aria-label="Emisora anterior" data-icon="prev"></button><button id="play" aria-label="Reproducir" data-icon="play"></button><button id="next" aria-label="Siguiente emisora" data-icon="next"></button></div>
-<div class="grow row right"><div id="meter"></div><a id="site" target="_blank" rel="noopener noreferrer">Sitio oficial ↗</a></div>
-<a id="siteMobile" class="hideDesktop" aria-label="Sitio oficial" data-icon="external" target="_blank" rel="noopener noreferrer"></a><button id="more" class="hideDesktop" aria-label="Emisoras" data-icon="search"></button></footer>
-<dialog id="about"><div class="row"><h2 class="grow">Radio del mundo</h2><button data-icon="close" id="closeInfo" aria-label="Cerrar"></button></div><p>Arrastra la Tierra para girar. Toca un punto para sintonizar. Si hay varias radios juntas, acércate o búscalas por ciudad. Usa el corazón para guardar una favorita.</p><p>La reproducción en directo usa datos y conecta tu navegador al servidor de la emisora. La disponibilidad puede variar según tu ubicación. Favoritos y recientes se guardan en este navegador cuando lo permite.</p><p>Prototipo independiente de Nextbox. Coordenadas aproximadas por ciudad. Cartografía de <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>.</p><button id="save" class="pill">Guardar HTML</button></dialog>
-<script>
+<div class="grow row right"><div id="meter"></div><a id="site" target="_blank" rel="noopener noreferrer">Web ↗</a></div>
+<button id="profile" aria-label="Redes y web de la emisora">Redes</button><button id="more" class="hideDesktop" aria-label="Emisoras" data-icon="search"></button></footer>
+<dialog id="profileCard"><div class="row"><div class="mono grow">Conecta con la radio</div><button id="closeProfile" data-icon="close" aria-label="Cerrar"></button></div><h2 id="profileName"></h2><small id="profileLocation"></small><a id="homepage" target="_blank" rel="noopener noreferrer"></a><div id="networkLinks"></div><small id="profileNote"></small></dialog>
+<dialog id="about"><div class="row"><h2 class="grow">Radio del mundo</h2><button data-icon="close" id="closeInfo" aria-label="Cerrar"></button></div><p>Arrastra la Tierra para girar. Toca un punto para sintonizar. Si hay varias radios juntas, acércate o búscalas por ciudad. Usa el corazón para guardar una favorita.</p><p>La reproducción en directo usa datos y conecta tu navegador al servidor de la emisora. La disponibilidad puede variar según tu ubicación. Favoritos y recientes se guardan en este navegador cuando lo permite.</p><p>Prototipo independiente de Nextbox. Los puntos blancos representan ciudades aproximadas y los azules agrupan señales sin ciudad confirmada. Los países se cuentan junto con territorios. Datos del directorio público de <a href="https://www.radio-browser.info/" target="_blank" rel="noreferrer">Radio Browser</a>. Ciudades adaptadas de <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>). Cartografía de <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>.</p><div id="catalog"></div><button id="save" class="pill">Guardar HTML</button></dialog>
+<div hidden id="archive"></div><script>
 const stations=[["Radio Canela","Quito","Ecuador","Latina","-0.2","-78.49","America/Guayaquil","canelaradio.makrodigital.com:9280/stream","www.canelaradio.com"],["FM Mundo","Quito","Ecuador","Actualidad","-0.18","-78.47","America/Guayaquil","streamingecuador.com:9810/stream","www.fmmundo.com"],["La Otra","Quito","Ecuador","Tropical","-0.19","-78.48","America/Guayaquil","laotrafm.makrodigital.com/stream/laotrafmquito","www.laotrafm.com"],["Radio UNAM","Ciudad de México","México","Cultura","19.43","-99.13","America/Mexico_City","tv.radiohosting.online:9486/stream","www.radio.unam.mx"],["Rádio USP","São Paulo","Brasil","Cultura","-23.55","-46.63","America/Sao_Paulo","flow.emm.usp.br:8007/radiousp-128.mp3","jornal.usp.br/radio"],["Radio Nacional","Buenos Aires","Argentina","Actualidad","-34.6","-58.38","America/Argentina/Buenos_Aires","sa.mp3.icecast.magma.edge-access.net/sc_rad1","www.radionacional.com.ar"],["Radio Paradise","Paradise","Estados Unidos","Ecléctica","39.76","-121.62","America/Los_Angeles","stream.radioparadise.com/mp3-128","radioparadise.com"],["KCRW","Santa Mónica","Estados Unidos","Indie","34.02","-118.49","America/Los_Angeles","streams.kcrw.com/kcrw_mp3","www.kcrw.com"],["WFMU","Jersey City","Estados Unidos","Alternativa","40.7","-74.05","America/New_York","stream0.wfmu.org/freeform-128k","wfmu.org"],["WDCB","Glen Ellyn","Estados Unidos","Jazz","41.87","-88.06","America/Chicago","wdcb-ice.streamguys1.com/wdcb128","wdcb.org"],["Radio Nacional de España","Madrid","España","Actualidad","40.42","-3.7","Europe/Madrid","dispatcher.rndfnk.com/crtve/rne1/main/mp3/high","www.rtve.es/play/radio/"],["Rádio Antena 3","Lisboa","Portugal","Indie","38.72","-9.14","Europe/Lisbon","radiocast.rtp.pt/antena380a.mp3","antena3.rtp.pt"],["FIP","París","Francia","Ecléctica","48.86","2.35","Europe/Paris","icecast.radiofrance.fr/fip-midfi.mp3","www.radiofrance.fr/fip"],["NTS 1","Londres","Reino Unido","Alternativa","51.51","-0.13","Europe/London","stream-relay-geo.ntslive.net/stream","www.nts.live"],["Radio Swiss Jazz","Basilea","Suiza","Jazz","47.56","7.59","Europe/Zurich","stream.srg-ssr.ch/m/rsj/mp3_128","www.radioswissjazz.ch"],["Radio SRF 3","Zúrich","Suiza","Pop","47.37","8.54","Europe/Zurich","stream.srg-ssr.ch/m/drs3/mp3_128","www.srf.ch"],["Radio Rai 2","Roma","Italia","Pop","41.9","12.49","Europe/Rome","icestreaming.rai.it/2.mp3","www.raiplaysound.it/radio2"],["Deutschlandfunk","Colonia","Alemania","Actualidad","50.94","6.96","Europe/Berlin","st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3","www.deutschlandfunk.de"],["Radio Nova","Oslo","Noruega","Alternativa","59.92","10.75","Europe/Oslo","stream.radionova.no/fm993.mp3","radionova.no"],["Radio Helsinki","Helsinki","Finlandia","Indie","60.17","24.94","Europe/Helsinki","stream.radiohelsinki.fi/stream","www.radiohelsinki.fi"],["CapeTalk","Ciudad del Cabo","Sudáfrica","Actualidad","-33.92","18.42","Africa/Johannesburg","playerservices.streamtheworld.com/api/livestream-redirect/CAPE_TALK.mp3","www.capetalk.co.za"],["Gold 905","Singapur","Singapur","Clásicos","1.35","103.82","Asia/Singapore","playerservices.streamtheworld.com/api/livestream-redirect/GOLD905.mp3","www.melisten.sg/radio/gold-905"],["J-Pop Powerplay","Tokio","Japón","Pop","35.68","139.69","Asia/Tokyo","kathy.torontocast.com:3560/stream","asiadreamradio.com"],["SBS Radio 1","Sídney","Australia","Cultura","-33.87","151.21","Australia/Sydney","sbs-ice.streamguys1.com/sbs1","www.sbs.com.au"],["Radio New Zealand","Wellington","Nueva Zelanda","Actualidad","-41.29","174.78","Pacific/Auckland","stream-ice.radionz.co.nz/national.mp3","www.rnz.co.nz"]],land=[[-840,-1719,-1695,-1507,1717],[-829,-1531,-587,-571,1659],[-818,-1545,-632,-500,-464,-423,1618],[-806,-655,-599,-541,-469,-1471,-718,-307,1602],[-795,-1616,-1595,-509,-434,-1487,-768,-297,1612],[-784,-1634,-1612,-492,-441,-1572,-779,-358,1667],[-773,-1583,-1570,-1566,-1533,-1506,-754,-307,1638],[-762,-1461,-694,-230,1636],[-750,-1398,-1082,-1055,-1029,-1003,-639,-173,1652],[-739,-1219,-1196,-1146,-1135,-1028,-763,-755,-611,-162,1678],[-728,-1036,-1019,-1013,-1000,-895,-888,-680,-610,-137,1702],[-717,-750,-685,-672,-614,-112,-79,-74,681,716,1712],[-706,-718,-687,-682,-620,56,104,120,223,234,679,732,1615],[-694,-717,-696,-685,-630,326,377,398,696,777,1575],[-683,-675,-654,438,692,791,1486],[-672,-676,-650,487,586,848,903,909,931,936,951,981,994,998,1190,1207,1461],[-661,-658,-623,525,567,1020,1044,1129,1144,1348,1359],[-650,-638,-623],[-638,-596,-576],[-549,-714,-652],[-538,-735,-723,-708,-678,-718,-710],[-526,-696,-686,-741,-702],[-515,-605,-578,-752,-689],[-504,-755,-688],[-493,687,705,-756,-675],[-482,-754,-660],[-470,-743,-666],[-459,1665,1706,-749,-674],[-448,1674,1712,-745,-655],[-437,1694,1729,-730,-652],[-426,1454,1480,1711,1736,-742,-735,-728,-635],[-414,1449,1483,1720,1742,1751,1757,-740,-651],[-403,1751,1767,-737,-623],[-392,1738,1772,-732,-622],[-381,1747,1784,1408,1445,1450,1477,-735,-577],[-370,1744,1752,1753,1758,1399,1500,-731,-568],[-358,1736,1745,1392,1503,-727,-573],[-347,1727,1733,1161,1186,1357,1361,1373,1380,1383,1509,-722,-581,-565,-545,195,202],[-336,1151,1239,1349,1371,1379,1514,-718,-532,182,265],[-325,1158,1256,1340,1525,-715,-524,182,286],[-314,1156,1530,-716,-511,180,298],[-302,1151,1531,-714,-502,173,307],[-291,1148,1535,-715,-495,166,317],[-280,1142,1535,-711,-486,158,325],[-269,1137,1531,-708,-486,152,328],[-258,1135,1137,1142,1530,-707,-484,149,326],[-246,439,472,1136,1522,-706,-473,146,346],[-235,437,476,1137,1510,-704,-449,144,354],[-224,433,479,1138,1142,1143,1503,-702,-418,143,356],[-213,1650,1660,436,483,1157,1493,-701,-408,136,352],[-202,1641,1645,443,487,1189,1485,-701,-402,130,347],[-190,443,491,1215,1466,-703,-397,126,357],[-179,1773,1786,440,494,1223,1461,-711,-393,118,371],[-168,1787,1794,443,498,1227,1232,1237,1383,1411,1457,-726,-391,117,393],[-157,1671,1673,464,497,500,504,1244,1366,1415,1453,-746,-389,118,403],[-146,477,502,1255,1281,1295,1355,1416,1449,-761,-389,122,407],[-134,486,500,1302,1360,1416,1436,-763,-388,126,406],[-123,490,494,1310,1369,1417,1432,-770,-378,134,405],[-112,1321,1325,1421,1428,-777,-371,137,405],[-101,1200,1208,1235,1245,1479,1503,-782,-361,133,399],[-90,1608,1612,1248,1263,1168,1177,1409,1434,1466,1486,-788,-351,129,395],[-78,1587,1593,1097,1146,1379,1441,1454,1478,-795,-348,130,392],[-67,1565,1567,1055,1086,1106,1117,1342,1343,1554,1559,1385,1470,-803,-349,126,392],[-56,1344,1346,1546,1551,1484,1514,1380,1463,1197,1201,1226,1227,1044,1058,-810,-352,121,389],[-45,1516,1523,1527,1531,1353,1454,1196,1204,1215,1227,1227,1230,1030,1059,-813,-376,115,394],[-34,1261,1272,1279,1306,1518,1524,1328,1354,1355,1430,1190,1203,1209,1224,1019,1060,1120,1125,1136,1163,-803,-391,105,401],[-22,1337,1343,1364,1396,1191,1218,1010,1048,1101,1165,-810,-800,-800,-444,95,408],[-11,1307,1341,1194,1206,1213,1227,1004,1044,1095,1171,-809,-486,-484,-461,88,420],[0,1198,1201,1276,1280,995,1038,1090,1175,-802,-505,92,429],[11,1207,1214,1244,1250,1274,1287,989,1027,1090,1187,-793,-499,94,442],[22,980,1005,1113,1180,-787,-506,96,458,1022,1040],[34,971,994,1132,1174,-775,-510,96,470,1012,1034],[45,958,982,1142,1186,-774,-518,-82,-71,57,77,85,479,1006,1034],[56,1156,1186,1254,1254,-775,-535,-99,2,50,487,1002,1029],[67,1166,1173,1240,1254,1260,1264,799,817,-775,-580,-114,494,998,1016],[78,1222,1265,797,816,-816,-803,-783,-590,-130,500,983,984,991,1004],[90,1248,1263,799,810,1176,1180,-836,-819,-818,-816,-808,-794,-791,-777,-765,-607,-133,504,766,784,983,1000,1050,1056],[101,-619,-612,1227,1238,1187,1191,-858,-850,-850,-831,-756,-719,-712,-649,-649,-625,-144,508,762,792,985,992,1049,1069],[112,1241,1241,1194,1195,1220,1231,1244,1250,1253,1257,-858,-838,-742,-718,-707,-686,-153,435,480,510,758,799,987,996,1031,1086],[123,1245,1254,1212,1213,-870,-836,-719,-713,-167,433,751,800,984,1000,1023,1093],[134,1203,1209,1224,1228,1230,1239,-892,-835,-168,422,432,469,747,803,983,1093],[146,1204,1206,1209,1217,-922,-833,-174,411,430,494,745,801,979,1091],[157,1199,1216,-966,-964,-935,-841,-167,395,427,522,737,802,977,1086],[168,1203,1224,-999,-883,-165,390,426,538,734,822,944,970,972,1073],[179,1205,1222,-779,-762,-717,-712,-1020,-882,-162,384,417,563,731,835,944,1065],[190,-727,-693,1086,1105,-1559,-1556,-1045,-961,-912,-876,-163,374,411,578,729,846,938,1057],[202,-1559,-1556,-774,-742,-1056,-968,-905,-874,-163,371,403,578,728,865,928,1062],[213,-1578,-1577,-786,-766,-1053,-974,-895,-868,-170,371,391,591,700,724,726,870,921,1076,1098,1107],[224,-843,-832,-822,-793,-793,-782,1205,1210,-1058,-979,-164,364,391,598,696,906,917,1136,1140,1144],[235,1201,1214,-1104,-1095,-1067,-977,-161,355,386,588,684,1171],[246,-784,-777,1208,1218,-1120,-1107,-1080,-976,-150,351,373,514,545,566,672,1187],[258,-1122,-1113,-1094,-972,-815,-802,-147,344,367,502,509,516,558,563,574,1196],[269,-777,-775,-1138,-1119,-1100,-974,-823,-801,-136,337,360,498,534,555,570,1203],[280,-1143,-1128,-1112,-969,-828,-805,-127,332,336,342,352,487,514,1210],[291,-1148,-1137,-1123,-951,-902,-901,-829,-809,-104,326,328,347,349,482,507,1220],[302,-1159,-1147,-1129,-894,-860,-814,-96,489,491,1215],[314,1303,1312,-1166,-1149,-1135,-814,-97,158,199,273,299,317,344,1219],[325,1301,1317,-1171,-803,-93,146,205,230,349,1212],[336,1325,1346,1303,1314,1356,1360,-1179,-789,-79,109,353,1205],[347,325,334,1318,1391,-1206,-767,-65,107,360,1195,1264,1279],[358,1359,1408,-1214,-758,-4,107,361,1201,1265,1295],[370,144,152,1365,1372,1376,1409,-1222,-762,-89,-85,-83,-77,-66,-19,59,76,85,102,107,111,216,229,275,507,538,1225,1268,1294],[381,126,132,142,155,1392,1410,-1229,-766,-759,-753,-88,-5,157,162,212,240,265,490,538,1180,1248,1287],[392,84,92,95,97,1399,1419,-1238,-754,-750,-747,-95,-2,160,171,203,233,265,493,533,1180,1214,1222,1253,1274],[403,84,98,1399,1418,-1244,-740,-89,3,149,168,175,184,194,227,230,242,262,266,272,503,528,1203,1220,1288],[414,91,93,-1242,-714,-89,24,126,161,194,286,318,367,413,490,527,529,541,1297],[426,87,95,1398,1416,1419,1437,-1244,-708,-90,30,110,143,182,277,415,479,526,1309],[437,1414,1455,-1242,-701,-661,-652,-81,-75,-17,74,103,134,158,285,396,476,511,1352],[448,1417,1428,-1240,-670,-655,-628,-13,123,149,288,334,349,373,469,513,1365],[459,-1240,-636,-615,-598,-12,303,335,350,379,487,532,1378],[470,-558,-552,-541,-529,1419,1433,-1241,-708,-702,-648,-22,376,391,512,512,1386],[482,-590,-530,1420,1427,-1247,-1236,-1225,-695,-688,-650,-45,1398],[493,-631,-618,-1262,-1244,-583,-536,1420,1432,1433,1445,-1235,-679,-18,1403],[504,-1283,-1267,-576,-564,1422,1438,-54,-34,-1256,-598,14,1405],[515,-562,-555,1418,1433,-43,13,-1279,-804,-792,-569,36,1408,1565,1576],[526,-1322,-1317,1416,1433,-93,-65,-46,17,-1288,-817,-786,-557,44,1414,1561,1584],[538,-1332,-1318,1426,1429,-96,-62,-30,0,-1296,-823,-790,-568,84,141,141,1381,1382,1405,1558,1602],[549,-80,-62,119,121,-49,-13,-1642,-1626,-1306,-823,-791,-578,85,99,199,1354,1556,1621],[560,119,124,-56,-31,-1607,-1584,-1321,-873,-770,-610,81,102,127,145,211,1372,1556,1621],[571,-1546,-1530,-60,-21,-1586,-1565,-1334,-923,-921,-902,-766,-615,87,105,120,165,214,232,241,1390,1564,1631],[582,-54,-34,-1576,-1541,-1367,-930,-776,-677,-676,-626,66,80,114,167,244,1409,1586,1620],[594,-1620,-1540,-1518,-1507,-1395,-947,-779,-694,-657,-637,54,102,105,182,241,1490,1513,1548,1602,1633],[605,-1653,-1521,-1515,-1482,-1460,-944,-776,-696,52,181,220,275,281,1553,1622,1686,1691,1710,-456,-432],[616,-1661,-936,-780,-718,50,173,215,1580,1594,1626,1639,1736,-494,-426],[627,-836,-819,-1649,-921,-703,-671,-652,-650,62,178,212,1794,-504,-427],[638,-867,-836,-828,-803,-217,-171,-1608,-903,-724,-650,93,202,225,1785,-518,-409],[650,-862,-834,-233,-139,-1760,-1725,-1667,-872,-782,-667,112,212,249,349,368,379,403,1800,-522,-405],[661,-238,-214,-196,-182,-175,-146,-1800,-1788,-1787,-1701,-1667,-1638,-1636,-861,-741,-681,-662,-623,126,344,379,389,412,439,440,1800,-536,-360],[672,-770,-758,-1800,-1749,-1638,-874,-873,-814,-728,-638,140,411,439,456,480,725,741,1800,-540,-335],[683,-1800,-1779,-1666,-1141,-1088,-1049,-985,-965,-946,-881,-860,-817,-741,-674,159,390,438,456,515,537,552,599,600,678,688,736,745,1800,-530,-290],[694,-997,-962,-1631,-1390,-1351,-1243,-1240,-1202,-949,-905,-855,-820,-1165,-1026,-767,-672,184,334,602,640,671,726,737,1609,1610,1681,1703,1784,-540,-525,-510,-245],[706,-1605,-1519,-964,-920,-1179,-1154,-1140,-1030,-890,-690,237,308,668,727,743,1596,-546,-256,-237,-227],[717,-956,-937,-1193,-1082,-1082,-1048,-900,-742,-999,-967,-1251,-1205,515,556,680,722,737,754,760,1289,1321,1328,1397,1502,-558,-226],[728,-1175,-1145,-1136,-1120,-1103,-1095,-1082,-1058,-1055,-1053,-798,-790,-897,-861,-855,-807,-1025,-1020,-1006,-974,-959,-930,-1250,-1182,525,561,692,723,747,752,806,1288,1403,1412,-551,-226],[739,-953,-910,-1243,-1167,540,579,865,1113,1127,1131,-564,-207],[750,1467,1506,-967,-937,1376,1445,-1008,-981,-1124,-1063,557,609,-925,-799,870,1128,-584,-205],[762,-1026,-977,-1164,-1127,-1101,-1082,607,677,-935,-909,-1228,-1194,977,1135,-689,-644,-629,-200],[773,-1198,-1163,1020,1055,141,174,-878,-794,-691,-190],[784,223,229,-985,-956,-1051,-1002,1001,1051,123,189,-930,-888,-879,-757,-732,-197],[795,106,191,209,259,932,1001,-955,-865,-857,-736,-656,-187],[806,229,231,454,484,488,514,923,981,-959,-905,-882,-693,-665,-159],[818,-915,-663,-626,-452,-450,-221,-177,-134],[829,-823,-635,-453,-221]];
 'use strict';
 const $=id=>document.getElementById(id),paths={
@@ -38,10 +67,21 @@ const cv=$('earth'),ctx=cv.getContext('2d'),D=Math.PI/180,cos=Math.cos,sin=Math.
 const lim=(n,a,b)=>Math.min(b,Math.max(a,n)),wrap=n=>((n+540)%360+360)%360-180;
 const sphere=(a,b)=>[cos(a*D)*sin(b*D),sin(a*D),cos(a*D)*cos(b*D)];
 const dots=[];for(const [v,...edges] of land){let y=v/10,inc=1.13/cos(y*D);for(let i=0;i<edges.length;i+=2)for(let x=edges[i]/10;x<edges[i+1]/10;x+=inc)dots.push(sphere(y,x))}
-const cities=[];
-stations.forEach(([name,city,country,genre,a,b],i)=>{
- let group=cities.find(c=>c.city===city);if(!group){group={city,ids:[],vec:sphere(a,b),a:+a,b:+b};cities.push(group)}group.ids.push(i)
-});
+const cities=[],index=new Map(),byCountry=new Map(),groups=[],terms=[],links={"canelaradio.com":["facebook.com/RadioCanelaEC","instagram.com/radiocanelaec","tiktok.com/@canelaradio","youtube.com/channel/UCiNbhRVmRfzZAKDCvF1TqAQ","x.com/radiocanelaec"],"fmmundo.com":["facebook.com/FMMUNDO","instagram.com/fmmundo","tiktok.com/@fmmundo","x.com/fmmundo"],"radio.unam.mx":["twitter.com/RadioUNAM","facebook.com/radiounam","instagram.com/radiounam","tiktok.com/@radiounam"],"antena3.rtp.pt":["facebook.com/antena3rtp","instagram.com/antena3rtp","tiktok.com/@antena3rtp","youtube.com/antena3rtp"],"nts.live":["instagram.com/nts_radio","tiktok.com/@nts_radio","youtube.com/user/NTSLIVEUK"],"radionova.no":["instagram.com/radionova.oslo"],"rnz.co.nz":["twitter.com/radionz","facebook.com/rnznewzealand","instagram.com/rnznewzealand","tiktok.com/@rnznewzealand","youtube.com/@rnznewzealand"],"kexp.org":["instagram.com/kexp","facebook.com/kexp.fm","tiktok.com/@kexp.fm","youtube.com/user/kexpradio"],"beachfm.co.jp":["facebook.com/ShonanBeachFm789MHz","instagram.com/shonanbeachfm_official","x.com/shonanbeachfm"],"exafm.com":["facebook.com/exafm","instagram.com/exafm","tiktok.com/@exafm","youtube.com/user/exafm","x.com/ExaFM"],"jazz24.org":["facebook.com/Jazz24radio","instagram.com/jazz24radio","tiktok.com/@jazz24radio","youtube.com/c/knkxpublicradio"],"lared.com.ec":["facebook.com/radiolaredecuador","instagram.com/laredecuador","youtube.com/user/LaRedEcuador1","x.com/LaRed_Ecuador"],"carolina.cl":["twitter.com/RadioCarolina","facebook.com/RADIOCAROLINA","instagram.com/radiocarolina","youtube.com/@carolinactm"],"studio92.com":["twitter.com/Studio92","facebook.com/Studio92Radio","instagram.com/studio92radio","tiktok.com/@studio92","youtube.com/@Studio92radio"],"rockandpop.cl":["twitter.com/rockandpop","facebook.com/rockandpopchile","instagram.com/rockandpopchile","tiktok.com/@rockandpopradio","youtube.com/user/mirockandpop"],"rockfm.fm":["facebook.com/RockFM","instagram.com/rockfm","tiktok.com/@rockfm_es","youtube.com/user/ROCKFMTV","x.com/RockFM_ES"],"los40.com":["instagram.com/los40spain","facebook.com/los40","tiktok.com/@los40spain","youtube.com/channel/UCDwjiSF4qEb3aeT3ZLkPc_Q","twitter.com/los40"],"radiofrance.fr/fip":["facebook.com/fipradio","instagram.com/fipradio","youtube.com/@FipradioFr","x.com/fipradio"],"radiolared.com.ec":["facebook.com/radiolaredecuador","instagram.com/laredecuador","youtube.com/user/LaRedEcuador1","x.com/LaRed_Ecuador"],"radiocarolina.cl":["twitter.com/RadioCarolina","facebook.com/RADIOCAROLINA","instagram.com/radiocarolina","youtube.com/@carolinactm"]};
+const codes='EC EC EC MX BR AR US US US US ES PT FR GB CH CH IT DE NO FI ZA SG JP AU NZ'.split(' ');
+const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const esc=x=>String(x).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+function include(i,cc,national=false,extra=''){
+ let [name,city,country,genre,a,b]=stations[i];
+ const key=cc+'|'+(national?'':fold(city));
+ let g=index.get(key);
+ if(!g){g={key,cc,city,country,ids:[],vec:sphere(+a,+b),a:+a,b:+b,national};index.set(key,g);cities.push(g)}
+ g.ids.push(i);groups[i]=g;if(!byCountry.has(cc))byCountry.set(cc,{name:country,ids:[]});
+ byCountry.get(cc).ids.push(i);
+ terms[i]=fold([name,city,country,genre,extra].join(' '));
+}
+codes.forEach((cc,i)=>include(i,cc));
+let flying=false,flight=0,dirData=null,cityFilter=null,shown=40,filtered=[],queue=null;
 let W,H,X,Y,R,lon=-69,lat=8,zoom=1,tween=0,markers=[],active=0,pointer=null,mode='all',busy=false,audio=null,timeout,selectedCity='',drawId=0;
 const stars=Array.from({length:245},()=>[Math.random(),Math.random(),Math.random()]);
 function resize(){
@@ -63,27 +103,76 @@ function draw(){
  for(let t=-75;t<=75;t+=15)curve(t,null);for(let t=-180;t<180;t+=15)curve(null,t);ctx.stroke();
  const landColor=ctx.createLinearGradient(X-.65*r,Y-r,X+r*.55,Y+r);landColor.addColorStop(0,'#c5f2ff');landColor.addColorStop(.48,'#7cb7ed');landColor.addColorStop(1,'#4370ae');ctx.fillStyle=landColor;
  const size=lim(r*.0062,.78,3.6);ctx.beginPath();
- for(let p of dots){const [x,y,z]=project(p);if(z<.015)continue;let d=size*(.57+.43*z);ctx.moveTo(x+d,y);ctx.arc(x,y,d,0,6.284)}ctx.fill();ctx.restore();
- markers=cities.map(g=>{let [x,y,z]=project(g.vec);return {g,x,y,z}}).filter(p=>p.z>0.025).sort((a,b)=>Number(a.g.ids.includes(active))-Number(b.g.ids.includes(active)));
- for(let {g,x,y} of markers){let sel=g.ids.includes(active),a=sel?9:5;disk(x,y,a+7,sel?'#c8ff7938':'#fff2');disk(x,y,a+1.6,'#132435');disk(x,y,a,sel?'#d1fb7c':'#fafcff');if(sel)disk(x,y,3.3,'#1d391f')}
- const p=markers.find(m=>m.g.ids.includes(active));
+ const fast=flying&&flight<.8;
+ for(let i=0;i<dots.length;i+=fast?2:1){const [x,y,z]=project(dots[i]);if(z<.015||x<0||x>W||y<0||y>H)continue;let d=size*(.57+.43*z);if(fast){ctx.rect(x-d,y-d,d*2,d*2);continue}ctx.moveTo(x+d,y);ctx.arc(x,y,d,0,6.284);}ctx.fill();ctx.restore();
+ const buckets=new Map(),cell=fast?14:lim(17-zoom*1.3,10,16);
+ let current=null;
+ for(const g of cities){
+   let [x,y,z]=project(g.vec);if(z<.04||x<0||x>W||y<0||y>H)continue;
+   if(groups[active]===g){if(!fast)current={g,x,y,z};continue}
+   const key=Math.floor(y/cell)*10000+Math.floor(x/cell),prev=buckets.get(key);
+   if(!prev||prev.g.ids.length<g.ids.length)buckets.set(key,{g,x,y,z})
+ }
+ markers=Array.from(buckets.values());
+ for(let {g,x,y,z} of markers){
+  let a=lim(1.8+Math.log10(g.ids.length)*.85,1.8,4.5)*(.67+z*.33);
+  if(!fast)disk(x,y,a+2,'#0c213a90');disk(x,y,a,g.national?'#61caff':'#f8fbff')
+ }
+ if(current){markers.push(current);let {x,y}=current;
+  if(flying){let beat=lim((flight-.82)/.18,0,1);disk(x,y,12+32*beat,'rgba(202,255,118,'+(.3*(1-beat))+')')}
+  disk(x,y,17,'#c8ff7938');disk(x,y,10,'#132435');disk(x,y,8,'#d1fb7c');disk(x,y,3.3,'#1d391f')
+ }
+ const p=current;
  if(p&&p.x>=0&&p.x<=W&&p.y>42&&p.y<H){
-  ctx.font='bold 13px system-ui';let label=p.g.city+(p.g.ids.length>1?'  ·  '+p.g.ids.length:'');let w=ctx.measureText(label).width+28,x=lim(p.x-w/2,4,W-w-4),y=p.y-57;
+  ctx.font='bold 13px system-ui';let label=p.g.city.slice(0,22)+(p.g.ids.length>1?'  ·  '+p.g.ids.length:'');let w=ctx.measureText(label).width+28,x=lim(p.x-w/2,4,W-w-4),y=p.y-57;
   ctx.fillStyle='#d1fb7c';ctx.fillRect(p.x-.65,y+27,1.3,20);ctx.beginPath();ctx.roundRect(x,y,w,30,15);ctx.fill();ctx.fillStyle='#102313';ctx.fillText(label,x+14,y+20);p.label=[x,y,w];
  }
 }
 function render(){if(!drawId)drawId=requestAnimationFrame(()=>{drawId=0;draw()})}
+function abortFlight(){
+ ++tween;flying=false;flight=0;document.body.classList.remove('spin');$('destination').textContent='';render()
+}
+function surprise(){
+ const countries=[...byCountry.keys()].filter(k=>k!==groups[active].cc);
+ const pool=byCountry.get(countries[Math.floor(Math.random()*countries.length)]).ids;
+ const precise=pool.filter(i=>!groups[i].national);
+ const choices=precise.length?precise:pool;
+ let i=choices[Math.floor(Math.random()*choices.length)];
+ if(reduce){select(i);return}
+ closeList();abortFlight();const id=tween;
+ const {a,b,city,country}=groups[i],x0=lon,y0=lat,z0=zoom;
+ // Two full rotations plus the forward arc. Integrated acceleration, cruise and smooth braking.
+ const arc=720+((b-x0+720)%360),begin=performance.now();
+ const ease=t=>{t=lim(t,0,1);return t*t*t*(10+t*(6*t-15))};
+ const speed=t=>{let A=.20,B=.44,C=1-B;
+   let area=t<A?t*t/(2*A):t<B?t-A/2:B-A/2+C/3*(1-((1-t)/C)**3);
+   return area/(B-A/2+C/3)
+ };
+ flying=true;document.body.classList.add('spin');$('destination').textContent='Buscando una señal…';
+ active=i;queue=null;meta();tune();
+ function frame(now){
+  if(id!==tween)return;
+  let t=flight=lim((now-begin)/5200,0,1),travel=speed(lim(t/.91,0,1));
+  lon=wrap(x0+arc*travel);
+  lat=y0+(9-y0)*ease(t/.27)+(a-9)*ease((t-.42)/.49)+sin(t*2*Math.PI)*8*(1-ease((t-.60)/.35));
+  zoom=z0+(.8-z0)*ease(t/.24)+1.23*ease((t-.64)/.36);
+  if(t>.73)$('destination').textContent=(city===country?'':city+' · ')+country;
+  draw();if(t<1)requestAnimationFrame(frame);else abortFlight()
+ }
+ requestAnimationFrame(frame)
+}
 function focusMap(a,b,k){
+ abortFlight();
  let from=[lat,lon,zoom],dl=wrap(b-lon),start=performance.now(),id=++tween;
  function step(now){if(id!==tween)return;let f=reduce?1:lim((now-start)/840,0,1),t=f*f*(3-2*f);lat=from[0]+(a-from[0])*t;lon=wrap(from[1]+dl*t);zoom=from[2]+(k-from[2])*t-Math.min(.34,Math.abs(dl)/350)*sin(t*Math.PI);draw();if(f<1)requestAnimationFrame(step)}
  requestAnimationFrame(step)
 }
 function center(k=1.48){let a=stations[active];focusMap(+a[4],+a[5],k)}
-function scale(f){++tween;zoom=lim(zoom*f,.78,4.5);render()}
+function scale(f){abortFlight();zoom=lim(zoom*f,.78,12);render()}
 $('plus').onclick=()=>scale(1.36);$('minus').onclick=()=>scale(1/1.36);$('reset').onclick=()=>center(1);
 cv.onwheel=e=>{e.preventDefault();scale(e.deltaY>0?.89:1.12)};
-cv.onkeydown=e=>{if(['+','=','-'].includes(e.key))return scale(e.key==='-'?.8:1.25);if(!e.key.startsWith('Arrow'))return;e.preventDefault();++tween;lon=wrap(lon+(e.key==='ArrowLeft'?-12:e.key==='ArrowRight'?12:0));lat=lim(lat+(e.key==='ArrowUp'?9:e.key==='ArrowDown'?-9:0),-85,85);render()};
-cv.onpointerdown=e=>{if(pointer)return;cv.setPointerCapture(e.pointerId);++tween;pointer=[e.clientX,e.clientY,lon,lat,e.pointerId]};
+cv.onkeydown=e=>{if(['+','=','-'].includes(e.key))return scale(e.key==='-'?.8:1.25);if(!e.key.startsWith('Arrow'))return;e.preventDefault();abortFlight();lon=wrap(lon+(e.key==='ArrowLeft'?-12:e.key==='ArrowRight'?12:0));lat=lim(lat+(e.key==='ArrowUp'?9:e.key==='ArrowDown'?-9:0),-85,85);render()};
+cv.onpointerdown=e=>{if(pointer)return;cv.setPointerCapture(e.pointerId);abortFlight();pointer=[e.clientX,e.clientY,lon,lat,e.pointerId]};
 cv.onpointermove=e=>{if(!pointer||pointer[4]!==e.pointerId)return;let k=62/(R*zoom);lon=wrap(pointer[2]-(e.clientX-pointer[0])*k);lat=lim(pointer[3]+(e.clientY-pointer[1])*k,-85,85);render()};
 cv.onpointercancel=()=>pointer=null;
 cv.onpointerup=e=>{
@@ -96,44 +185,81 @@ cv.onpointerup=e=>{
   if(d<dist){pick=m.g;dist=d}
  }
  if(!pick)return;
- if(pick.ids.length===1)return select(pick.ids[0]);
- focusMap(pick.a,pick.b,1.55);openList(pick.city)
+ if(pick.ids.length===1&&!pick.national){queue=null;return select(pick.ids[0])}
+ focusMap(pick.a,pick.b,Math.max(zoom,2.25));openList(pick)
 };
 function read(k){try{let data=JSON.parse(localStorage.getItem('nb-world-'+k));if(Array.isArray(data))return data.filter(i=>stations[i])}catch{}return []}
 let fav=read('fav'),historyIds=read('history');
 function keep(k,ids){try{localStorage.setItem('nb-world-'+k,JSON.stringify(ids))}catch{}}
-const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function showFav(){let on=fav.includes(active);$('heart').innerHTML=svg('heart');$('heart').className=on?'liked':'';$('heart').setAttribute('aria-pressed',on)}
 function like(i){fav=fav.includes(i)?fav.filter(x=>x!==i):[i,...fav];keep('fav',fav);showFav();list()}
 function list(){
- const q=fold($('query').value.trim());
- const source=mode==='all'?stations.map((_,i)=>i):mode==='favs'?fav:historyIds;
- const rows=source.filter(i=>fold(stations[i].slice(0,4).join(' ')).includes(q));
+ const q=fold($('query').value.trim()),cc=$('country').value;
+ const source=mode==='all'?(cityFilter?.ids||byCountry.get(cc)?.ids||stations.map((_,i)=>i)):mode==='favs'?fav:historyIds;
+ filtered=source.filter(i=>(!cc||groups[i].cc===cc)&&(!q||terms[i].includes(q)));
+ $('matches').textContent=filtered.length.toLocaleString('es-EC')+' radios';
+ const rows=filtered.slice(0,shown);
  $('list').innerHTML=rows.map(i=>{
  let [name,city,country,genre]=stations[i];
- return '<div class="station row '+(active===i?'selected':'')+'"><button class="choose grow" data-station="'+i+'"><div class="badge" style="--h:'+['#cefa80','#91ddff','#f3b5fb','#ffd49a','#92ebd9'][i%5]+'"><svg viewBox="0 0 32 32">'+Array.from({length:7},(_,k)=>{let h=2+Math.round(10*Math.abs(sin((k+1)*(i+1)*.78)));return '<path d="M'+(4+k*4)+' '+(16-h)+'v'+(h*2)+'"/>'}).join('')+'</svg></div><span class="grow"><b class="cut">'+name+'</b><small class="cut">'+city+' · '+country+'</small></span></button><button class="fav '+(fav.includes(i)?'liked':'')+'" aria-label="Favorita '+name+'" aria-pressed="'+fav.includes(i)+'" data-like="'+i+'">'+svg('heart')+'</button></div>'
- }).join('')||'<p class="note">'+(q?'Prueba otra ciudad o género.':mode==='favs'?'Toca el corazón para guardar una emisora.':'Aquí aparecerán las emisoras que escuches.')+'</p>'
+ return '<div class="station row '+(active===i?'selected':'')+'"><button class="choose grow" data-station="'+i+'"><div class="badge" style="--h:'+['#cefa80','#91ddff','#f3b5fb','#ffd49a','#92ebd9'][i%5]+'"><svg viewBox="0 0 32 32">'+Array.from({length:7},(_,k)=>{let h=2+Math.round(10*Math.abs(sin((k+1)*(i+1)*.78)));return '<path d="M'+(4+k*4)+' '+(16-h)+'v'+(h*2)+'"/>'}).join('')+'</svg></div><span class="grow"><b class="cut">'+esc(name)+'</b><small class="cut">'+esc((groups[i].national?country:city+' · '+country)+(genre?' · '+genre:''))+'</small></span></button><button class="fav '+(fav.includes(i)?'liked':'')+'" aria-label="Favorita '+esc(name)+'" aria-pressed="'+fav.includes(i)+'" data-like="'+i+'">'+svg('heart')+'</button></div>'
+ }).join('')+(filtered.length>shown?'<button class="pill" id="loadmore">Ver más emisoras</button>':'')||'<p class="note">'+(q||cc?'Prueba otra ciudad, país o género.':mode==='favs'?'Toca el corazón para guardar una emisora.':'Aquí aparecerán las emisoras que escuches.')+'</p>';
 }
-function tab(k){mode=k;for(let x of ['all','recent','favs'])$(x).classList.toggle('active',k===x);$('list').scrollTop=0;list()}
-for(let id of ['all','recent','favs'])$(id).onclick=()=>{$('query').value='';tab(id)};
-$('query').oninput=()=>{list();$('list').scrollTop=0};
-$('list').onclick=e=>{let el=e.target.closest('button');if(!el)return;if(el.hasAttribute('data-like'))like(+el.dataset.like);else select(+el.dataset.station)};
-function openList(city=''){$('query').value=city;tab('all');document.body.classList.add('open');if(!city)$('query').focus()}
+function tab(k){mode=k;shown=40;for(let x of ['all','recent','favs'])$(x).classList.toggle('active',k===x);$('list').scrollTop=0;list()}
+for(let id of ['all','recent','favs'])$(id).onclick=()=>{$('query').value='';$('country').value='';cityFilter=null;tab(id)};
+$('query').oninput=()=>{cityFilter=null;shown=40;list();$('list').scrollTop=0};
+$('country').onchange=()=>{
+ const cc=$('country').value;cityFilter=null;$('query').value='';tab('all');
+ if(cc){const group=index.get(cc+'|')||groups[filtered[0]];if(group)focusMap(group.a,group.b,1.85)}
+};
+$('list').onclick=e=>{
+ let el=e.target.closest('button');if(!el)return;
+ if(el.id==='loadmore'){shown+=40;list();return}
+ if(el.hasAttribute('data-like'))like(+el.dataset.like);
+ else{const i=+el.dataset.station;queue=filtered.slice();select(i)}
+};
+function openList(g=null){$('query').value=g&&!g.national?g.city:'';$('country').value=g?.cc||'';cityFilter=g?.national?null:g;tab('all');document.body.classList.add('open');if(!g)$('query').focus()}
 function closeList(){document.body.classList.remove('open');$('query').blur()}
 $('finder').onclick=$('more').onclick=()=>openList();$('closeList').onclick=closeList;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeList()});
 $('heart').onclick=()=>like(active);$('info').onclick=()=>$('about').showModal();$('closeInfo').onclick=()=>$('about').close();
 $('save').onclick=()=>{
- let clone=document.documentElement.cloneNode(true);clone.querySelector('dialog').removeAttribute('open');clone.querySelector('body').className='';
+ let clone=document.documentElement.cloneNode(true);
+ if(dirData)clone.querySelector('#archive').textContent=JSON.stringify(dirData);
+ clone.querySelectorAll('base,script[type="text/htmlpreview"]').forEach(el=>el.remove());
+ clone.querySelectorAll('dialog').forEach(el=>el.removeAttribute('open'));clone.querySelector('#destination').textContent='';clone.querySelector('dialog').removeAttribute('open');clone.querySelector('body').className='';
  let url=URL.createObjectURL(new Blob(['<!doctype html>'+clone.outerHTML],{type:'text/html;charset=utf-8'}));let a=document.createElement('a');a.href=url;a.download='Nextbox-Radio.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
 };
 function clock(){let a=stations[active];let time='';try{time=new Date().toLocaleTimeString('es-EC',{timeZone:a[6],hour:'2-digit',minute:'2-digit',hour12:false})}catch{}
- $('city').textContent=a[1]+' · '+time;$('coords').textContent=Math.abs(a[4]).toFixed(2)+'° '+(a[4]<0?'S':'N')+'   '+Math.abs(a[5]).toFixed(2)+'° '+(a[5]<0?'O':'E')
+ $('city').textContent=a[1]+(time&&!groups[active].national?' · '+time:'');$('coords').textContent=groups[active].national?'Señal nacional · Ciudad sin confirmar':Math.abs(a[4]).toFixed(2)+'° '+(a[4]<0?'S':'N')+'   '+Math.abs(a[5]).toFixed(2)+'° '+(a[5]<0?'O':'E')
 }
+const networks={'instagram.com':'Instagram','facebook.com':'Facebook','youtube.com':'YouTube','tiktok.com':'TikTok','twitter.com':'X','x.com':'X'};
+function profiles(home){
+ const key=home.replace(/^www\./,'').replace(/\/$/,'').toLowerCase();
+ return links[key]||links[key.split('/')[0]]||[]
+}
+function socialLink(home){
+ const parts=home.replace(/^www\./,'').split('/');
+ return networks[parts[0]]&&parts[1]&&/^[a-zA-Z0-9._@-]+$/.test(parts[1])&&!/^(?:share|login|watch|intent|reel|status|hashtag|video|redirect|events|post)/.test(parts[1])?networks[parts[0]]:''
+}
+$('profile').onclick=()=>{
+ let [name,city,country,genre,a,b,t,url,home]=stations[active],accounts=profiles(home),social=socialLink(home);
+ $('profileName').textContent=name;$('profileLocation').textContent=[...new Set([city,country,genre])].filter(Boolean).join(' · ');
+ const web=$('homepage');web.hidden=!home;
+ if(home){web.textContent=(social||home.split('/')[0])+' ↗';web.href='https://'+home}else web.removeAttribute('href');
+ $('networkLinks').replaceChildren();
+ for(const path of accounts){
+  let node=document.createElement('a');node.href='https://'+path;node.target='_blank';node.rel='noopener noreferrer';
+  node.textContent=networks[path.split('/')[0]];node.insertAdjacentHTML('beforeend',svg('external'));$('networkLinks').append(node)
+ }
+ $('profileNote').textContent=accounts.length?'Perfiles enlazados desde la web de la emisora o de su cadena.':social?'Cuenta indicada en el directorio. Sin verificación independiente.':home?'Web indicada en el directorio. Sin perfiles sociales confirmados.':'El directorio aún no incluye enlaces de esta emisora.';
+ $('profileCard').showModal()
+};
+$('closeProfile').onclick=()=>$('profileCard').close();
 function meta(){
  let [name,city,country,genre,a,b,t,url,home]=stations[active];
  $('name').textContent=name;$('desc').textContent=country+' · '+genre;
- $('site').href=$('siteMobile').href='https://'+home;clock();showFav();list()
+ $('site').hidden=!home;if(home)$('site').href='https://'+home;else $('site').removeAttribute('href');
+ $('profile').textContent=profiles(home).length||socialLink(home)?'Redes':'Info';clock(); showFav();list()
 }
 function state(label,live=false){
  $('status').textContent=label;$('status').className=busy?'busy':'';
@@ -147,7 +273,7 @@ function stop(){
 }
 function tune(){
  stop();const i=active,a=new Audio();audio=a;busy=true;state('Conectando…');
- function fail(){if(audio!==a)return;stop();state('Sin señal');$('error').textContent='No se pudo abrir la señal. Prueba otra emisora o visita su sitio oficial.'}
+ function fail(){if(audio!==a)return;stop();state('Sin señal');$('error').textContent='No se pudo abrir la señal. Pulsa siguiente para probar otra emisora.'}
  function wait(){if(audio!==a)return;clearTimeout(timeout);timeout=setTimeout(fail,15500);busy=true;state('Conectando…')}
  a.onwaiting=wait;a.onerror=fail;a.onended=fail;
  a.onplaying=()=>{if(audio!==a)return;clearTimeout(timeout);busy=false;state('En directo',true);historyIds=[i,...historyIds.filter(k=>k!==i)].slice(0,20);keep('history',historyIds);list()};
@@ -155,11 +281,62 @@ function tune(){
 }
 function select(i){active=i;closeList();meta();center();tune()}
 $('play').onclick=()=>{if(audio)stop();else{center();tune()}};
-$('prev').onclick=()=>select((active+stations.length-1)%stations.length);
-$('next').onclick=()=>select((active+1)%stations.length);
-$('random').onclick=()=>select((active+1+Math.floor(Math.random()*(stations.length-1)))%stations.length);
+function skip(n){
+ let k=queue?.indexOf(active)??-1;
+ if(k>=0&&queue.length>1)select(queue[(k+n+queue.length)%queue.length]);
+ else{queue=null;select((active+n+stations.length)%stations.length)}
+}
+$('prev').onclick=()=>skip(-1);$('next').onclick=()=>skip(1);
+$('random').onclick=surprise;
 $('meter').innerHTML=Array.from({length:16},(_,i)=>'<i style="--d:-'+(i*0.23)+'s;--y:'+(9+Math.random()*23)+'px"></i>').join('');
-$('total').textContent=stations.length+' emisoras  /  '+new Set(stations.map(a=>a[2])).size+' países';
+$('error').onclick=()=>$('error').textContent='';
 $('error').textContent='';$('query').value='';meta();state('Pulsa reproducir');resize();new ResizeObserver(resize).observe(cv);
-setInterval(()=>{if(!document.hidden)clock()},30000);window.addEventListener('pagehide',stop)
+setInterval(()=>{if(!document.hidden)clock()},30000);window.addEventListener('pagehide',stop);
+const endpoint='https://raw.githubusercontent.com/Box-Hibi/NyxBox/163c2bf89b3ced33f6abec5c3414cc0720b2fa5e/radio/catalog.json';
+function totals(){
+ $('total').textContent=stations.length.toLocaleString('es-EC')+' señales  /  '+byCountry.size+' países y territorios';
+ const chosen=$('country').value;
+ $('country').replaceChildren(new Option('Todo el mundo',''));
+ for(const [cc,group] of [...byCountry].sort((a,b)=>a[1].name.localeCompare(b[1].name,'es'))){
+  $('country').add(new Option(group.name+' ('+group.ids.length+')',cc))
+ }
+ $('country').value=chosen;
+}
+function validURL(x){
+ if(!x||typeof x!=='string'||x.length>380)return false;
+ const host=x.split(/[/?#]/)[0];
+ return /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::[0-9]{1,5})?$/i.test(host)&&!/[\s<>\\@"\x7f]/.test(x)
+}
+async function loadWorld(){
+ totals();$('catalog').textContent='Buscando emisoras…'; 
+ try{
+  let data;
+  const embedded=$('archive').textContent;
+  if(embedded)data=JSON.parse(embedded);
+  else{
+    const res=await fetch(endpoint,{credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!res.ok)throw Error('Directorio');
+    data=await res.json()
+  }
+  const lang=Intl.DisplayNames?new Intl.DisplayNames(['es'],{type:'region'}):null;
+  const labels=new Map();
+  const locations=data.places.map(([cc,city,a,b,zone])=>{
+   if(!labels.has(cc))labels.set(cc,byCountry.get(cc)?.name||lang?.of(cc)||cc);
+   return [cc,city,labels.get(cc),a,b,zone]
+  });
+  for(let j=0;j<data.tracks.length;j++){
+   const [p,name,tags,url,site,language,region]=data.tracks[j];
+   if(!validURL(url))continue;
+   let [cc,city,country,a,b,tz]=locations[p];
+   const i=stations.push([name,city||country,country,tags||language||'Radio',a,b,tz,url,validURL(site)?site:''])-1;
+   include(i,cc,!city,language+' '+region);
+   if(j%3500===0)await new Promise(resolve=>setTimeout(resolve,1))
+  }
+  dirData=data;totals();
+  fav=[...new Set([...fav,...read('fav')])];historyIds=[...new Set([...historyIds,...read('history')])].slice(0,20);
+  $('catalog').textContent='Catálogo del '+data.date+' · '+cities.filter(g=>!g.national).length+' ciudades. Puede haber varias señales por emisora.';
+  showFav();list();render()
+ }catch(e){$('catalog').textContent='Directorio sin conexión. Quedan disponibles las emisoras incluidas.';$('error').textContent='El catálogo no se pudo cargar. Toca aquí para reintentar.';$('error').onclick=()=>{ $('error').textContent='';$('error').onclick=()=>$('error').textContent='';loadWorld()}}
+}
+loadWorld()
 </script></html>
