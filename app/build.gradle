@@ -11,8 +11,8 @@ android {
         def preview = project.hasProperty('nyxPreview')
         manifestPlaceholders = [nyxLabel: 'Nextbox']
         if (preview && !project.hasProperty('nyxProduction')) applicationIdSuffix = '.preview.nextbox'
-        versionCode 15
-        versionName "2.0.1-beta.3"
+        versionCode 16
+        versionName "2.0.1-beta.4"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')
@@ -30,6 +30,8 @@ android {
 if(file('google-services.json').exists())apply plugin: 'com.google.gms.google-services'
 
 dependencies {
+    implementation 'androidx.room:room-runtime:2.6.1'
+    annotationProcessor 'androidx.room:room-compiler:2.6.1'
     implementation 'androidx.work:work-runtime:2.10.1'
     implementation platform('com.google.firebase:firebase-bom:34.7.0')
     implementation 'com.google.firebase:firebase-messaging'

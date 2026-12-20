@@ -79,6 +79,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     final LibraryBridge browser=new LibraryBridge(this);
     Vault vault;
     Mixer mix;
+    Crossfade crossfade;
     final FloatControls bubble=new FloatControls(this);
     final VerseWidget.Sync verses=new VerseWidget.Sync(this);
     SharedPreferences prefs;
@@ -303,7 +304,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(playing){main.postDelayed(stable,20000);main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);}
     }
     @Override public void onPlayWhenReadyChanged(boolean play,int reason){
-        if(!play){flushStats();cancelRecovery();main.removeCallbacks(tuneTimeout);main.removeCallbacks(reconnectLive);}
+        if(!play){cancelRecovery();main.removeCallbacks(tuneTimeout);main.removeCallbacks(reconnectLive);}
         else if(world&&!player.isPlaying())armLiveTimeout();
         main.removeCallbacks(watchdog);if(play)main.postDelayed(watchdog,2000);
     }
@@ -377,6 +378,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             .setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL).build();
         mix=new Mixer(this);
+        crossfade=new Crossfade(this,sources);
         player.setSkipSilenceEnabled(prefs.getBoolean("skipSilence",false));
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         session=new MediaLibrarySession.Builder(this,player,browser).setSessionActivity(open).build();
@@ -476,6 +478,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     // Share the session, bypass the music cache. Snapshot is also safe on process death.
     private boolean world;
     private int station;
+    private String stationKey="";
     private boolean skipBefore;
     private int liveFailures;
     private final Runnable reconnectLive=()->{
@@ -502,7 +505,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         cancelRecovery();cancelWarm();player.stop();error="";
         player.setShuffleModeEnabled(false);player.setRepeatMode(Player.REPEAT_MODE_OFF);
         player.setPlaybackSpeed(1f);player.setSkipSilenceEnabled(false);
-        main.removeCallbacks(reconnectLive);liveFailures=0;station=a.getInt("station");
+        main.removeCallbacks(reconnectLive);liveFailures=0;station=a.getInt("station");stationKey=stream.toString().substring(8);
         String key="live:"+station;
         JSONObject tag=new JSONObject().put("id",key).put("kind","broadcast").put("title",a.getString("name")).put("artist",a.optString("place"));
         MediaItem live=new MediaItem.Builder().setUri(stream).setMediaId(key).setTag(tag.toString())
@@ -530,45 +533,22 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(list)edit.putString("queue",queue().toString());
         edit.apply();
     }
-    private String monthKey="";
-    private JSONObject monthData;
-    private int unsavedTicks;
-    void flushStats(){
-        if(monthData!=null&&unsavedTicks>0){
-            prefs.edit().putString(monthKey,monthData.toString()).apply();unsavedTicks=0;
-        }
-    }
     void count(){
-        if(privateListening)return;
-        if(world)return;
-        try{
-            String month=new java.text.SimpleDateFormat("yyyy-MM",Locale.ROOT).format(new Date());
-            String key="stats-"+month;
-            if(!key.equals(monthKey)||monthData==null){
-                flushStats();monthData=new JSONObject(prefs.getString(key,"{}"));monthKey=key;
-            }
-            JSONObject stats=monthData;
-            String id=current();
-            JSONObject song=stats.optJSONObject(id);
-            if(song==null) song=at(player.getCurrentMediaItemIndex());
-            song.put("seconds",song.optInt("seconds")+5).put("last",System.currentTimeMillis());
-            stats.put(id,song);
-            if(++unsavedTicks>=6)flushStats();
-        }catch(Exception ignored){}
+        if(privateListening||world||current().isEmpty())return;
+        try{ListeningStore.count(getApplicationContext(),current(),at(player.getCurrentMediaItemIndex()).toString(),System.currentTimeMillis());}
+        catch(Exception ignored){}
     }
-    JSONObject stats() throws Exception {
-        flushStats();
-        JSONObject o=new JSONObject();
-        for(var e:prefs.getAll().entrySet()) if(e.getKey().startsWith("stats-"))
-        {
-            JSONObject month=new JSONObject((String)e.getValue());
-            for(int i=0;i<3;i++)month.remove("demo:"+i);
-            o.put(e.getKey().substring(6),month);
-        }
-        return o;
+    private int statsRequest;
+    void requestStats(boolean clear){
+        int ticket=++statsRequest;
+        ListeningStore.read(getApplicationContext(),clear,result->main.post(()->{
+            if(ticket!=statsRequest||ui==null)return;
+            if(result==null)notifyUi("No se pudieron actualizar las estadísticas");
+            else ui.event("stats",result);
+        }));
     }
     JSONObject state(int seen) throws Exception {
-        if(world)return new JSONObject().put("live",true).put("station",station).put("rev",rev)
+        if(world)return new JSONObject().put("live",true).put("station",station).put("stationKey",stationKey).put("rev",rev)
             .put("playing",player.isPlaying()).put("waiting",player.getPlayWhenReady()&&!player.isPlaying()&&error.isEmpty()).put("error",error);
         JSONObject o=new JSONObject().put("cacheMB",disk.limit()).put("keepPast",disk.past).put("cacheBytes",disk.used()).put("mix",mix.state()).put("onAir",radio.onAir()).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
             .put("ms",player.getCurrentPosition()).put("dur",Math.max(0,player.getDuration()))
@@ -676,19 +656,19 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(yes)radio.silence();
         if(yes){watch(current());return;}
         main.removeCallbacks(syncScreen);
-        visualTrack=visualId="";videoReady=false;
+        visualTrack=visualId="";videoReady=false;crossfade.schedule();
         screen.stop();screen.clearMediaItems();changed();
     }
     void watchLocal(Uri uri){
         if(current().isEmpty()||uri==null||!"content".equals(uri.getScheme()))return;
-        visualId=uri.toString();visualTrack=current();visualOffset=prefs.getLong("sync:"+visualId,0);
+        visualId=uri.toString();visualTrack=current();crossfade.cancel();visualOffset=prefs.getLong("sync:"+visualId,0);
         alternate=true;videoReady=false;aspect=16f/9;
         screen.setMediaItem(MediaItem.fromUri(uri),player.getCurrentPosition());
         screen.prepare();syncScreen.run();changed();
     }
     void watch(String url){
         if(current().isEmpty()||!Catalog.supported(url))return;
-        visualId=url;visualTrack=current();visualOffset=prefs.getLong("sync:"+visualId,0);
+        visualId=url;visualTrack=current();crossfade.cancel();visualOffset=prefs.getLong("sync:"+visualId,0);
         loadVisual(false);
     }
     private void loadVisual(boolean mux){
@@ -708,12 +688,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
         switch(cmd){
             case "privateListening" -> {privateListening=arg.optBoolean("enabled");prefs.edit().putBoolean("privateListening",privateListening).apply();}
-            case "clearStats" -> {
-                monthData=null;monthKey="";unsavedTicks=0;
-                var editor=prefs.edit();
-                for(String key:prefs.getAll().keySet())if(key.startsWith("stats-"))editor.remove(key);
-                editor.apply();if(ui!=null)ui.event("stats",new JSONObject());
-            }
+            case "clearStats" -> requestStats(true);
             case "warmCount" -> {warmCount=Math.max(0,Math.min(5,j));prefs.edit().putInt("warmCount",warmCount).apply();scheduleWarm();}
             case "skipSpeech" -> radio.silence();
             case "verseMode" -> verses.mode();
@@ -770,11 +745,11 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             case "low" -> {low=!low;scheduleWarm();save(false);}
             case "quality" -> {
                 String mode=arg.optString("mode","auto");
-                low=mode.equals("low");automatic=mode.equals("auto");scheduleWarm();save(false);
+                low=mode.equals("low");crossfade.schedule();automatic=mode.equals("auto");scheduleWarm();save(false);
             }
             case "mobileWarm" -> {mobileWarm=!mobileWarm;scheduleWarm();}
             case "sleep" -> {
-                main.removeCallbacks(sleep); endTrack=j<0; sleepAt=j>0?System.currentTimeMillis()+j*60000L:0;
+                main.removeCallbacks(sleep); endTrack=j<0;crossfade.schedule(); sleepAt=j>0?System.currentTimeMillis()+j*60000L:0;
                 if(j>0) main.postDelayed(sleep,j*60000L);
             }
             case "eq" -> {prefs.edit().putString("fx",arg.toString()).apply();applyEffects();}
@@ -798,7 +773,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 String id=arg.getString("id");
                 var job=downloadTasks.remove(id);
                 if(job!=null&&job.cancel(true)){
-                    pending.remove(id);JSONObject queued=downloadQueue.remove(id);saveDownloads();
+                    downloads.execute(()->vault.discardPartial(id));pending.remove(id);JSONObject queued=downloadQueue.remove(id);saveDownloads();
                     transferEvent(queued,0,-1,"cancelled");
                 }
             }
@@ -865,10 +840,10 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         eq=null;bass=null;surround=null;
     }
     @Override public void onDestroy(){
-        flushStats();
+        
         main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);
         try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(connection);}catch(RuntimeException ignored){}
-        radio.release();cancelRecovery();warmGeneration++;
+        crossfade.release();radio.release();cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);
         browser.close();bubble.close();verses.stop();art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();

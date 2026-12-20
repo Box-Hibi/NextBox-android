@@ -240,7 +240,7 @@ function socialEvent(name,v){
  return false
 }
 const socialActions={
- volumePanel,cachePanel,warmReport(){send('warmReport')},
+ volumePanel,cachePanel,fadeSeconds(n){state.mix={...state.mix,fade:+n};send('mix',{fade:+n});volumePanel()},warmReport(){send('warmReport')},
  mixGame(){send('mix',{game:!state.mix?.game})},
  mixKeys(){send('mix',{keys:!state.mix?.keys})},
  cacheSize(v){state.cacheMB=+v;send('cacheSettings',{size:+v});cachePanel()},
@@ -307,6 +307,8 @@ function volumePanel(){
  '<p class="sub">'+tr('Ajusta la música sin cambiar el volumen del juego. Cada modo recuerda su nivel.','Adjust music separately from your game. Each mode remembers its level.')+'</p>'+
  action('mixGame',m.game?'check':'headphones',tr('Modo Juego','Game mode'),'',m.game?tr('Activado','On'):tr('Desactivado','Off'))+
  action('mixKeys',m.keys?'check':'tune',tr('Botones de volumen','Volume keys'),'',m.keys?tr('Solo la música mientras usas Nextbox','Music only while using Nextbox'):tr('Volumen del sistema','System volume'))+
+ section(tr('Fundido entre canciones','Crossfade'))+'<div class="choices">'+[0,2,4,6,8].map(n=>choice('fadeSeconds',n?n+' s':tr('Apagado','Off'),n,(m.fade||0)===n)).join('')+'</div>'+
+ '<p class="sub">'+tr('Usa dos pistas a velocidad normal. Para la siguiente canción en línea se requiere una red sin límite. Se suspende al ahorrar datos, saltar silencios o ver vídeos.','Two tracks at normal speed. Streaming requires an unmetered network. Disabled for data saver, silence skipping or videos.')+'</p>'+
  section('DJ Hibi')+range('voice',tr('Volumen de la voz','Voice volume'),100)+range('bed',tr('Música mientras habla','Music under speech'),55))
 }
 document.addEventListener('input',({target:t})=>{

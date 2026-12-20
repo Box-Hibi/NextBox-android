@@ -23,7 +23,8 @@ jobs:
           java-version: 21
       - name: Comprobar bloqueos y precarga
         run: |
-          javac -d "$RUNNER_TEMP" app/src/main/java/io/github/boxhibi/nyxbox/NetworkPolicy.java tests/BufferRegression.java
+          javac -d "$RUNNER_TEMP" app/src/main/java/io/github/boxhibi/nyxbox/NetworkPolicy.java tests/BufferRegression.java app/src/main/java/io/github/boxhibi/nyxbox/AudioTransfer.java tests/TransferRegression.java
+          java -ea -cp "$RUNNER_TEMP" io.github.boxhibi.nyxbox.TransferRegression
           java -ea -cp "$RUNNER_TEMP" io.github.boxhibi.nyxbox.BufferRegression
       - name: Comprobar automatización
         run: |
@@ -146,12 +147,12 @@ jobs:
           name: Nextbox-beta.apk
           skip-decompress: true
       - uses: actions/download-artifact@v8
-        if: needs.sign.outputs.code == '15'
+        if: needs.sign.outputs.code == '16'
         with:
           name: Nextbox-beta.apk
           skip-decompress: true
           github-token: ${{ github.token }}
-          run-id: 50682376579
+          run-id: 50687759802
           path: previous
       - name: Verify previous package
         run: |
@@ -190,7 +191,7 @@ jobs:
           adb install previous.apk
           if [ -f previous/Nextbox-beta.apk ]; then
           adb install -r previous/Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.2'
+          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.3'
           fi
           adb install -r Nextbox-beta.apk
           adb shell dumpsys package "$pkg" | grep versionName

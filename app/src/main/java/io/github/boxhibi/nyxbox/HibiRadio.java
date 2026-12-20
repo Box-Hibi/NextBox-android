@@ -196,7 +196,7 @@ final class HibiRadio implements Player.Listener {
     private final Runnable warm=this::warmNext;
     private void warmNext(){
         Player p=player();
-        if(!active||quiet||less()||deck.low||deck.getSystemService(android.app.ActivityManager.class).isLowRamDevice()||!p.isPlaying()||!"es".equals(prefs.optString("djLang","es"))||played%3!=1)return;
+        if(!active||quiet||less()||deck.low||deck.getSystemService(android.app.ActivityManager.class).isLowRamDevice()||!p.isPlaying()||!"es".equals(prefs.optString("djLang","es"))||played%2!=1)return;
         int next=p.getNextMediaItemIndex();
         if(!own(next)||p.getDuration()-p.getCurrentPosition()<25000)return;
         try{

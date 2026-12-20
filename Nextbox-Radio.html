@@ -64,6 +64,7 @@ button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 <p>Explora la Tierra o pulsa <b>Sorpréndeme</b>. Toca <b>Puntos / Tierra</b> para cambiar de mapa. Los anillos reúnen varias señales. Usa dos dedos o los botones de zoom para ver cantidades o toca un grupo para elegir.</p>
 <p>El audio en vivo usa internet y puede consumir datos móviles. Algunas emisoras pueden estar fuera de servicio, cambiar de enlace, usar un formato incompatible o tener restricciones regionales. Si una falla, prueba la siguiente.</p>
 <p>Las ubicaciones son aproximadas. El azul indica emisoras sin ciudad confirmada. Los servidores de las emisoras y los sitios externos reciben tu conexión. Los favoritos y las últimas sintonías se guardan en este dispositivo.</p>
+<div id="directoryTools" hidden><button id="updateDirectory" class="pill">Actualizar directorio</button><p id="directoryState" role="status">Descarga opcional de datos desde GitHub. Se recomienda wifi.</p></div>
 <p id="nativeNote" hidden>Al sintonizar se pausa tu música y finaliza la sesión de DJ Hibi. Puedes escuchar con la pantalla apagada. Al volver desde el mapa se detiene la radio y se recupera tu cola en pausa.</p>
 <p>Datos del directorio público de <a href="https://www.radio-browser.info/" target="_blank" rel="noreferrer">Radio Browser</a>. Ciudades adaptadas de <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>). Cartografía de <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>.</p><div id="catalog"></div><button id="accept" class="pill">Entendido</button><button id="save" class="pill">Guardar HTML</button></dialog>
 <div hidden id="archive"></div><script>
@@ -420,6 +421,12 @@ function stop(){
 let lastStatus='',pendingStation=null;
 window.syncLive=v=>{
  $('dockWorld').hidden=false;
+ if(v.stationKey&&stations[v.station]?.[7]!==v.stationKey){
+   if(!directoryReady){pendingStation=v;return}
+   const idx=stations[active]?.[7]===v.stationKey?active:stations.findIndex(s=>s[7]===v.stationKey);
+   if(idx<0){$('error').textContent='La emisora actual ya no figura en el directorio.';return}
+   v={...v,station:idx}
+ }
  if(!stations[v.station]){pendingStation=v;return}
  if(v.station!==active){
    if(audio)return;
@@ -508,6 +515,9 @@ async function loadWorld(){
 $('accept').onclick=()=>$('about').close();
 if(inApp){
  document.body.classList.add('embedded');$('nativeNote').hidden=false;
+ $('directoryTools').hidden=false;
+ $('updateDirectory').onclick=()=>{$('updateDirectory').disabled=true;$('directoryState').textContent='Comprobando emisoras…';bridge('directoryUpdate')};
+ window.directoryResult=msg=>{$('updateDirectory').disabled=false;$('directoryState').textContent=msg};
  $('exitWorld').onclick=()=>parent.closeWorld();
  $('dockWorld').onclick=()=>parent.dockRadio(stations[active][0]);
  $('shareStation').onclick=()=>{const a=stations[active];bridge('share',{text:a[0]+' · '+a[2]+'\nhttps://'+(a[8]||a[7])})};

@@ -85,6 +85,30 @@ final class HibiVoice {
             case "bruno mars"->"bɾˈuno mˈaɾs";
             case "linkin park"->"lˈiŋkin pˈaɾk";
             case "metallica"->"metˈalika";
+            case "dua lipa"->"dˈua lˈipa";
+            case "eminem"->"ˈeminem";
+            case "imagine dragons"->"imˈadʒin dɾˈaɡons";
+            case "arctic monkeys"->"ˈaɾktik mˈankis";
+            case "twenty one pilots"->"twˈenti wˈan pˈailots";
+            case "green day"->"ɡɾˈin dˈei";
+            case "guns n' roses"->"ɡˈans an ɾˈouses";
+            case "red hot chili peppers"->"ɾˈed xˈot tʃˈili pˈepeɾs";
+            case "ac/dc"->"ˈei sˈi dˈi sˈi";
+            case "bts"->"bˈe tˈe ˈese";
+            case "blackpink"->"blˈak pˈiŋk";
+            case "justin bieber"->"dʒˈastin bˈiβeɾ";
+            case "harry styles"->"xˈaɾi stˈails";
+            case "ed sheeran"->"ˈed ʃˈiɾan";
+            case "young miko"->"ʝˈaŋ mˈiko";
+            case "mora"->"mˈoɾa";
+            case "ñejo"->"ɲˈexo";
+            case "nicky jam"->"nˈiki ʝˈam";
+            case "beéle","beele"->"beˈele";
+            case "biza","bizarrap"->"bisaɾˈap";
+            case "dúki","duki"->"dˈuki";
+            case "jhayco"->"ʝˈaiko";
+            case "julio jaramillo"->"xˈuljo xaɾamˈiʝo";
+            case "maná"->"manˈa";
             case "coldplay"->"kˈouldplei";
             case "lady gaga"->"lˈeidi ɡˈaɡa";
             default->"";
@@ -212,7 +236,11 @@ final class HibiVoice {
             intro=p(LINES[i][0],LINES[i][1]);
         }else{
             Part selection=song.present()?song:by;
-            intro=switch(turn%6){
+            intro=switch(turn%10){
+                case 6->p("A ver si reconoces esta. ","a βˈeɾ si rekonˈoses ˈesta. ").then(selection);
+                case 7->p("Si le subes un poquito, mejor. ","si le sˈuβes un pokˈito, mexˈoɾ. ").then(selection);
+                case 8->p("Quédate conmigo. Se viene ","kˈeðate konmˈiɣo. se βjˈene ").then(selection);
+                case 9->p("Va una más. ","bˈa ˈuna mˈas. ").then(selection);
                 case 0->p("Ahora suena ","aˈoɾa swˈena ").then(selection);
                 case 1->by.present()?p("Seguimos con ","seɣˈimos kon ").then(by):
                     p("Vamos con ","bˈamos kon ").then(song);

@@ -145,7 +145,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     if(path.matches("pic/[0-9a-f-]{36}\\.jpg"))return new WebResourceResponse("image/jpeg",null,new FileInputStream(new File(getFilesDir(),"pictures/"+path.substring(4))));
                     if(path.matches("art/[0-9a-f-]{36}\\.jpg")) return new WebResourceResponse("image/jpeg",null,
                         new FileInputStream(new File(getFilesDir(),"tracks/"+path.substring(4))));
-                    if(path.equals("catalog.json"))return new WebResourceResponse("application/json","UTF-8",getAssets().open(path));
+                    if(path.equals("catalog.json"))return new WebResourceResponse("application/json","UTF-8",RadioDirectory.open(MainActivity.this));
                     if(path.equals("hibi-covers.png"))return new WebResourceResponse("image/png",null,getAssets().open(path));
                     if(!path.matches("[a-z0-9.-]+\\.(js|html|css|svg|webp)")) throw new IOException();
                     String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":
@@ -165,7 +165,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("library",deck.vault.library());event("stats",deck.stats());event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
+            event("library",deck.vault.library());deck.requestStats(false);event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -289,6 +289,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             if(url.isEmpty())network(cmd,a);
                             else importing.start(a,url.startsWith("https://music.apple.com/")?a.getString("id").split("[?#]",2)[0]:url);
                         }
+                        case "directoryUpdate" -> io.execute(()->{
+                            String result=RadioDirectory.update(getApplicationContext());
+                            main.post(()->event("directoryResult",result));
+                        });
                         case "liveTune" -> deck.tuneWorld(a);
                         case "liveStop" -> deck.leaveWorld();
                         case "radioWeb" -> {
@@ -348,7 +352,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                                 startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,a.getString("text")),"Elegir traductor"));
                             }
                         }
-                        case "stats" -> event("stats",deck.stats());
+                        case "stats" -> deck.requestStats(false);
                         case "pick" -> {
                             int request=a.optInt("type");
                             lyricId=a.optString("id");

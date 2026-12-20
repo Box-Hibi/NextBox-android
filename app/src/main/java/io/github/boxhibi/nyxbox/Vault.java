@@ -137,55 +137,14 @@ final class Vault {
         }catch(Exception ignored){}finally{m.release();}
         prefs.edit().putString(id,t.toString()).apply();
     }
-    interface Progress {void update(long received,long total);}
-    interface Fetch {HttpURLConnection open(String url) throws IOException;}
-    static final long CAP=350_000_000;
-    static final java.util.regex.Pattern RANGE=java.util.regex.Pattern.compile("bytes (\\d+)-(\\d+)/(\\d+)");
-    // A 206 can describe only part of a song even if Content-Length matches the response.
+    interface Progress extends AudioTransfer.Progress {}
+    interface Fetch extends AudioTransfer.Fetch {}
     static long transfer(String url,File tmp,Fetch fetch,Progress progress)throws IOException {
-        long written=0,total=-1,last=0;
-        try(OutputStream out=new BufferedOutputStream(new FileOutputStream(tmp))){
-            for(int part=0;part<384;part++){
-                HttpURLConnection c=fetch.open(url);
-                try{
-                    c.setRequestProperty("Accept-Encoding","identity");
-                    if(written!=0)c.setRequestProperty("Range","bytes="+written+"-");
-                    int code=c.getResponseCode();
-                    String mime=String.valueOf(c.getContentType()).toLowerCase(Locale.ROOT);
-                    if((code!=200 && code!=206)||mime.startsWith("text/")||mime.contains("json")||mime.contains("mpegurl"))
-                        throw new IOException("Formato no disponible");
-                    long end;
-                    if(code==206){
-                        var m=RANGE.matcher(String.valueOf(c.getHeaderField("Content-Range")));
-                        if(!m.matches()||Long.parseLong(m.group(1))!=written)throw new IOException("Intervalo incorrecto");
-                        long size=Long.parseLong(m.group(3));end=Long.parseLong(m.group(2))+1;
-                        if(end<=written || end>size || (total!=-1&&size!=total))throw new IOException("Tamaño incorrecto");
-                        total=size;
-                    }else{
-                        if(written>0)throw new IOException("No se pudo continuar");
-                        end=total=c.getContentLengthLong();
-                    }
-                    if(total>CAP)throw new IOException("Más de 350 MB");
-                    try(InputStream in=c.getInputStream()){
-                        byte[] buf=new byte[65536];int n;
-                        while((n=in.read(buf))!=-1){
-                            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
-                            written+=n;
-                            if(written>CAP || (end>=0&&written>end))throw new IOException("Tamaño excedido");
-                            out.write(buf,0,n);
-                            long now=android.os.SystemClock.elapsedRealtime();
-                            if(now-last>300){progress.update(written,total);last=now;}
-                        }
-                    }
-                    if(end>=0 && end!=written)throw new IOException("Audio incompleto");
-                    if(written==total||code==200){
-                        if(written<1024)throw new IOException("Audio vacío");
-                        return written;
-                    }
-                }finally{c.disconnect();}
-            }
-            throw new IOException("Demasiados fragmentos");
-        }
+        return AudioTransfer.transfer(url,tmp,fetch,progress,"");
+    }
+    void discardPartial(String id){
+        File tmp=new File(root,key(id)+".part");
+        tmp.delete();new File(tmp+".meta").delete();
     }
     static boolean playable(File file){
         if(!file.isFile()||file.length()<1024)return false;
@@ -219,15 +178,18 @@ final class Vault {
             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
             try{
                 Catalog.Source stream=Catalog.resolve(id,low,false);
-                transfer(stream.url,tmp,Catalog::open,progress);
+                String revision=stream.key.startsWith(id+"|")?stream.key:"";
+                AudioTransfer.transfer(stream.url,tmp,Catalog::open,progress,revision);
                 if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
-                saveDownload(song,tmp);
+                if(!playable(tmp)){discardPartial(id);throw new IOException("Audio incompleto");}
+                saveDownload(song,tmp);discardPartial(id);
                 return;
             }catch(Exception e){
                 if(attempt==2||Thread.currentThread().isInterrupted()||e instanceof InterruptedException)throw e;
-                Catalog.recover(id,low,attempt+1);
+                if(tmp.length()==0||attempt>0)Catalog.recover(id,low,attempt+1);
+                Thread.sleep(500L<<attempt);
                 progress.update(0,-2);
-            }finally{tmp.delete();}
+            }
         }
     }
 }

@@ -568,6 +568,8 @@ const assert = require('node:assert/strict');
     assert.equal(await value(()=>commandsSent.filter(([k])=>k==='feed').at(-1)[1].market),'MX');
     await value(()=>{db.lightMode=true;apply()});
     assert.ok(await value(()=>!motion()&&document.body.classList.contains('lightMode')));
+    await value(()=>{commands.volumePanel();commands.fadeSeconds(4)});
+    assert.deepEqual(await last(),['mix',{fade:4}]);
     await value(()=>{cachePanel();commands.warmReport()});
     assert.equal((await last())[0],'warmReport');
     await call('warmReport',[{id:sample[0].id,bytes:262144},{id:sample[1].id,bytes:-1}]);
