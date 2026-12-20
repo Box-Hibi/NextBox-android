@@ -83,7 +83,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             if(deck!=null && ready){
                 try{sampleBackdrop();event("state",deck.state(seen));seen=deck.rev;}catch(Exception ignored){}
             }
-            main.postDelayed(this,450);
+            main.postDelayed(this,deck!=null&&deck.player.getPlayWhenReady()?450:1500);
         }
     };
     @Override public void onCreate(Bundle saved){
@@ -334,7 +334,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             boolean enabled=a.optBoolean("enabled");
                             News.prefs(MainActivity.this).edit().putBoolean("patches",enabled).apply();
                             if(enabled)Updates.schedule(MainActivity.this,false);
-                            else Updates.pause(MainActivity.this);
+                            else Updates.disableAutomatic(MainActivity.this);
                         }
                         case "pauseUpdate" -> Updates.pause(MainActivity.this);
                         case "updateNow" -> Updates.open(MainActivity.this);
@@ -488,7 +488,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     }
                     main.post(()->event("toast","Copia guardada"));
                 }else{
-                    String content=Catalog.text(getContentResolver().openInputStream(data.getData()),code==2?300000:code==8?500000:6000000);
+                    String content=Catalog.text(getContentResolver().openInputStream(data.getData()),code==2?300000:code==8?500000:16000000);
                     JSONObject doc=new JSONObject().put("text",content).put("id",lyricId);
                     main.post(()->event(code==2?"lrc":code==5?"csv":code==8?"receivedJson":"import",doc));
                 }

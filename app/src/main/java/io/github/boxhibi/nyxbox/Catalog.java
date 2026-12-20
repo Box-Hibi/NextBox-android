@@ -213,7 +213,8 @@ final class Catalog extends Downloader {
         if(cached!=null && now-cached.created<900000)return cached.current();
         FutureTask<Options> fresh=new FutureTask<>(()->{
             Options result=extract(id,low,video,split,height);
-            if(streams.size()>=64)streams.clear();
+            if(streams.size()>=64)streams.entrySet().stream().min(java.util.Comparator.comparingLong(e->e.getValue().created))
+                .ifPresent(e->streams.remove(e.getKey(),e.getValue()));
             streams.put(k,result);
             return result;
         });

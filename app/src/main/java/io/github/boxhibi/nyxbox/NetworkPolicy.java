@@ -13,10 +13,12 @@ final class NetworkPolicy {
         if(metered)return !buffered&&(estimate<550000||ahead<22000)?0:192*1024;
         return saver?192*1024:512*1024;
     }
-    private long lastMs=-1,position=-1,buffer=-1;
-    void reset(){lastMs=-1;position=-1;buffer=-1;}
+    private long stoppedAt=-1,lastMs=-1,position=-1,buffer=-1;
+    void reset(){stoppedAt=-1;lastMs=-1;position=-1;buffer=-1;}
     boolean stalled(long now,boolean eligible,boolean buffering,long pos,long buffered){
         if(!eligible){reset();return false;}
+        if(stoppedAt<0||pos!=position)stoppedAt=now;
+        if(now-stoppedAt>=(pos==0?32000:18000)){reset();return true;}
         if(lastMs<0 || pos!=position || buffering && buffered>buffer+250){
             lastMs=now;position=pos;buffer=buffered;return false;
         }

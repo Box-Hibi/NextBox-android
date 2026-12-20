@@ -89,7 +89,7 @@ const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const esc=x=>String(x).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
 function include(i,cc,national=false,extra=''){
  let [name,city,country,genre,a,b]=stations[i];
- const key=cc+'|'+(national?'':fold(city));
+ const key=cc+'|'+(national?'':fold(city)+'|'+Number(a).toFixed(2)+'|'+Number(b).toFixed(2));
  let g=index.get(key);
  if(!g){g={key,cc,city,country,ids:[],vec:sphere(+a,+b),a:+a,b:+b,national};index.set(key,g);cities.push(g)}
  g.ids.push(i);groups[i]=g;if(!byCountry.has(cc))byCountry.set(cc,{name:country,ids:[]});
@@ -303,9 +303,33 @@ cv.onpointerup=e=>{
  if(pick.ids.length===1&&!pick.national&&pick!==groups[active]){queue=null;return select(pick.ids[0])}
  focusMap(pick.a,pick.b,Math.max(zoom,2.25));openList(pick)
 };
-function read(k){try{let data=JSON.parse(localStorage.getItem('nb-world-'+k));if(Array.isArray(data))return data.filter(i=>stations[i])}catch{}return []}
+let directoryReady=false;
+const unresolved={fav:[],history:[]};
+function read(k){
+  try{
+    const data=JSON.parse(localStorage.getItem('nb-world-'+k));
+    if(!Array.isArray(data))return [];
+    const keys=new Map(stations.map((s,i)=>[s[7],i])),found=[];
+    unresolved[k]=[];
+    for(const ref of data){
+      const i=Number.isInteger(ref)?ref:keys.get(ref);
+      if(stations[i])found.push(i);
+      else if(typeof ref==='string'||!directoryReady&&Number.isInteger(ref))unresolved[k].push(ref);
+    }
+    return [...new Set(found)]
+  }catch{return []}
+}
 let fav=read('fav'),historyIds=read('history');
-function keep(k,ids){try{localStorage.setItem('nb-world-'+k,JSON.stringify(ids))}catch{}}
+function keep(k,ids){
+  try{
+    const links=[...new Set([...ids.map(i=>stations[i][7]),...unresolved[k]])];
+    localStorage.setItem('nb-world-'+k,JSON.stringify(k==='history'?links.slice(0,20):links))
+  }catch{$('error').textContent='No se pudo guardar. Revisa el espacio disponible.'}
+}
+function heard(i){
+  if(inApp&&parent.isPrivateSession?.())return;
+  historyIds=[i,...historyIds.filter(k=>k!==i)].slice(0,20);keep('history',historyIds);list()
+}
 function showFav(){let on=fav.includes(active);$('heart').innerHTML=svg('heart');$('heart').className=on?'liked':'';$('heart').setAttribute('aria-pressed',on)}
 function like(i){fav=fav.includes(i)?fav.filter(x=>x!==i):[i,...fav];keep('fav',fav);showFav();list()}
 let socialOnly=false;
@@ -324,7 +348,7 @@ function list(){
 }
 function tab(k){mode=k;shown=40;for(let x of ['all','recent','favs'])$(x).classList.toggle('active',k===x);$('list').scrollTop=0;list()}
 for(let id of ['all','recent','favs'])$(id).onclick=()=>{$('query').value='';$('country').value='';cityFilter=null;setSocial(false);tab(id)};
-$('query').oninput=()=>{cityFilter=null;shown=40;list();$('list').scrollTop=0};
+let filterTimer;$('query').oninput=()=>{cityFilter=null;shown=40;clearTimeout(filterTimer);filterTimer=setTimeout(list,135);$('list').scrollTop=0};
 $('country').onchange=()=>{
  const cc=$('country').value;cityFilter=null;$('query').value='';tab('all');
  if(cc){const group=index.get(cc+'|')||groups[filtered[0]];if(group)focusMap(group.a,group.b,1.85)}
@@ -394,13 +418,13 @@ window.syncLive=v=>{
  if(!stations[v.station]){pendingStation=v;return}
  if(v.station!==active){
    if(audio)return;
-   active=v.station;meta();center()
+   active=v.station;lastStatus='';meta();center()
  }
  let status=v.error?'Sin señal':v.playing?'En directo':v.waiting?'Conectando…':'En pausa';
  if(lastStatus===status)return;lastStatus=status;
  busy=!!v.waiting;audio=busy||v.playing?true:null;state(status,v.playing);
  $('error').textContent=v.error?'Señal no disponible. Prueba otra emisora.':'';
- if(v.playing){historyIds=[active,...historyIds.filter(k=>k!==active)].slice(0,20);keep('history',historyIds);list()}
+ if(v.playing){heard(active)}
 };
 function tune(){
  if(inApp){
@@ -412,7 +436,7 @@ function tune(){
  function fail(){if(audio!==a)return;stop();state('Sin señal');$('error').textContent='No se pudo abrir la señal. Pulsa siguiente para probar otra emisora.'}
  function wait(){if(audio!==a)return;clearTimeout(timeout);timeout=setTimeout(fail,15500);busy=true;state('Conectando…')}
  a.onwaiting=wait;a.onerror=fail;a.onended=fail;
- a.onplaying=()=>{if(audio!==a)return;clearTimeout(timeout);busy=false;state('En directo',true);historyIds=[i,...historyIds.filter(k=>k!==i)].slice(0,20);keep('history',historyIds);list()};
+ a.onplaying=()=>{if(audio!==a)return;clearTimeout(timeout);busy=false;state('En directo',true);heard(i)};
  wait();a.src='https://'+stations[i][7];a.play().catch(fail)
 }
 function select(i){active=i;closeList();meta();center();tune()}
@@ -470,7 +494,7 @@ async function loadWorld(){
   }
   cities.sort((a,b)=>b.ids.length-a.ids.length);
   if(!inApp)dirData=data;totals();
-  fav=[...new Set([...fav,...read('fav')])];historyIds=[...new Set([...historyIds,...read('history')])].slice(0,20);
+  directoryReady=true;fav=read('fav');historyIds=read('history').slice(0,20);keep('fav',fav);keep('history',historyIds);
   $('catalog').textContent='Catálogo del '+data.date+' · '+cities.filter(g=>!g.national).length+' ciudades. Puede haber varias señales por emisora.';
   showFav();list();render();if(pendingStation)window.syncLive(pendingStation)
  }catch(e){$('catalog').textContent='Directorio sin conexión. Quedan disponibles las emisoras incluidas.';$('error').textContent='El catálogo no se pudo cargar. Toca aquí para reintentar.';$('error').onclick=()=>{ $('error').textContent='';$('error').onclick=()=>$('error').textContent='';loadWorld()}}

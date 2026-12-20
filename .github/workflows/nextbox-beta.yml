@@ -141,6 +141,14 @@ jobs:
         with:
           name: Nextbox-beta.apk
           skip-decompress: true
+      - uses: actions/download-artifact@v8
+        if: needs.sign.outputs.code == '15'
+        with:
+          name: Nextbox-beta.apk
+          skip-decompress: true
+          github-token: ${{ github.token }}
+          run-id: 50682376579
+          path: previous
       - name: Verify previous package
         run: |
           curl --fail -LsS --retry 2 https://github.com/Box-Hibi/NyxBox/releases/download/v2.0.0/Nextbox.apk -o previous.apk
@@ -176,6 +184,10 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous.apk
+          if [ -f previous/Nextbox-beta.apk ]; then
+          adb install -r previous/Nextbox-beta.apk
+          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.2'
+          fi
           adb install -r Nextbox-beta.apk
           adb shell dumpsys package "$pkg" | grep versionName
           adb shell am start -W -n "$pkg/.MainActivity"

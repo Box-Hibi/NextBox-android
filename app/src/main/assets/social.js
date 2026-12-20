@@ -314,7 +314,9 @@ function cacheSummary(){return ((state.cacheBytes||0)/1048576).toFixed(1)+' MB /
 function cachePanel(){
  const picker=(cmd,values,selected,label)=>'<div class="choices cacheOptions">'+values.map(n=>choice(cmd,label(n),n,n===selected)).join('')+'</div>';
  show('cache','Caché de reproducción','<strong id="cacheUsed">'+cacheSummary()+'</strong>'+
- '<p class="sub">Primero se carga la canción actual. Si hay margen, se preparan hasta tres más. Los fragmentos guardados ayudan cuando se corta la conexión. Usa Descargas para escuchar pistas completas sin red.</p>'+
+ '<p class="sub">Primero se carga la canción actual. Si hay margen, se preparan las siguientes. Los fragmentos guardados ayudan cuando se corta la conexión. Usa Descargas para escuchar pistas completas sin red.</p>'+
+ section('Próximas canciones')+picker('warmCount',[0,1,2,3,4,5],state.warmCount??3,n=>n?String(n):'Ninguna')+
+ '<p class="sub">Búfer al abrir · '+Math.floor((state.bufferMs||0)/1000)+' s. En ahorro de datos se suspende la precarga.</p>'+
  section('Canciones anteriores')+picker('keepPast',[0,1,3,5,10,15,25],state.keepPast??5,String)+
  section('Espacio máximo')+picker('cacheSize',[64,128,256,512,1024,2048,3072,4096,5120],state.cacheMB||512,mbLabel)+
  action('playback','tune','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada':'Desactivada')+action('emptyCache','trash','Vaciar caché'))

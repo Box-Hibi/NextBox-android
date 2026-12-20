@@ -51,11 +51,12 @@ public final class VerseWidget extends AppWidgetProvider {
             if(!id.equals(d.current())){
                 id=d.current();int ticket=++generation;offset=0;lines.clear();fallback="Buscando letra…";
                 if(lookup!=null)lookup.cancel(true);
-                if(!id.isEmpty())try{
+                if(id.startsWith("live:"))fallback="Radio en directo";
+                else if(!id.isEmpty())try{
                     JSONObject song=d.at(d.player.getCurrentMediaItemIndex());
                     lookup=pool.submit(()->{
                         String result="";
-                        try{result=MusicFeed.words(song);}catch(Exception ignored){}
+                        try{var hit=LyricSearch.find(song);if(hit!=null)result=hit.optString("text");}catch(Exception ignored){}
                         String text=result;
                         d.main.post(()->{if(ticket==generation){parse(text);refresh();}});
                     });

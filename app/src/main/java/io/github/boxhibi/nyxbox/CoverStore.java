@@ -11,18 +11,21 @@ final class CoverStore {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private Future<?> task;
     private String active="";
+    private long retryAt;
     String tint="";
     void stop(){io.shutdownNow();}
     void update(Deck deck){
         String id=deck.current();
-        if(id.equals(active))return;
-        active=id;tint="";
+        Uri url=deck.player.getCurrentMediaItem()==null?null:deck.player.getCurrentMediaItem().mediaMetadata.artworkUri;
+        String key=id+"|"+url;
+        if(key.equals(active)&&(NowWidget.art!=null||url==null||task!=null&&!task.isDone()||android.os.SystemClock.elapsedRealtime()<retryAt))return;
+        active=key;retryAt=android.os.SystemClock.elapsedRealtime()+12000;tint="";
         if(task!=null)task.cancel(true);
         NowWidget.art=null;
         var prefs=deck.getSharedPreferences("widget",0);
         prefs.edit().remove("tint").remove("image").apply();
         if(id.isEmpty())return;
-        Uri url=deck.player.getCurrentMediaItem().mediaMetadata.artworkUri;
+        
         if(url==null)return;
         task=io.submit(()->{
             try{
@@ -32,7 +35,7 @@ final class CoverStore {
                 File cache=new File(deck.getCacheDir(),"widget.jpg");
                 try(FileOutputStream out=new FileOutputStream(cache)){image.compress(Bitmap.CompressFormat.JPEG,90,out);}
                 deck.main.post(()->{
-                    if(!active.equals(id)||io.isShutdown())return;
+                    if(!active.equals(key)||io.isShutdown())return;
                     tint=shade;NowWidget.art=image;
                     prefs.edit().putString("tint",tint).putString("image",cache.getAbsolutePath()).apply();
                     deck.changed();

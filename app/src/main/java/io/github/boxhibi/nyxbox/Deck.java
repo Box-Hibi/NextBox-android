@@ -114,6 +114,14 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     final NetworkPolicy monitor=new NetworkPolicy();
     final android.util.LruCache<String,Boolean> openedQuality=new android.util.LruCache<>(10);
     volatile boolean automatic=true,mobileWarm;
+    int warmCount=3,stalls,retries;
+    boolean privateListening;
+    void saveDownloads(){
+        JSONArray q=new JSONArray();
+        for(String id:downloadQueue.keySet())q.put(downloadQueue.get(id));
+        prefs.edit().putString("downloads",q.toString()).apply();
+    }
+    final Map<String,JSONObject> downloadQueue=new LinkedHashMap<>();
     volatile long cautiousUntil;
     androidx.media3.exoplayer.upstream.DefaultBandwidthMeter bandwidth;
     boolean economy(){
@@ -162,7 +170,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         Timeline timeline=player.getCurrentTimeline();
         int at=player.getCurrentMediaItemIndex();
         if(timeline.isEmpty()||at<0||at>=timeline.getWindowCount())return result;
-        for(int n=0;n<3;n++){
+        for(int n=0;n<warmCount;n++){
             at=timeline.getNextWindowIndex(at,player.getRepeatMode(),player.getShuffleModeEnabled());
             if(at==C.INDEX_UNSET||at==player.getCurrentMediaItemIndex())break;
             String id=player.getMediaItemAt(at).mediaId;
@@ -261,7 +269,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         }
     };
     void cancelRecovery(){waitingNetwork=false;main.removeCallbacks(reconnect);monitor.reset();generation++;recovering=false;failures=0;}
-    final Runnable stable=()->{if(player.isPlaying())failures=0;};
+    final Runnable stable=()->{if(player.isPlaying()){failures=0;liveFailures=0;}};
     @Override public void onIsPlayingChanged(boolean playing){
         main.removeCallbacks(stable);
         if(playing)main.postDelayed(stable,20000);
@@ -351,7 +359,18 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             player.setShuffleModeEnabled(prefs.getBoolean("shuffle",false));
             player.setPlaybackSpeed(prefs.getFloat("speed",1));
         }catch(Exception ignored){}
+        warmCount=Math.max(0,Math.min(5,prefs.getInt("warmCount",3)));
+        privateListening=prefs.getBoolean("privateListening",false);
         player.addListener(this);
+        try{
+            JSONArray q=new JSONArray(prefs.getString("downloads","[]"));
+            for(int k=0;k<q.length();k++){
+                JSONObject song=q.optJSONObject(k);
+                if(song!=null&&song.has("id")&&!vault.audio(song.getString("id")).isFile())downloadQueue.put(song.getString("id"),song);
+            }
+            for(JSONObject song:new ArrayList<>(downloadQueue.values()))download(song);
+            saveDownloads();
+        }catch(Exception ignored){}
         try{getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(connection);}catch(RuntimeException ignored){}
         scheduleWarm();
         onAudioSessionIdChanged(player.getAudioSessionId());
@@ -429,9 +448,21 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     private boolean world;
     private int station;
     private boolean skipBefore;
-    private final Runnable tuneTimeout=()->{
-        if(world&&!player.isPlaying()){player.pause();player.stop();error="Sin señal";changed();}
+    private int liveFailures;
+    private final Runnable reconnectLive=()->{
+        if(world&&player.getPlayWhenReady()&&!player.isPlaying()){
+            player.seekToDefaultPosition();player.prepare();player.play();
+            armLiveTimeout();
+        }
     };
+    private final Runnable tuneTimeout=this::retryLive;
+    void armLiveTimeout(){main.removeCallbacks(tuneTimeout);main.postDelayed(tuneTimeout,18000);}
+    void retryLive(){
+        main.removeCallbacks(tuneTimeout);main.removeCallbacks(reconnectLive);
+        if(!world||player.isPlaying()||!player.getPlayWhenReady())return;
+        if(liveFailures>=3){player.pause();player.stop();error="Sin señal";changed();return;}
+        player.stop();main.postDelayed(reconnectLive,1200L<<liveFailures++);changed();
+    }
     void tuneWorld(JSONObject a)throws Exception{
         android.net.Uri stream=android.net.Uri.parse(a.getString("url"));
         if(!"https".equals(stream.getScheme())||stream.getHost()==null||stream.getUserInfo()!=null)return;
@@ -442,7 +473,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         cancelRecovery();cancelWarm();player.stop();error="";
         player.setShuffleModeEnabled(false);player.setRepeatMode(Player.REPEAT_MODE_OFF);
         player.setPlaybackSpeed(1f);player.setSkipSilenceEnabled(false);
-        station=a.getInt("station");
+        main.removeCallbacks(reconnectLive);liveFailures=0;station=a.getInt("station");
         String key="live:"+station;
         JSONObject tag=new JSONObject().put("id",key).put("kind","broadcast").put("title",a.getString("name")).put("artist",a.optString("place"));
         MediaItem live=new MediaItem.Builder().setUri(stream).setMediaId(key).setTag(tag.toString())
@@ -454,7 +485,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     void leaveWorld()throws Exception{
         if(!world)return;
-        main.removeCallbacks(tuneTimeout);
+        main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);
         player.pause();player.stop();player.clearMediaItems();
         player.setRepeatMode(prefs.getInt("repeat",0));player.setShuffleModeEnabled(prefs.getBoolean("shuffle",false));
         player.setPlaybackSpeed(prefs.getFloat("speed",1));player.setSkipSilenceEnabled(skipBefore);
@@ -471,6 +502,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         edit.apply();
     }
     void count(){
+        if(privateListening)return;
         if(world)return;
         try{
             String month=new java.text.SimpleDateFormat("yyyy-MM",Locale.ROOT).format(new Date());
@@ -496,7 +528,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     JSONObject state(int seen) throws Exception {
         if(world)return new JSONObject().put("live",true).put("station",station).put("rev",rev)
-            .put("playing",player.isPlaying()).put("waiting",player.getPlayWhenReady()&&player.getPlaybackState()==Player.STATE_BUFFERING).put("error",error);
+            .put("playing",player.isPlaying()).put("waiting",player.getPlayWhenReady()&&!player.isPlaying()&&error.isEmpty()).put("error",error);
         JSONObject o=new JSONObject().put("cacheMB",disk.limit()).put("keepPast",disk.past).put("cacheBytes",disk.used()).put("mix",mix.state()).put("onAir",radio.onAir()).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
             .put("ms",player.getCurrentPosition()).put("dur",Math.max(0,player.getDuration()))
             .put("playing",player.isPlaying()).put("waiting",recovering || player.getPlaybackState()==Player.STATE_BUFFERING)
@@ -508,7 +540,19 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         var f=player.getAudioFormat();
         if(f!=null) o.put("format",String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
             .put("rate",f.bitrate).put("hz",f.sampleRate);
-        if(seen!=rev)o.put("queue",queue());
+        o.put("bufferMs",player.getTotalBufferedDuration()).put("warmCount",warmCount).put("stalls",stalls).put("retries",retries).put("pending",pending.size());
+        if(seen!=rev){
+            o.put("queue",queue());
+            Timeline tl=player.getCurrentTimeline();
+            JSONArray order=new JSONArray();
+            if(player.getShuffleModeEnabled()){
+                int w=tl.getFirstWindowIndex(true);
+                while(w!=C.INDEX_UNSET&&order.length()<tl.getWindowCount()){
+                    order.put(w);w=tl.getNextWindowIndex(w,Player.REPEAT_MODE_OFF,true);
+                }
+            }
+            o.put("order",order);
+        }
         return o;
     }
     final CoverStore art=new CoverStore();
@@ -521,7 +565,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(!visualId.isEmpty()&&events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED))syncScreen.run();
         if(events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION,
                 Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,Player.EVENT_REPEAT_MODE_CHANGED,Player.EVENT_TIMELINE_CHANGED))scheduleWarm();
-        if(events.contains(Player.EVENT_TIMELINE_CHANGED)){
+        if(events.containsAny(Player.EVENT_TIMELINE_CHANGED,Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)){
             rev++;
             if(ui!=null)try{ui.event("state",state(-1));}catch(Exception ignored){}
         }
@@ -544,13 +588,16 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         main.removeCallbacks(watchdog);
         if(player.getPlayWhenReady()&&state!=Player.STATE_ENDED)main.postDelayed(watchdog,2000);
         if(state==Player.STATE_ENDED)endTrack=false;
+        if(world&&state==Player.STATE_BUFFERING&&player.getPlayWhenReady())armLiveTimeout();
+        if(world&&state==Player.STATE_ENDED)retryLive();
         if(state==Player.STATE_READY){main.removeCallbacks(tuneTimeout);error="";recovering=false;}
     }
     @Override public void onPlayerError(PlaybackException e){
-        if(world){main.removeCallbacks(tuneTimeout);error="Sin señal";player.pause();changed();return;}
+        if(world){retryLive();return;}
         recoverSource(false);
     }
     void recoverSource(boolean stalled){
+        if(stalled)stalls++;
         String id=current();
         if(recovering)return;
         if(id.startsWith("https://")&&player.getPlayWhenReady()&&!connected()&&!vault.audio(id).isFile()&&failures>=1){
@@ -560,7 +607,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             main.postDelayed(reconnect,2000);changed();return;
         }
         if(id.startsWith("https://") && player.getPlayWhenReady() && failures<3 && !vault.audio(id).isFile()){
-            int attempt=++failures;
+            retries++;int attempt=++failures;
             Boolean used=openedQuality.remove(id);
             boolean previousEco=used!=null?used:economy();
             if(stalled||attempt>1)cautiousUntil=SystemClock.elapsedRealtime()+120000;
@@ -593,14 +640,14 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     void watchLocal(Uri uri){
         if(current().isEmpty()||uri==null||!"content".equals(uri.getScheme()))return;
-        visualId=uri.toString();visualTrack=current();visualOffset=0;
+        visualId=uri.toString();visualTrack=current();visualOffset=prefs.getLong("sync:"+visualId,0);
         alternate=true;videoReady=false;aspect=16f/9;
         screen.setMediaItem(MediaItem.fromUri(uri),player.getCurrentPosition());
         screen.prepare();syncScreen.run();changed();
     }
     void watch(String url){
         if(current().isEmpty()||!Catalog.supported(url))return;
-        visualId=url;visualTrack=current();visualOffset=0;
+        visualId=url;visualTrack=current();visualOffset=prefs.getLong("sync:"+visualId,0);
         loadVisual(false);
     }
     private void loadVisual(boolean mux){
@@ -618,8 +665,15 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     void command(String cmd,JSONObject arg) throws Exception {
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
         switch(cmd){
+            case "privateListening" -> {privateListening=arg.optBoolean("enabled");prefs.edit().putBoolean("privateListening",privateListening).apply();}
+            case "clearStats" -> {
+                var editor=prefs.edit();
+                for(String key:prefs.getAll().keySet())if(key.startsWith("stats-"))editor.remove(key);
+                editor.apply();if(ui!=null)ui.event("stats",new JSONObject());
+            }
+            case "warmCount" -> {warmCount=Math.max(0,Math.min(5,j));prefs.edit().putInt("warmCount",warmCount).apply();scheduleWarm();}
             case "verseMode" -> verses.mode();
-            case "start" -> set(arg.getJSONArray("queue"),j,0,true,arg.optBoolean("video"));
+            case "start" -> set(arg.getJSONArray("queue"),j,Math.max(0,arg.optLong("resume")),true,arg.optBoolean("video"));
             case "toggle" -> {if(player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)player.pause();else play();}
             case "next" -> {if(player.hasNextMediaItem())player.seekToNextMediaItem();else if(n>0)player.seekToDefaultPosition(0);play();}
             case "prev" -> {if(player.getCurrentPosition()>3500 || !player.hasPreviousMediaItem())player.seekTo(0);else player.seekToPreviousMediaItem();play();}
@@ -641,7 +695,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             case "repeat" -> player.setRepeatMode((player.getRepeatMode()+1)%3);
             case "video" -> toggleVideo(visualId.isEmpty());
             case "clip" -> {if(current().equals(arg.optString("track")))watch(arg.getString("url"));}
-            case "offsetVideo" -> {visualOffset=Math.max(-60000,Math.min(60000,visualOffset+j));syncScreen.run();changed();}
+            case "offsetVideo" -> {visualOffset=Math.max(-60000,Math.min(60000,visualOffset+j));prefs.edit().putLong("sync:"+visualId,visualOffset).apply();syncScreen.run();changed();}
             case "height" -> {
                 videoHeight=j==360||j==1080?j:720;
                 prefs.edit().putInt("height",videoHeight).apply();
@@ -692,6 +746,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     void download(JSONObject song) throws Exception {
         String id=song.getString("id");
         if(!pending.add(id)){notifyUi("Esta canción ya está en la cola");return;}
+        downloadQueue.put(id,new JSONObject(song.toString()));saveDownloads();
         transferEvent(song,0,-1,"queued");
         downloads.execute(()->{
             boolean ok;
@@ -700,9 +755,10 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 vault.download(song,low,(bytes,total)->main.post(()->transferEvent(song,bytes,total,total==-2?"retry":"active")));
                 ok=true;
             }catch(Exception|LinkageError e){ok=false;}
-            pending.remove(id);
+            
             final boolean saved=ok;
             main.post(()->{
+                pending.remove(id);downloadQueue.remove(id);saveDownloads();
                 transferEvent(song,song.optLong("bytes"),-1,saved?"done":"failed");
                 if(saved){repairCover(song);if(ui!=null)ui.event("library",vault.library());}
             });
@@ -738,6 +794,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         eq=null;bass=null;surround=null;
     }
     @Override public void onDestroy(){
+        main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);
         try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(connection);}catch(RuntimeException ignored){}
         radio.release();cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();

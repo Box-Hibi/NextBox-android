@@ -81,7 +81,7 @@ final class LyricSearch {
         if(tags)pending.add(batch.submit(()->result(Catalog.lyrics(title,artist,duration),"LRCLIB")));
         if(tags||!video.isEmpty())pending.add(batch.submit(()->unison(video,title,artist,duration)));
         if(!video.isEmpty())pending.add(batch.submit(()->result(MusicFeed.words(t),"YouTube Music")));
-        JSONObject plain=null;
+        JSONObject plain=null,synced=null;int best=0;
         long end=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(6800);
         try{
             for(int i=0;i<pending.size();i++){
@@ -92,12 +92,20 @@ final class LyricSearch {
                     if(hit==null)continue;
                     String text=hit.optString("text");
                     if(text.trim().isEmpty()||text.length()>240000)continue;
-                    if(java.util.regex.Pattern.compile("\\[\\d{1,3}:\\d\\d").matcher(text).find())return hit;
+                    var stamps=java.util.regex.Pattern.compile("\\[\\d{1,3}:\\d\\d").matcher(text);
+                    int count=0;while(stamps.find())count++;
+                    if(count>0){
+                        int score=Math.min(count,80)+(text.matches("(?s).*<\\d+:\\d\\d[.:].*")?100:0);
+                        if(score>best){synced=hit;best=score;}
+                        if(score>100)return hit;
+                        end=Math.min(end,System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(350));continue;
+                    }
                     if(plain==null)plain=hit;
                     end=Math.min(end,System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(2400));
                 }catch(ExecutionException e){/* Another source may still have a match. */}
             }
         }finally{for(var f:pending)f.cancel(true);}
+        if(synced!=null)return synced;
         if(plain!=null)return plain;
         if(tags)try{
             String body=read("https://api.lyrics.ovh/v1/"+Uri.encode(artist)+"/"+Uri.encode(title)).getString("lyrics");

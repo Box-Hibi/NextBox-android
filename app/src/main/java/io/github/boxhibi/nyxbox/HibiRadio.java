@@ -177,7 +177,8 @@ final class HibiRadio implements Player.Listener {
     }
     private void intro(){
         waiting=false;
-        if(!active||quiet||!player().isPlaying()||deck.videoOpen()||less()&&!first&&(played-1)%4!=0)return;
+        if(!active||quiet||!player().isPlaying()||deck.videoOpen())return;
+        if(less()&&!first&&(played-1)%4!=0){scheduleMiddle();return;}
         try{
             JSONObject song=deck.at(player().getCurrentMediaItemIndex());
             JSONObject cue=context.getOrDefault(deck.current(),new JSONObject());

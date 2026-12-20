@@ -65,6 +65,11 @@ public final class Updates extends Worker {
             &&apk.versionCode==r.getInt("code")&&apk.versionCode>cur.versionCode&&cur.signatures!=null&&cur.signatures.length>0
             &&Arrays.equals(cur.signatures,apk.signatures);
     }
+    static void disableAutomatic(Context c){
+        WorkManager.getInstance(c).cancelUniqueWork("nextbox-update");
+        var p=News.prefs(c);
+        if(!"paused".equals(p.getString("transferState","")))p.edit().remove("transferState").apply();
+    }
     static void pause(Context c)throws Exception{
         var r=candidate(c);if(r==null)return;
         News.prefs(c).edit().putString("paused",r.getString("sha256")).putString("transferState","paused").apply();
