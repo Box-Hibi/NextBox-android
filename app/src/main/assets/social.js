@@ -31,6 +31,7 @@ function ranking(change=false){
  const artists=new Map(),counts=new Map(),recent=new Map(),now=current();
  const weight=(t,w)=>{if(who(t))artists.set(who(t),(artists.get(who(t))||0)+w)};
  frequent.forEach(t=>{const w=Math.log1p((+t.seconds||0)/80);weight(t,w);counts.set(t.id,w)});
+ (db.followed||[]).forEach(artist=>weight({artist},1.5));
  db.likes.forEach(t=>weight(t,.6));
  db.history.slice(0,16).forEach((t,i)=>{weight(t,.3);recent.set(key(t),i)});
  const fresh=new Set(),ranked=[];
@@ -246,6 +247,7 @@ const socialActions={
  eraseAudio(){send('clearCache');close()},
  newsOpt(){send('newsOpt',{enabled:!bulletins.alerts})},
  patchOpt(){send('patchOpt',{enabled:!bulletins.patches})},
+ pauseUpdate(){send('pauseUpdate')},
  updateNow(){send('updateNow')},
  dj:startStation,djSetup:hibiPanel,djMix:()=>requestHibi(),
  djCancel(){starting=false;send('cancelHibi')},
@@ -319,6 +321,16 @@ function cachePanel(){
 }
 let bulletins={items:[]};
 function hasNews(){return bulletins.items.some(n=>n.id&&!db.readNews?.includes(n.id))||!!bulletins.ready}
+function updateButton(){
+ const {ready,update,transferState:s,progress}=bulletins;
+ if(!update)return '';
+ if(ready)return primary('updateNow','download','Instalar '+update);
+ if(['active','queued','retry'].includes(s)){
+   const label=s==='retry'?'Reintentando':s==='queued'?'En espera':'Descargando';
+   return '<p class="sub">'+label+' · '+esc(update)+(progress>=0?' · '+progress+' %':'')+'</p>'+primary('pauseUpdate','pause','Pausar descarga')
+ }
+ return primary('updateNow','download',(s==='paused'?'Reanudar ':s==='failed'?'Reintentar ':'Descargar ')+update)
+}
 function readInbox(){
  const news=bulletins.items;
  db.readNews=news.map(n=>n.id);save();
@@ -326,6 +338,6 @@ function readInbox(){
  show('inbox',tr('Notificaciones','Notifications'),
  action('newsOpt',bulletins.alerts?'check':'moon','Avisos en el teléfono','',bulletins.alerts?(bulletins.push?'Activados · Firebase':'Activados · revisión periódica'):'Desactivados')+
  (bulletins.official?action('patchOpt',bulletins.patches?'check':'download','Parches automáticos','',bulletins.patches?'Red sin límite · tú decides cuándo instalar':'Desactivados'):'')+
- (bulletins.update?primary('updateNow','download',(bulletins.ready?'Instalar ':'Descargar ')+bulletins.update):'')+
+ updateButton()+
  section('Novedades')+(news.length?news.map(n=>`<article class="notice"><small>${esc(n.date||'')}</small><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></article>`).join(''):empty('moon','Estás al día')))
 }

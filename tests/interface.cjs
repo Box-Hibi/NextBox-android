@@ -21,6 +21,8 @@ const assert = require('node:assert/strict');
         return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3b2251"/><circle cx="55" cy="41" r="35" fill="#ff855e"/><path d="M0 42 L50 71 L100 22 V100 H0Z" fill="#a4496a"/></svg>'});
       }
       if (url.hostname !== 'nyxbox.invalid') return route.abort();
+      if (url.pathname==='/world.html')return route.fulfill({path:path.resolve(__dirname,'../Nextbox-Radio.html')});
+      if (url.pathname==='/catalog.json')return route.fulfill({path:path.resolve(__dirname,'../radio/catalog.json')});
       return route.fulfill({ path:path.resolve(__dirname,'../app/src/main/assets',path.basename(url.pathname)) });
     });
     await page.addInitScript(() => {
@@ -38,6 +40,44 @@ const assert = require('node:assert/strict');
     await call('ready',true);
     await page.fill('#nick','Nox <&>');
     await click('begin');
+    assert.ok(await page.isDisabled('[data-do=finishTaste]'));
+    for(const artist of ['Bad Bunny','Feid','Shakira'])await click('pickArtist',artist);
+    await click('finishTaste');
+    assert.deepEqual(await value(()=>db.followed),['Bad Bunny','Feid','Shakira']);
+    await click('openWorld');
+    const radio=page.frameLocator('#worldFrame');
+    await radio.locator('#accept').click({timeout:8000});
+    await radio.locator('#skin').click();
+    const globe=page.frames().find(f=>f.url().endsWith('/world.html'));
+    await globe.waitForFunction(()=>stations.length>5000&&!!atlas,null,{timeout:15000});
+    console.log('OKTEST coverage',await globe.evaluate(()=>[stations.length,byCountry.size,byCountry.get('EC').ids.length]));
+    const good=await globe.evaluate(()=>{
+      for(const z of [1,2,4,8,12]){
+        zoom=z;lat=49;lon=8;draw();
+        if(!markers.length||markers.some((a,i)=>markers.slice(i+1).some(b=>Math.hypot(a.x-b.x,a.y-b.y)<(z===1?23:38))))return false;
+        if(markers.some(m=>m.count!==m.parts.flatMap(g=>g.ids).length))return false
+      }
+      const marker=markers.find(m=>m.parts.length>1);
+      if(!marker)return false;
+      pointer=[0,0,0,0,1];
+      cv.onpointerup({clientX:0,clientY:0,offsetX:marker.x,offsetY:marker.y,pointerId:1});
+      return filtered.length===marker.count
+    });
+    assert.ok(good);console.log('OKTEST layers & clusters');
+    await radio.locator('#closeList').click();
+    await radio.locator('#skin').click();
+    await radio.locator('#random').click();
+    await globe.waitForFunction(()=>!flying,null,{timeout:11000});
+    const tune=await globe.evaluate(()=>commandsSent.findLast(([k])=>k==='liveTune')[1]);
+    assert.ok(tune.url.startsWith('https://'));
+    await call('state',{live:true,station:tune.station,playing:true});
+    assert.equal(await radio.locator('#status').textContent(),'En directo');
+    await radio.locator('#heart').click();
+    await radio.locator('#exitWorld').click();
+    assert.equal((await last())[0],'liveStop');
+    assert.equal(await page.locator('#worldFrame').count(),0);
+    console.log('OKTEST radio bridge');
+    await value(()=>main.scrollTop=0);
     assert.equal(await page.locator('.hero').count(),0);
     assert.equal(await value(()=>all().length),0);
     assert.ok(await page.locator('.shimmerList .loadingRow').count()>=3);
@@ -66,7 +106,10 @@ const assert = require('node:assert/strict');
     assert.ok(await value(()=>loadedPoster===document.querySelector('.hero img')));
     assert.equal(await page.locator('.stationHero h1').textContent(),'Prueba DJ Hibi');
     await click('feature',sample[0].id);
-    const [cmd,data] = await last();
+    const [cmd,data] = await value(()=>commandsSent.findLast(([k])=>k==='start'));
+    const rec=await value(()=>commandsSent.findLast(([k])=>k==='station')[1]);
+    await call('station',{token:rec.token,data:sample});
+    assert.equal((await last())[0],'relatedTail');
     assert.equal(cmd,'start');
     assert.equal(data.queue.length,3);
     const base={format:'OPUS',idx:0,dur:40000,ms:10000,play:true,playing:true,speed:1,repeat:0};
@@ -378,6 +421,9 @@ const assert = require('node:assert/strict');
     await click('djLanguage','en');await click('djPreview');
     const voice=await value(()=>commandsSent.filter(([k])=>k==='hibi').at(-1)[1]);
     assert.ok(voice.preview&&voice.djLang==='en');
+    await click('djFrequency','less');assert.ok(await value(()=>hibiContext(current()).less));
+    await click('djFrequency','normal');assert.ok(!await value(()=>hibiContext(current()).less));
+    console.log('OKTEST voice modes');
     await click('djBreaks');assert.equal(await value(()=>db.hibiBreaks),false);
     await click('djBreaks');await click('djLanguage','es');
     await value(()=>commands.languages());

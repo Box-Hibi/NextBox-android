@@ -237,7 +237,7 @@ final class HibiRadio implements Player.Listener {
     private void scheduleMiddle(){
         deck.main.removeCallbacks(warm);resetBlend();
         if(active&&!quiet&&player().isPlaying()){
-            deck.main.postDelayed(warm,9000);
+            if(!less())deck.main.postDelayed(warm,9000);
             mix();
         }
         deck.main.removeCallbacks(middle);

@@ -7,7 +7,7 @@ permissions:
   actions: read
 concurrency:
   group: nextbox-beta
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     if: github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'
@@ -182,3 +182,15 @@ jobs:
           sleep 8
           adb shell pidof "$pkg"
           adb emu kill
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.55.1
+      - run: CHROME_BIN=$(which google-chrome) node tests/interface.cjs

@@ -26,12 +26,15 @@ public final class Updates extends Worker {
     }
     private static boolean patch(Context c,JSONObject r)throws Exception{
         String v=c.getPackageManager().getPackageInfo(PACKAGE,0).versionName;
-        return r.optBoolean("patch")&&v!=null&&r.getString("version").startsWith(v.substring(0,v.lastIndexOf('.')+1));
+        return r.optBoolean("patch")&&v!=null&&r.getString("version").startsWith(v.split("-",2)[0].replaceFirst("[0-9]+$",""));
     }
     private static File file(Context c){return new File(c.getCacheDir(),"updates/Nextbox.apk");}
     static void describe(Context c,JSONObject out)throws Exception{
         out.put("official",PACKAGE.equals(c.getPackageName()));
         var r=candidate(c);if(r==null)return;
+        var p=News.prefs(c);
+        if(r.getString("sha256").equals(p.getString("transfer","")))
+            out.put("progress",p.getInt("percent",-1)).put("transferState",p.getString("transferState",""));
         out.put("update","Nextbox "+r.getString("version")).put("ready",file(c).isFile()&&
             News.prefs(c).getString("downloaded","").equals(r.getString("sha256")));
     }
@@ -39,6 +42,9 @@ public final class Updates extends Worker {
         var r=candidate(c);
         if(r==null||!manual&&(!patch(c,r)||!News.prefs(c).getBoolean("patches",false)))return;
         if(file(c).isFile()&&r.getString("sha256").equals(News.prefs(c).getString("downloaded","")))return;
+        var p=News.prefs(c);
+        if(!manual&&r.getString("sha256").equals(p.getString("paused","")))return;
+        if(manual)p.edit().remove("paused").putString("transfer",r.getString("sha256")).putString("transferState","queued").apply();
         var req=new OneTimeWorkRequest.Builder(Updates.class)
             .setConstraints(new Constraints.Builder().setRequiredNetworkType(manual?NetworkType.CONNECTED:NetworkType.UNMETERED)
                 .setRequiresStorageNotLow(true).build())
@@ -59,31 +65,71 @@ public final class Updates extends Worker {
             &&apk.versionCode==r.getInt("code")&&apk.versionCode>cur.versionCode&&cur.signatures!=null&&cur.signatures.length>0
             &&Arrays.equals(cur.signatures,apk.signatures);
     }
+    static void pause(Context c)throws Exception{
+        var r=candidate(c);if(r==null)return;
+        News.prefs(c).edit().putString("paused",r.getString("sha256")).putString("transferState","paused").apply();
+        WorkManager.getInstance(c).cancelUniqueWork("nextbox-update");
+    }
+    private static final Object transferLock=new Object();
     @Override public Result doWork(){
+        synchronized(transferLock){return download();}
+    }
+    private Result download(){
         Context c=getApplicationContext();
-        File dest=file(c),part=new File(dest.getParentFile(),getId()+".part");
+        String key=getInputData().getString("target");
+        if(key==null||!key.matches("[0-9a-f]{64}"))return Result.failure();
+        File dest=file(c),part=new File(dest.getParentFile(),key+".part");
+        var p=News.prefs(c);
         boolean manual=getInputData().getBoolean("manual",false);
         try{
             var r=candidate(c);
             if(r==null||!r.getString("sha256").equals(getInputData().getString("target")))return Result.success();
             if(!manual&&(!patch(c,r)||!News.prefs(c).getBoolean("patches",false)))return Result.success();
+            if(isStopped()||key.equals(p.getString("paused","")))return Result.success();
+            p.edit().putString("transfer",key).putString("transferState","active").apply();
             String v=r.getString("version");
             dest.getParentFile().mkdirs();
+            File[] stale=dest.getParentFile().listFiles((dir,name)->name.endsWith(".part")&&!name.equals(part.getName()));
+            if(stale!=null)for(File old:stale)old.delete();
+            long offset=part.length();
             var http=(HttpURLConnection)new URL(ROOT+v+"/Nextbox.apk").openConnection();
             http.setConnectTimeout(12000);http.setReadTimeout(30000);
-            try(var in=http.getInputStream();var out=new FileOutputStream(part)){
-                byte[] buf=new byte[65536];int n;long total=0;
-                while((n=in.read(buf))!=-1){
-                    if(isStopped()||(total+=n)>500000000L)return Result.failure();
-                    out.write(buf,0,n);
+            http.setRequestProperty("Accept-Encoding","identity");
+            if(offset>0)http.setRequestProperty("Range","bytes="+offset+"-");
+            try{
+                int code=http.getResponseCode();
+                if(code==200)offset=0;
+                else if(code!=206||!String.valueOf(http.getHeaderField("Content-Range")).startsWith("bytes "+offset+"-")){
+                    if(code==416||code==206)part.delete();
+                    throw new IOException("Respuesta de descarga inválida");
+                }
+                long size=http.getContentLengthLong(),length=size>0?offset+size:-1;
+                try(var in=http.getInputStream();var out=new FileOutputStream(part,offset>0)){
+                    byte[] buf=new byte[65536];int n;long total=offset,last=0;
+                    while((n=in.read(buf))!=-1){
+                        if(isStopped()||key.equals(p.getString("paused","")))return Result.success();
+                        if((total+=n)>500000000L)throw new IOException("Tamaño inválido");
+                        out.write(buf,0,n);
+                        long now=android.os.SystemClock.elapsedRealtime();
+                        if(now-last>=800){
+                            last=now;
+                            p.edit().putInt("percent",length>0?(int)Math.min(99,total*100/length):-1).apply();
+                        }
+                    }
+                    if(length>0&&total!=length)throw new EOFException();
                 }
             }finally{http.disconnect();}
-            if(isStopped()||!valid(c,part,r)||!part.renameTo(dest))return Result.failure();
-            News.prefs(c).edit().putString("downloaded",r.getString("sha256")).apply();
+            if(isStopped())return Result.success();
+            if(!valid(c,part,r)){part.delete();throw new IOException("No se pudo verificar el paquete");}
+            if(isStopped()||key.equals(p.getString("paused","")))return Result.success();
+            if(!part.renameTo(dest))throw new IOException("Error al guardar");
+            p.edit().putString("downloaded",key).putInt("percent",100).putString("transferState","ready").apply();
             News.post(c,"release-"+r.getInt("code"),"Nextbox "+v,"Actualización verificada. Abre los avisos para instalarla.");
             return Result.success();
-        }catch(Exception e){return getRunAttemptCount()<2?Result.retry():Result.failure();}
-        finally{part.delete();}
+        }catch(Exception e){
+            if(!isStopped()&&!key.equals(p.getString("paused","")))p.edit().putString("transferState",getRunAttemptCount()<2?"retry":"failed").apply();
+            return getRunAttemptCount()<2?Result.retry():Result.failure();
+        }
     }
     static void open(MainActivity a)throws Exception{
         JSONObject r=candidate(a);

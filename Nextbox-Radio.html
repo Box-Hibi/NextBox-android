@@ -285,7 +285,7 @@ cv.onpointerup=e=>{
    return
  }
  pick=pick.g;
- if(pick.ids.length===1&&!pick.national){queue=null;return select(pick.ids[0])}
+ if(pick.ids.length===1&&!pick.national&&pick!==groups[active]){queue=null;return select(pick.ids[0])}
  focusMap(pick.a,pick.b,Math.max(zoom,2.25));openList(pick)
 };
 function read(k){try{let data=JSON.parse(localStorage.getItem('nb-world-'+k));if(Array.isArray(data))return data.filter(i=>stations[i])}catch{}return []}
@@ -371,7 +371,7 @@ function state(label,live=false){
 }
 function stop(){
  clearTimeout(timeout);let old=audio;audio=null;busy=false;
- if(inApp){bridge('liveStop')}else if(old){old.pause();old.removeAttribute('src');old.load()}
+ if(inApp){lastStatus='';bridge('liveStop')}else if(old){old.pause();old.removeAttribute('src');old.load()}
  $('error').textContent='';state('En pausa')
 }
 let lastStatus='',pendingStation=null;

@@ -334,8 +334,9 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             boolean enabled=a.optBoolean("enabled");
                             News.prefs(MainActivity.this).edit().putBoolean("patches",enabled).apply();
                             if(enabled)Updates.schedule(MainActivity.this,false);
-                            else androidx.work.WorkManager.getInstance(MainActivity.this).cancelUniqueWork("nextbox-update");
+                            else Updates.pause(MainActivity.this);
                         }
+                        case "pauseUpdate" -> Updates.pause(MainActivity.this);
                         case "updateNow" -> Updates.open(MainActivity.this);
                         case "jsonShare" -> ShareExport.share(MainActivity.this,a);
                         case "meter" -> monitor(a.optBoolean("on"));
