@@ -564,7 +564,13 @@ const assert = require('node:assert/strict');
     const listCount=await value(()=>db.lists.length);
     await call('import',{text:snapshot});
     assert.equal(await value(()=>db.lists.length),listCount);
-    console.log('OKTEST shuffle, private session, preloading, backup merge');
+    await value(()=>{requests.clear();commands.selectMarket('MX')});
+    assert.equal(await value(()=>commandsSent.filter(([k])=>k==='feed').at(-1)[1].market),'MX');
+    await value(()=>{db.lightMode=true;apply()});
+    assert.ok(await value(()=>!motion()&&document.body.classList.contains('lightMode')));
+    await value(()=>{commands.cancelDownload('file-id')});
+    assert.deepEqual(await last(),['cancelDownload',{id:'file-id'}]);
+    console.log('OKTEST shuffle, private session, preloading, backup merge, region, light mode, download controls');
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
   } finally { await browser.close(); }
