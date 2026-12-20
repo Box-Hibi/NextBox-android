@@ -10,7 +10,9 @@ const assert = require('node:assert/strict');
   try {
     const page = await browser.newPage({viewport:{width:400,height:840},hasTouch:true,isMobile:true});
     const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
+    page.on('pageerror', e => {console.log('JSERR',e.stack);errors.push(e.message)});
+    page.on('console',e=>{if(e.type()==='error')console.log('ERR',e.text().slice(0,170))});
+    page.on('response',r=>{if(r.url().includes('catalog.json'))console.log('CATALOG',r.status())});
     page.setDefaultTimeout(5000);
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
@@ -49,7 +51,9 @@ const assert = require('node:assert/strict');
     await radio.locator('#accept').click({timeout:8000});
     await radio.locator('#skin').click();
     const globe=page.frames().find(f=>f.url().endsWith('/world.html'));
-    await globe.waitForFunction(()=>stations.length>5000&&!!atlas,null,{timeout:15000});
+    await globe.waitForFunction(()=>document.querySelector('#catalog').textContent.startsWith('Catálogo')||document.querySelector('#catalog').textContent.includes('sin conexión'),null,{timeout:16000}).catch(()=>{});
+    console.log('MAP',await globe.evaluate(()=>[inApp,stations.length,!!atlas,natural,location.href,document.querySelector('#catalog').textContent,document.querySelector('#error').textContent]));
+    await globe.waitForFunction(()=>stations.length>5000&&!!atlas,null,{timeout:8000});
     console.log('OKTEST coverage',await globe.evaluate(()=>[stations.length,byCountry.size,byCountry.get('EC').ids.length]));
     const good=await globe.evaluate(()=>{
       for(const z of [1,2,4,8,12]){
