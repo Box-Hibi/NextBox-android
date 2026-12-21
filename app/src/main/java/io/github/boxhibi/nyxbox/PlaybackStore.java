@@ -1,6 +1,6 @@
 package io.github.boxhibi.nyxbox;
 
-import android.content.*;
+import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.room.*;
 import org.json.*;
