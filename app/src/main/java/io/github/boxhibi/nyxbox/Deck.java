@@ -454,6 +454,9 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     void cancelRecovery(){waitingNetwork=false;offlineChecks=0;main.removeCallbacks(reconnect);monitor.reset();generation++;recovering=false;failures=0;}
     final Runnable stable=()->{if(player.isPlaying()){failures=0;liveFailures=0;}};
     @Override public void onIsPlayingChanged(boolean playing){
+        // onEvents is batched until the next Looper iteration. Queue elapsed time
+        // here so an immediate Replay read after pause is ordered after the write.
+        trackListening(!playing);
         main.removeCallbacks(stable);
         main.removeCallbacks(savePoint);
         if(playing)main.postDelayed(savePoint,5000);
@@ -834,7 +837,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         NowWidget.refresh(this,player);bubble.refresh();verses.refresh();
     }
     @Override public void onEvents(Player p,Player.Events events){
-        if(events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_IS_PLAYING_CHANGED,
+        if(!events.contains(Player.EVENT_IS_PLAYING_CHANGED)&&events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,
                 Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,Player.EVENT_PLAYBACK_STATE_CHANGED))
             trackListening(!player.isPlaying());
         if(!visualId.isEmpty()&&events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED))syncScreen.run();

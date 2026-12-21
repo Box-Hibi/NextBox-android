@@ -265,17 +265,29 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 &&deck.player.getCurrentPosition()>=Math.max(5700,startBackground+4500),"Se interrumpió el audio en segundo plano");
             android.util.Log.i("NextboxTest","Background playback ms="+ui(()->deck.player.getCurrentPosition())+" start="+startBackground);
             ui(()->{deck.player.pause();return null;});
+            // Read immediately, before waiting on the unrelated history worker.
+            JSONObject monthly=ListeningStore.backup(app);
+            long seconds=monthly.length()==0?0:monthly.getJSONObject(monthly.keys().next()).getJSONObject(SECOND).getLong("seconds");
+            if(seconds<4)throw new AssertionError("Replay tras pausar: "+seconds+" s, avance="+ui(()->deck.clock.heard));
+            android.util.Log.i("NextboxTest","Replay immediately after pause: "+seconds+" s");
             PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
             var events=media.signals();
             if(events.length()!=1||!SECOND.equals(events.getJSONObject(0).getJSONObject("track").getString("id")))
                 throw new AssertionError("Registro de actividad en segundo plano: "+events.length());
-            JSONObject monthly=ListeningStore.backup(app);
-            if(monthly.length()==0||monthly.getJSONObject(monthly.keys().next()).getJSONObject(SECOND).getLong("seconds")<4)
-                throw new AssertionError("Replay no registró el tiempo");
             int serial=events.getJSONObject(0).getInt("serial");
             ui(()->{deck.command("ackListening",new JSONObject().put("i",serial));return null;});
             PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
             if(media.signals().length()!=0||media.rows().serial()!=serial)throw new AssertionError("Confirmación del historial");
+            // A short resume ends before the five-second checkpoint. It must still be counted once.
+            long resumed=ui(()->{long position=deck.player.getCurrentPosition();deck.play();return position;});
+            until(()->!screen.visible&&deck.player.isPlaying()&&deck.player.getCurrentPosition()>=resumed+2400,"No se reanudó en segundo plano");
+            long end=ui(()->{deck.player.pause();return deck.player.getCurrentPosition();});
+            JSONObject again=ListeningStore.backup(app);
+            long total=again.getJSONObject(again.keys().next()).getJSONObject(SECOND).getLong("seconds");
+            if(total<seconds+2||total>end/1000+1)throw new AssertionError("Replay al reanudar: "+seconds+" -> "+total+" s, fin="+end);
+            PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
+            if(media.signals().length()!=0)throw new AssertionError("Historial duplicado tras reanudar");
+            android.util.Log.i("NextboxTest","Replay after short resume: "+total+" s");
         }finally{
             ui(()->{deck.player.removeListener(trace);deck.player.pause();deck.player.clearMediaItems();return null;});
             deck.vault.forget(SECOND);

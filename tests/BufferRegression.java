@@ -51,6 +51,16 @@ public final class BufferRegression {
         clock.sample(5500,10000,60000,false,2,true,false);
         clock.sample(50000,10000,60000,false,2,true,false);
         assert clock.takeSeconds(true)==5;
+        clock.reset();clock.anchor(0,0,true,1);
+        assert (clock.sample(5000,4980,12000,true,1,false,false)&ListenClock.START)!=0;
+        assert clock.takeSeconds(false)==0;
+        clock.sample(5760,5740,12000,false,1,true,false);
+        assert clock.takeSeconds(true)==5;
+        clock.sample(5761,5740,12000,false,1,true,false);
+        assert clock.takeSeconds(true)==0;
+        clock.sample(9000,5740,12000,true,1,false,false);
+        assert (clock.sample(11400,8140,12000,false,1,true,false)&ListenClock.START)==0;
+        assert clock.takeSeconds(true)==3;
         System.out.println("OK metered network limits, data saver, audio recovery, offline backoff, listening clock, pause, seek, speed, completion and skip");
     }
 }
