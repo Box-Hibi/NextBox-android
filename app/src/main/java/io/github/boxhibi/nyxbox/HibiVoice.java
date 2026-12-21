@@ -249,7 +249,7 @@ final class HibiVoice {
                 case 4->p("Escucha cómo empieza ","eskˈutʃa kˈomo empjˈesa ").then(selection);
                 default->p("Va ","bˈa ").then(selection);
             };
-            if(turn%3==0&&song.present()&&by.present()&&!song.text.equalsIgnoreCase(by.text))
+            if(turn%3==0&&turn%10!=1&&song.present()&&by.present()&&!song.text.equalsIgnoreCase(by.text))
                 intro=intro.then(p(", de ",", de ")).then(by);
             intro=intro.then(STOP);
         }

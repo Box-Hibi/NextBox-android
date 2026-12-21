@@ -59,8 +59,10 @@ jobs:
           curl -fsSL --retry 3 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model.onnx' -o /tmp/kokoro-render.onnx
           echo "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb  /tmp/kokoro-render.onnx" | sha256sum -c -
           python3 tools/voicebank.py
-      - name: Verify radio library
-        run: test "$(find app/local/assets/air -name '*.wav' | wc -l)" -eq 66
+      - name: Pack and verify offline voice library
+        run: |
+          python3 -m pip install -q imageio-ffmpeg==0.6.0
+          python3 tools/pack-voice.py
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
@@ -159,12 +161,12 @@ jobs:
           name: Nextbox-beta.apk
           skip-decompress: true
       - uses: actions/download-artifact@v8
-        if: needs.sign.outputs.code == '18'
+        if: needs.sign.outputs.code == '19'
         with:
           name: Nextbox-beta.apk
           skip-decompress: true
           github-token: ${{ github.token }}
-          run-id: 50716071803
+          run-id: 50720785014
           path: previous
       - uses: actions/download-artifact@v4
         with:
@@ -208,9 +210,9 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous/Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.5'
-          adb install -r Nextbox-beta.apk
           adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.6'
+          adb install -r Nextbox-beta.apk
+          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.7'
           adb shell dumpsys package "$pkg" | grep versionName
           adb shell am start -W -n "$pkg/.MainActivity"
           sleep 8

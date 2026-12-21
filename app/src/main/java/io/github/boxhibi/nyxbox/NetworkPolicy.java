@@ -7,10 +7,16 @@ final class NetworkPolicy {
         if(!auto)return false;
         return recentStall || estimate>0 && estimate<550_000 || networkKbps>0 && networkKbps<650;
     }
+    static long resumePoint(long position,boolean stalled){
+        return Math.max(0,position-(stalled?650:150));
+    }
     static int warmBytes(boolean metered,boolean saver,long ahead,long remaining,long estimate){
         boolean buffered=remaining>0&&remaining<=ahead+600;
         if(remaining<1000||!buffered&&ahead<(saver?26000:13000))return 0;
-        if(metered)return !buffered&&(estimate<550000||ahead<22000)?0:192*1024;
+        if(metered){
+            if(!buffered&&(estimate<550000||ahead<22000))return 0;
+            return !saver&&estimate>=1500000&&(buffered||ahead>=30000)?384*1024:192*1024;
+        }
         return saver?192*1024:512*1024;
     }
     private long stoppedAt=-1,lastMs=-1,position=-1,buffer=-1;

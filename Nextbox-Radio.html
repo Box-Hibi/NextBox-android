@@ -83,6 +83,7 @@ play:'M6 3 21 12 6 21Z',pause:'M5 4h5v16H5zm9 0h5v16h-5z',next:'M4 4l12 8-12 8zM
 const svg=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>';
 document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=svg(e.dataset.icon));
 const inApp=location.origin==='https://nyxbox.invalid'&&window.parent!==window&&!!window.Nyx;
+const worldStorage=(inApp&&parent.radioStorage)||localStorage;
 const bridge=(cmd,arg={})=>window.Nyx.send(cmd,JSON.stringify(arg));
 const cv=$('earth'),ctx=cv.getContext('2d'),D=Math.PI/180,cos=Math.cos,sin=Math.sin,reduce=(inApp&&!parent.motion())||matchMedia('(prefers-reduced-motion:reduce)').matches;
 const lim=(n,a,b)=>Math.min(b,Math.max(a,n)),wrap=n=>((n+540)%360+360)%360-180;
@@ -107,14 +108,14 @@ let W,H,X,Y,R,lon=-69,lat=8,zoom=1,tween=0,markers=[],active=0,pointer=null,mode
 
 // Natural Earth 1:110m. Build the equirectangular texture only on request.
 let natural=false,atlas,tilt=document.createElement('canvas'),lastMove=0;
-try{natural=localStorage.getItem('nb-world-skin')==='earth'}catch{}
+try{natural=worldStorage.getItem('nb-world-skin')==='earth'}catch{}
 function chooseSkin(){
  $('skin').textContent=natural?'Tierra':'Puntos';
  $('skin').setAttribute('aria-label',natural?'Vista Tierra. Cambiar a puntos':'Vista de puntos. Cambiar a Tierra');
  $('skin').setAttribute('aria-pressed',String(natural));
 }
 chooseSkin();
-$('skin').onclick=()=>{natural=!natural;chooseSkin();try{localStorage.setItem('nb-world-skin',natural?'earth':'dots')}catch{}render()};
+$('skin').onclick=()=>{natural=!natural;chooseSkin();try{worldStorage.setItem('nb-world-skin',natural?'earth':'dots')}catch{}render()};
 function makeAtlas(){
  const map=document.createElement('canvas');map.width=1800;map.height=900;
  const c=map.getContext('2d');
@@ -312,7 +313,7 @@ let directoryReady=false;
 const unresolved={fav:[],history:[]};
 function read(k){
   try{
-    const data=JSON.parse(localStorage.getItem('nb-world-'+k));
+    const data=JSON.parse(worldStorage.getItem('nb-world-'+k));
     if(!Array.isArray(data))return [];
     const keys=new Map(stations.map((s,i)=>[s[7],i])),found=[];
     unresolved[k]=[];
@@ -328,7 +329,7 @@ let fav=read('fav'),historyIds=read('history');
 function keep(k,ids){
   try{
     const links=[...new Set([...ids.map(i=>stations[i][7]),...unresolved[k]])];
-    localStorage.setItem('nb-world-'+k,JSON.stringify(k==='history'?links.slice(0,20):links))
+    worldStorage.setItem('nb-world-'+k,JSON.stringify(k==='history'?links.slice(0,20):links))
   }catch{$('error').textContent='No se pudo guardar. Revisa el espacio disponible.'}
 }
 function heard(i){
@@ -436,7 +437,7 @@ window.syncLive=v=>{
  if(lastStatus===status)return;lastStatus=status;
  busy=!!v.waiting;audio=busy||v.playing?true:null;state(status,v.playing);
  $('error').textContent=v.error?'Señal no disponible. Prueba otra emisora.':'';
- if(v.playing){heard(active);if(!inApp||!parent.isPrivateSession?.())try{localStorage.setItem('nb-world-last',stations[active][7])}catch{}}
+ if(v.playing){heard(active);if(!inApp||!parent.isPrivateSession?.())try{worldStorage.setItem('nb-world-last',stations[active][7])}catch{}}
 };
 function tune(){
  if(inApp){
@@ -508,7 +509,7 @@ async function loadWorld(){
   if(!inApp)dirData=data;totals();
   directoryReady=true;fav=read('fav');historyIds=read('history').slice(0,20);keep('fav',fav);keep('history',historyIds);
   $('catalog').textContent='Catálogo del '+data.date+' · '+cities.filter(g=>!g.national).length+' ciudades. Puede haber varias señales por emisora.';
-  if(!pendingStation&&!audio&&!flying&&active===0&&(!inApp||!parent.isPrivateSession?.()))try{const ref=localStorage.getItem('nb-world-last');const idx=stations.findIndex(s=>s[7]===ref);if(idx>=0){active=idx;meta();center()}}catch{}
+  if(!pendingStation&&!audio&&!flying&&active===0&&(!inApp||!parent.isPrivateSession?.()))try{const ref=worldStorage.getItem('nb-world-last');const idx=stations.findIndex(s=>s[7]===ref);if(idx>=0){active=idx;meta();center()}}catch{}
   showFav();list();render();if(pendingStation)window.syncLive(pendingStation)
  }catch(e){$('catalog').textContent='Directorio sin conexión. Quedan disponibles las emisoras incluidas.';$('error').textContent='El catálogo no se pudo cargar. Toca aquí para reintentar.';$('error').onclick=()=>{ $('error').textContent='';$('error').onclick=()=>$('error').textContent='';loadWorld()}}
 }
@@ -531,8 +532,8 @@ if(inApp){
   if(document.body.classList.contains('open')){closeList();return true}
   return false
  };
- $('about').onclose=()=>{try{localStorage.setItem('nb-world-beta','1')}catch{}};
- try{if(!localStorage.getItem('nb-world-beta'))$('about').showModal()}catch{$('about').showModal()}
+ $('about').onclose=()=>{try{worldStorage.setItem('nb-world-beta','1')}catch{}};
+ try{if(!worldStorage.getItem('nb-world-beta'))$('about').showModal()}catch{$('about').showModal()}
 }
 loadWorld()
 </script></html>

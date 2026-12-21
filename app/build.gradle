@@ -13,13 +13,13 @@ android {
         manifestPlaceholders = [nyxLabel: 'Nextbox']
         if (preview && !project.hasProperty('nyxProduction')) applicationIdSuffix = '.preview.nextbox'
         buildConfigField 'boolean', 'PRIVATE_CHANNEL', 'true'
-        versionCode 18
-        versionName "2.0.1-beta.6"
+        versionCode 19
+        versionName "2.0.1-beta.7"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')
     sourceSets.main.jniLibs.srcDir 'local/jni'
-    androidResources.noCompress += ['onnx','cact','bin','wav']
+    androidResources.noCompress += ['onnx','cact','bin','wav','m4a']
     compileOptions {
         coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_17

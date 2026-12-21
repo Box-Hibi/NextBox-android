@@ -65,6 +65,37 @@ const assert = require('node:assert/strict');
     });
     assert.deepEqual(migration,[true,true,true,true,'Mi perfil',5500,2]);
     console.log('OKTEST profile migration, failure, incremental writes, revisions');
+    const beta7=await value(()=>{
+      const original=db,saveProfile=profileStore.save;
+      const a={id:'content://audio/1',title:'Una',artist:'Sol'},b={id:'content://audio/2',title:'Dos',artist:'Luz'};
+      try{
+        db={...original,lists:[{name:'Prueba',tracks:[a]}],likes:[],followed:['Sol'],history:[],skips:{},finished:{},privateMode:false};
+        profileStore.save=()=>false;
+        if(addTo(0,[b])||db.lists[0].tracks.length!==1)return 'rollback';
+        toggleLike(a);if(db.likes.length)return 'like';
+        profileStore.save=()=>true;
+        const track=ms=>observePlay(a,{playing:true,ms,dur:60000});
+        track(0);track(55000);if(db.finished[a.id])return 'seek';
+        db.privateMode=true;
+        for(let i=0;i<60;i++)track(i*1000);
+        if(db.finished[a.id])return 'private';
+        db.privateMode=false;
+        for(let i=0;i<60;i++)track(i*1000);
+        if(db.finished[a.id]!==1)return 'completion';
+        db.discovery='new';if(varietyBoost(true)>=varietyBoost(false))return 'discover';
+        db.discovery='familiar';if(varietyBoost(true)<=varietyBoost(false))return 'familiar';
+        if(personalized([a,b,{...b,id:'content://audio/3'}],a).length!==1)return 'duplicate';
+        let old=new Map([['nb-world-fav','["station"]']]);
+        const legacy={getItem:k=>old.get(k)??null,removeItem:k=>old.delete(k)};
+        const native={readProfile:()=>JSON.stringify({values:{worldPrefs:JSON.stringify(db.worldPrefs)}}),writeProfile:()=>true};
+        const radio=radioPreferences({save:()=>true,ready:()=>true},()=>db,legacy,native);
+        if(old.size||radio.getItem('nb-world-fav')!=='["station"]')return 'migration';
+        radio.setItem('nb-world-skin','earth');if(db.worldPrefs['nb-world-skin']!=='earth')return 'preferences';
+        return 'ok'
+      }finally{db=original;profileStore.save=saveProfile;playObservation=null}
+    });
+    assert.equal(beta7,'ok');
+    console.log('OKTEST failed writes, radio migration, skips, completions, duplicates and private listening');
     await call('ready',true);
     await click('legalCenter');
     await click('policy','privacy');
@@ -554,6 +585,7 @@ const assert = require('node:assert/strict');
     const voice=await value(()=>commandsSent.filter(([k])=>k==='hibi').at(-1)[1]);
     assert.ok(voice.preview&&voice.djLang==='en');
     await click('djFrequency','less');assert.ok(await value(()=>hibiContext(current()).less));
+    await click('djFrequency','music');assert.ok(await value(()=>hibiContext(current()).musicOnly&&!hibiContext(current()).less));
     await click('djFrequency','normal');assert.ok(!await value(()=>hibiContext(current()).less));
     console.log('OKTEST voice modes');
     await click('djBreaks');assert.equal(await value(()=>db.hibiBreaks),false);

@@ -1,5 +1,33 @@
 'use strict';
-// Only the small radio preferences and disposable feed cache stay in Web Storage.
+// Keep disposable feed data in Web Storage. The radio iframe uses the same profile transaction as the library.
+function radioPreferences(profile,current,legacy,bridge){
+ if(typeof bridge?.readProfile!=='function'||typeof bridge?.writeProfile!=='function')return legacy;
+ const fields=['fav','history','skin','last','beta'].map(x=>'nb-world-'+x);
+ const db=current(),copy={...db.worldPrefs},retire=[];
+ try{
+  for(const name of fields){
+   const old=legacy.getItem(name);
+   if(old===null)continue;
+   if(copy[name]===undefined)copy[name]=old;
+   if(copy[name]===old)retire.push(name)
+  }
+  if(retire.length){
+   db.worldPrefs=copy;
+   if(profile.save(db,['worldPrefs'])&&profile.ready()){
+    const check=JSON.parse(JSON.parse(bridge.readProfile()).values.worldPrefs);
+    for(const k of retire)if(check[k]===legacy.getItem(k))legacy.removeItem(k)
+   }
+  }
+ }catch{/* Leave any unverified originals intact. */}
+ function change(name,value){
+  if(!fields.includes(name))return;
+  const d=current(),old=d.worldPrefs;
+  d.worldPrefs={...old};
+  if(value==null)delete d.worldPrefs[name];else d.worldPrefs[name]=String(value);
+  if(!profile.save(d,['worldPrefs'])){d.worldPrefs=old;throw Error('Radio')}
+ }
+ return {getItem:k=>fields.includes(k)?current().worldPrefs?.[k]??null:null,setItem:change,removeItem:k=>change(k,null)}
+}
 function nextboxProfile(bridge,legacy,report){
  const native=typeof bridge?.readProfile==='function'&&typeof bridge?.writeProfile==='function';
  let version=0,previous=new Map(),locked=false,unconfirmed=false,retryAll=false;

@@ -94,7 +94,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             var bounds=new android.graphics.BitmapFactory.Options();bounds.inJustDecodeBounds=true;
             android.graphics.BitmapFactory.decodeFile(deck.vault.art(id).getAbsolutePath(),bounds);
             if(bounds.outWidth!=1200)throw new AssertionError("Resolución de la portada");
-            if(deck.vault.local(id)==null||!song.getBoolean("downloaded")||!deck.vault.prefs.contains(id))
+            if(deck.vault.local(id)==null||!song.getBoolean("downloaded")||!deck.vault.registered(id))
                 throw new AssertionError("Falta en Descargas");
             ui(()->{deck.set(new JSONArray().put(song),0,0,true);return null;});
             until(()->deck.player.isPlaying()&&deck.current().equals(id)&&deck.player.getCurrentPosition()>=350,"No se pudo abrir la descarga");
@@ -140,6 +140,13 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         for(File file:new File[]{tmp,audio,other})java.nio.file.Files.write(file.toPath(),new byte[200]);
         if(StorageReport.clean(dir)!=200||tmp.exists()||!audio.isFile()||!other.isFile())throw new AssertionError("Limpieza insegura");
         audio.delete();other.delete();dir.delete();
+        var oldSession=app.getSharedPreferences("session",0);
+        JSONObject existing=new JSONObject().put("id",ID).put("kind","song").put("title","Anterior");
+        JSONObject failed=new JSONObject(existing.toString()).put("_failed","space");
+        JSONObject held=new JSONObject(existing.toString()).put("id",SECOND).put("_held",true);
+        oldSession.edit().putString("queue",new JSONArray().put(existing).put(existing).toString())
+            .putString("downloads",new JSONArray().put(failed).put(held).toString()).putInt("idx",1).commit();
+        app.getSharedPreferences("vault",0).edit().putString(ID,existing.toString()).commit();
         // Request audio focus with a visible Activity, as when the listener taps a download.
         var screen=(MainActivity)startActivitySync(new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         long launchLimit=SystemClock.elapsedRealtime()+35000;
@@ -164,7 +171,41 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         String status=roundTrip.get(10,TimeUnit.SECONDS);
         if(!"true".equals(status))throw new AssertionError("WebView y base de datos: "+status);
         deck=ui(()->screen.deck);
-        checkDownloads(silence(app));
+        until(()->deck.downloadQueue.size()==2,"Descargas restauradas");
+        var media=PlaybackStore.open(app);
+        if(!ui(()->deck.player.getMediaItemCount()==2&&deck.player.getCurrentMediaItemIndex()==1&&deck.pending.isEmpty()
+            &&deck.downloadQueue.get(SECOND).optBoolean("_held")&&deck.downloadQueue.get(ID).optString("_failed").equals("space"))
+            ||media.read("queue").length()!=2||!deck.vault.registered(ID)||oldSession.contains("queue")||oldSession.contains("downloads"))
+            throw new AssertionError("Migración de canciones o pausas");
+        ui(()->{deck.command("cancelDownload",failed);deck.command("cancelDownload",held);return null;});
+        PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
+        if(media.read("downloads").length()!=0)throw new AssertionError("Cancelación no persistida");
+        deck.vault.forget(ID);
+        var clip=new android.media.MediaPlayer();
+        try{
+            HibiClips.attach(app,clip,"air/es-start-0.wav");
+            clip.prepare();
+            if(clip.getDuration()<400)throw new AssertionError("Locución dañada");
+        }finally{clip.release();}
+        File fixture=silence(app);
+        checkDownloads(fixture);
+        String source="https://www.youtube.com/watch?v=TestOffline";
+        byte[] data=java.nio.file.Files.readAllBytes(fixture.toPath());
+        String key=source+"|140|fixture|1|"+data.length;
+        deck.prefetch.submit(()->{}).get(8,TimeUnit.SECONDS);
+        deck.disk.window(source,java.util.Collections.emptyList());
+        deck.disk.remember(source,key);
+        var span=Deck.mediaCache.startReadWrite(key,0,data.length);
+        try{
+            var dest=Deck.mediaCache.startFile(key,0,data.length);
+            java.nio.file.Files.write(dest.toPath(),data);
+            Deck.mediaCache.commitFile(dest,data.length);
+        }finally{Deck.mediaCache.releaseHoleSpan(span);}
+        var cached=new JSONObject().put("id",source).put("title","Offline").put("kind","song");
+        if(!deck.cachedDownload(cached)||!Arrays.equals(data,java.nio.file.Files.readAllBytes(deck.vault.audio(source).toPath())))
+            throw new AssertionError("No se conservó el audio de la caché");
+        deck.vault.forget(source);
+        Deck.mediaCache.removeResource(key);
         if(StorageReport.read(deck).getLong("free")<1)throw new AssertionError("Espacio no disponible");
         var gate=new CountDownLatch(1);
         deck.downloads.submit(()->{try{gate.await(10,TimeUnit.SECONDS);}catch(InterruptedException ignored){}});
@@ -190,7 +231,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         try{
             if(storage){
                 checkStorage(app);
-                report.putString("storage","OKTEST Room transactions, Replay, cleanup, offline playback, pause and resume");
+                report.putString("storage","OKTEST Room transactions, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, pause and resume");
                 result=Activity.RESULT_OK;return;
             }
             if(dj){
@@ -222,7 +263,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 result=Activity.RESULT_OK;
                 return;
             }
-            if(!"[]".equals(app.getSharedPreferences("session",0).getString("queue","[]")))
+            if(!"[]".equals(app.getSharedPreferences("session",0).getString("queue","[]"))||PlaybackStore.open(app).read("queue").length()>0)
                 throw new AssertionError("Usa un emulador de prueba sin cola guardada.");
             // Exercise the same foreground audio focus path as a play tap on Android 15+.
             var screen=(MainActivity)startActivitySync(new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -313,7 +354,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             if(firstVoice.equals(secondVoice)||firstVoice.length()<24044||secondVoice.length()<24044||
                 Arrays.equals(java.nio.file.Files.readAllBytes(firstVoice.toPath()),java.nio.file.Files.readAllBytes(secondVoice.toPath())))
                 throw new AssertionError("Las dos voces deben producir audio diferente");
-            try(var spot=app.getAssets().open("air/es-start-0.wav")){
+            try(var radioFile=HibiClips.open(app,"air/es-start-0.wav");var spot=radioFile.createInputStream()){
                 java.nio.file.Files.copy(spot,new File(app.getCacheDir(),"test-pulso.wav").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
             android.util.Log.i("HibiTest","Dora "+firstVoice.length()+" bytes, Alex "+secondVoice.length()+" bytes");

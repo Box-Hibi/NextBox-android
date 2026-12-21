@@ -40,7 +40,7 @@ function ranking(change=false){
   const k=key(t),a=who(t);
   if(fresh.has(k))continue;fresh.add(k);
   const gap=recent.get(k);
-  const points=Math.random()*3+(db.preferred?.includes(a)?2:0)-Math.min(6,(db.skips?.[t.id]||0)*2)+(liked.has(t.id)?1.25:0)+(local.has(t.id)?.8:0)+
+  const points=Math.random()*3+varietyBoost(artists.has(a))+Math.min(1.5,db.finished?.[t.id]||0)+(db.preferred?.includes(a)?2:0)-Math.min(6,(db.skips?.[t.id]||0)*2)+(liked.has(t.id)?1.25:0)+(local.has(t.id)?.8:0)+
     Math.min(1.9,artists.get(a)||0)+Math.min(1,counts.get(t.id)||0)-
     (gap==null?0:22-gap)-(t.id===now?.id||now&&k===key(now)?70:0)-(change&&a===who(now)?5:0);
   ranked.push({t,a,points})
@@ -129,8 +129,8 @@ function hibiPanel(){
   <h3>${tr('Idioma de Hibi y del dictado','Hibi and dictation language')}</h3>${languageOptions('djLanguage',language())}
   <div class="buttons">${B('volumePanel',tr('Mezcla de voz','Voice mix'),'choice')+(air?B('skipSpeech',tr('Omitir locución','Skip speech'),'choice'):'')}</div>
  <h3>${tr('Frecuencia de voz','Voice frequency')}</h3>
-  <div class="choices">${B('djFrequency','Normal','choice'+(!db.hibiLess?' active':''),'normal')+B('djFrequency',tr('Hablar menos','Talk less'),'choice'+(db.hibiLess?' active':''),'less')}</div>
-  ${db.hibiLess?'<p class="sub">'+tr('Saludo y una presentación cada cuatro canciones, sin interrupciones.','Greeting and one intro every four tracks, no interruptions.')+'</p>':B('djBreaks',tr('Hablar durante la canción','Speak during songs')+'<span></span>','breakSwitch').replace('<button ','<button role="switch" aria-checked="'+(db.hibiBreaks!==false)+'" ')}
+  <div class="choices">${B('djFrequency','Normal','choice'+(!db.hibiMusicOnly&&!db.hibiLess?' active':''),'normal')+B('djFrequency',tr('Hablar menos','Talk less'),'choice'+(db.hibiLess&&!db.hibiMusicOnly?' active':''),'less')+B('djFrequency',tr('Solo música','Music only'),'choice'+(db.hibiMusicOnly?' active':''),'music')}</div>
+  ${db.hibiMusicOnly?'<p class="sub">'+tr('Hibi sigue mezclando, sin locuciones.','Hibi keeps mixing without speaking.')+'</p>':db.hibiLess?'<p class="sub">'+tr('Saludo y una presentación cada cuatro canciones, sin interrupciones.','Greeting and one intro every four tracks, no interruptions.')+'</p>':B('djBreaks',tr('Hablar durante la canción','Speak during songs')+'<span></span>','breakSwitch').replace('<button ','<button role="switch" aria-checked="'+(db.hibiBreaks!==false)+'" ')}
   <h3>${tr('Micrófono','Microphone')}</h3><div id="micOptions">${micOptions()}</div>`);
  if(modelState!==language()+'-loading')send('micModel',{djLang:language()})
 }
@@ -139,7 +139,7 @@ function languagePanel(){
 }
 function leaveHibi(){send('leaveHibi')}
 function hibiContext(t,segue=false){
- const prefs={name:db.name||'',speaker:'pulso',less:!!db.hibiLess,breaks:db.hibiBreaks!==false,mood:'up',comment:'radio',djLang:language()};
+ const prefs={name:db.name||'',speaker:'pulso',less:!!db.hibiLess,musicOnly:!!db.hibiMusicOnly,breaks:db.hibiBreaks!==false,mood:'up',comment:'radio',djLang:language()};
  if(!t)return prefs;
  const other=t.artist&&db.history.find(h=>h.artist===t.artist&&h.id!==t.id&&h.title!==t.title);
  const recent=db.history.some(h=>h.id===t.id);
@@ -257,7 +257,7 @@ const socialActions={
  skipSpeech(){send("skipSpeech");close()},
  djCancel(){starting=false;send('cancelHibi')},
  radioSave:()=>download([current()]),
- djFrequency(mode){db.hibiLess=mode==='less';save();send('hibiSettings',hibiContext());hibiPanel()},
+ djFrequency(mode){const old=[db.hibiLess,db.hibiMusicOnly];db.hibiLess=mode==='less';db.hibiMusicOnly=mode==='music';if(!save()){[db.hibiLess,db.hibiMusicOnly]=old;return}send('hibiSettings',hibiContext());hibiPanel()},
  djBreaks(){db.hibiBreaks=db.hibiBreaks===false;save();$('[data-do=djBreaks]').setAttribute('aria-checked',String(db.hibiBreaks));if(air)send('hibiSettings',hibiContext())},
  djMic:()=>send('listenHibi',{djLang:language(),androidVoice:!!db.androidVoice}),
  djSystem(){$('#systemVoice').hidden=true;send('listenHibi',{system:true,djLang:language()})},

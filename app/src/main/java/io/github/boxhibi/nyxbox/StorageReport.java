@@ -7,7 +7,7 @@ import org.json.JSONObject;
 
 /** Only the app-owned audio vault, pictures and library files. Never walk document provider URIs. */
 final class StorageReport {
-    private static final Pattern PARTIAL=Pattern.compile("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\.(?:part(?:\\.meta)?|jpg\\.tmp)");
+    private static final Pattern PARTIAL=Pattern.compile("cached-[0-9]+\\.tmp|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\.(?:part(?:\\.meta)?|jpg\\.tmp)");
     static long bytes(File dir){
         File[] children=dir.listFiles();
         long total=0;
@@ -44,7 +44,7 @@ final class StorageReport {
         return new JSONObject().put("downloads",downloads).put("count",count)
             .put("cache",deck.disk.used()).put("limit",deck.disk.limit())
             .put("art",covers+bytes(new File(deck.getFilesDir(),"pictures")))
-            .put("database",dbBytes(deck,"profile.db")+dbBytes(deck,"listening.db"))
+            .put("database",dbBytes(deck,"profile.db")+dbBytes(deck,"listening.db")+dbBytes(deck,"playback.db"))
             .put("partial",partials).put("free",root.getUsableSpace());
     }
 }

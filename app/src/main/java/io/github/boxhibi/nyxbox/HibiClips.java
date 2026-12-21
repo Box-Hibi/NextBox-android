@@ -5,7 +5,7 @@ import android.media.MediaPlayer;
 import java.io.File;
 import org.json.JSONObject;
 
-/** Short PCM spots travel in the APK. The cursor survives process restarts. */
+/** Short offline spots travel in the APK. The cursor survives process restarts. */
 final class HibiClips {
     private static JSONObject bank;
     private final String asset;
@@ -27,8 +27,15 @@ final class HibiClips {
         if(file!=null)p.setDataSource(file.getAbsolutePath());
         else attach(c,p,asset);
     }
+    static android.content.res.AssetFileDescriptor open(Context c,String asset)throws java.io.IOException{
+        if(asset.startsWith("air/es-")||asset.startsWith("air/en-")){
+            try{return c.getAssets().openFd(asset.replace(".wav",".m4a"));}
+            catch(java.io.FileNotFoundException ignored){/* Locally rendered PCM build. */}
+        }
+        return c.getAssets().openFd(asset);
+    }
     static void attach(Context c,MediaPlayer p,String asset)throws Exception {
-        try(var fd=c.getAssets().openFd(asset)){
+        try(var fd=open(c,asset)){
             p.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
         }
     }
