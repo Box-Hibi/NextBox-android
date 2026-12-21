@@ -346,8 +346,8 @@ function readInbox(){
  db.readNews=(db.readNews||[]).filter(id=>news.some(n=>n.id===id));
  document.querySelectorAll('[data-do=inbox]').forEach(el=>el.classList.toggle('unread',hasNews()));
  show('inbox',tr('Notificaciones','Notifications'),
- action('newsOpt',bulletins.alerts?'check':'moon','Avisos en el teléfono','',bulletins.alerts?(bulletins.push?'Activados · Firebase':'Activados · revisión periódica'):'Desactivados')+
+ action('newsOpt',bulletins.alerts?'check':'moon','Avisos en el teléfono','',bulletins.alerts?(bulletins.push?'Activados · Firebase':bulletins.privateChannel?'Sin conexión a Firebase':'Activados · revisión periódica'):'Desactivados')+
  (bulletins.official?action('patchOpt',bulletins.patches?'check':'download','Parches automáticos','',bulletins.patches?'Red sin límite · tú decides cuándo instalar':'Desactivados'):'')+
- updateButton()+
+ (bulletins.privateChannel?'<p class="sub">'+tr('Beta privada · Las actualizaciones se distribuyen por invitación.','Private beta · Updates are distributed by invitation.')+'</p>':updateButton())+
  section('Novedades')+(news.some(n=>!db.readNews.includes(n.id))?action('markAll','check',tr('Marcar todas como leídas','Mark all as read')):'')+(news.length?news.map(n=>`<article class="notice"><small>${esc(n.date||'')}</small><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p>${B('markNotice',db.readNews.includes(n.id)?tr('Marcar como no leída','Mark unread'):tr('Marcar como leída','Mark read'),'choice',n.id)}</article>`).join(''):empty('moon','Estás al día')))
 }

@@ -6,7 +6,7 @@ const send=(cmd,data={})=>window.Nyx?.send(cmd,JSON.stringify(data));
 const real=t=>t&&typeof t.id==='string'&&!t.id.startsWith('demo:');
 const videoKey=t=>t?.id?.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/)?.[1]||'';
 const videoCapable=t=>!!videoKey(t)&&t?.source==='YouTube';
-let appVersion='2.0.1-beta.4';
+let appVersion='2.0.1-beta.5';
 let db={name:'',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
 try{Object.assign(db,JSON.parse(localStorage.getItem('nyx1')||'{}'))}catch{}
 if(!db.visual11){db.visual11=true;if(db.style==='classic')db.style='immersive'}
@@ -440,11 +440,53 @@ function user(){
  <div class="rec"><span class="eyebrow">${tr('Tu actividad','Your activity')}</span><div class="stats"><span><b>${mins}</b><small>${tr('minutos','minutes')}</small></span><span><b>${top.length}</b><small>${tr('canciones','songs')}</small></span><span><b>${db.likes.length}</b><small>${tr('favoritas','favorites')}</small></span></div>${action('stats','bars','Ver estadísticas')}</div>`+
  section('Nextbox')+action('market','disc',tr('Región de Inicio','Home region'),'',markets[db.market||'EC'],true)+action('privacy','moon','Sesión privada','',db.privateMode?'Activa · Sin historial ni estadísticas':'Desactivada',true)+action('chooseArtists','heart','Artistas que sigues','',(db.followed||[]).length+' artistas',true)+action('djSetup','headphones','DJ Hibi','','Radio · Enérgica',true)+action('themeHub','custom','Temas')+action('openJson','upload','Abrir playlist o tema')+section('Preferencias')+action('languages','translate','Idiomas','',db.uiLang==='en'?'English':'Español',true)+action('looks','star','Apariencia','','Colores, portada y movimiento',true)+action('eq','eq','Sonido','','Ecualizador y efectos',true)+
  action('floatControl','expand','Control flotante','',state.bubble?'Activado · Toca para desactivar':'Mostrar el gato sobre otras aplicaciones',true)+ action('playback','headphones','Reproducción','','Velocidad, calidad y temporizador',true)+action('source','search','Búsqueda','','Catálogo y música guardada',true)+
- action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('about','moon','Acerca de Nextbox','','Versión '+appVersion,true);
+ action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('legalCenter','user',tr('Centro legal y privacidad','Legal and privacy'))+action('about','moon','Acerca de Nextbox','','Versión '+appVersion,true);
+}
+const legalRevision='beta-5.1';
+function legalCenter(){
+ const read=db.noticeRead===legalRevision&&Number.isFinite(db.noticeTime);
+ show('legal',tr('Centro legal y privacidad','Legal and privacy'),
+ '<div class="noticeIntro"><small>NEXTBOX · '+esc(appVersion)+'</small><h3>'+tr('Tus datos en este teléfono','Your data on this phone')+'</h3><p>'+tr('La biblioteca y tus preferencias se guardan aquí. Al buscar, reproducir o cargar imágenes en línea, tu dispositivo se conecta con proveedores externos.','Your library and settings are stored here. Online searches, playback and artwork connect to external providers.')+'</p></div>'+
+ action('policy','user',tr('Privacidad y permisos','Privacy and permissions'),'privacy')+
+ action('policy','headphones',tr('Uso de la beta','Using the beta'),'terms')+
+ action('policy','music',tr('Derechos y reclamaciones','Rights and reports'),'rights')+
+ action('licenses','library',tr('Créditos y componentes','Credits and components'))+
+ action('gpl','list','GNU GPL v3')+
+ section(tr('Control de datos','Data controls'))+
+ action('appSettings','tune',tr('Permisos de Android','Android permissions'))+
+ (db.started?action('data','library',tr('Exportar o borrar actividad','Export or clear activity')):'')+
+ action('policy','trash',tr('Cómo borrar todos mis datos','How to erase all data'),'erase')+
+ (read?'<p class="sub">'+tr('Aviso leído el ','Notice read on ')+esc(new Date(db.noticeTime).toLocaleDateString())+' · '+legalRevision+'</p>':primary('readNotice','check',tr('Marcar aviso como leído','Mark notice as read'))))
+}
+function policy(key){
+ const pages={
+ privacy:[tr('Privacidad y permisos','Privacy and permissions'),
+ tr('Este teléfono conserva el perfil, las fotos que eliges, tus playlists, favoritos, búsquedas, ajustes, caché, descargas y estadísticas mensuales. Las copias JSON pueden contener estos datos personales. Guarda tus copias en privado.','Your device stores your profile, selected photos, playlists, favorites, searches, settings, cache, downloads and monthly statistics. Keep JSON backups private.'),
+ tr('La sesión privada detiene el registro de nuevas escuchas en el historial, las estadísticas y las búsquedas recientes. La cola, la caché, los favoritos y las descargas pueden permanecer. No oculta tu conexión.','Private sessions stop new play history, listening statistics and recent searches. Queue, cache, favorites and downloads may remain. Your connection is still visible.'),
+ tr('YouTube Music, SoundCloud, Bandcamp, emisoras y proveedores de letras, portadas y modelos pueden recibir tu dirección IP y los términos o identificadores necesarios para la consulta. Los enlaces externos se rigen por las políticas de cada destino.','YouTube Music, SoundCloud, Bandcamp, stations and lyrics, artwork and model providers may receive your IP and relevant search terms or identifiers. External sites have their own policies.'),
+ tr('Hibi usa el micrófono al pedir dictado. El reconocimiento local requiere el modelo. Si eliges el dictado o traductor del sistema, se aplican las condiciones de ese servicio. La burbuja requiere permiso para mostrarse sobre otras apps.','Hibi uses the microphone for dictation. Local recognition requires a model. System dictation and translation use their own services. Floating controls need overlay permission.'),
+ tr('Los avisos opcionales usan Firebase Cloud Messaging cuando está configurado y pueden requerir un identificador de registro. Puedes desactivarlos en la campana y revisar permisos en Android.','Optional alerts use Firebase Cloud Messaging when configured and may use a registration ID. Turn them off via the bell and review Android permissions.')],
+ terms:[tr('Uso de la beta','Using the beta'),
+ tr('Esta versión de prueba puede cambiar, fallar o perder acceso a servicios externos. Conserva copias de tus playlists antes de actualizar. No hay garantía de disponibilidad continua.','This test build may change, fail or lose access to online services. Back up playlists before updating. Availability is not guaranteed.'),
+ tr('Usa únicamente contenidos y funciones autorizados por el servicio y los titulares. Consulta las condiciones de cada fuente antes de guardar o compartir música.','Use only content and features authorized by the service and rights holders. Check source terms before saving or sharing music.'),
+ tr('Este aviso no limita derechos obligatorios ni las libertades de la licencia GPL. Marcarlo como leído no autoriza el micrófono, las notificaciones ni otros permisos.','This notice does not limit statutory rights or GPL freedoms. Reading it does not authorize access to the microphone, alerts or other permissions.')],
+ rights:[tr('Derechos y reclamaciones','Rights and reports'),
+ tr('Nextbox es independiente de las plataformas musicales. La licencia del programa no concede derechos sobre música, vídeos, letras, nombres, marcas, portadas o emisiones.','Nextbox is independent of the music platforms. The software license does not grant rights to music, videos, lyrics, names, trademarks, artwork or broadcasts.'),
+ tr('Para pedir una revisión, contacta a quien te facilitó esta beta. Incluye la obra, el enlace o identificador, el motivo, tu relación con el contenido y un medio de respuesta. No adjuntes tu copia personal ni documentos sensibles.','For review, contact your beta distributor. Include the work, link or ID, reason, relationship to the content and a reply address. Do not send your personal backup or sensitive documents.')],
+ erase:[tr('Borrar datos','Erase data'),
+ tr('Para borrar solo el historial, entra en Perfil → Datos y almacenamiento. Para eliminar todos los datos privados de la app, primero desactiva los avisos y exporta lo que desees conservar.','To clear activity only, go to Profile → Data and storage. To erase all app data, first disable alerts and export anything you want to keep.'),
+ tr('Abre los ajustes de Android → Almacenamiento → Borrar datos. Perderás el perfil, las playlists y las descargas privadas. Los archivos originales del teléfono y las copias exportadas se gestionan por separado.','Open Android settings → Storage → Clear data. Your profile, playlists and private downloads will be lost. Original phone files and exported backups are managed separately.')]
+ };
+ const [name,...paragraphs]=pages[key];
+ show('policy',name,action('legalCenter','arrow',tr('Centro legal','Legal center'))+'<div class="noticeIntro">'+paragraphs.map(p=>'<p>'+esc(p)+'</p>').join('')+'</div>'+(key==='erase'||key==='privacy'?action('appSettings','tune',tr('Abrir ajustes de Android','Open Android settings')):''))
+}
+function legalFile(doc){
+ show(doc,doc==='gpl'?'GNU GPL v3':tr('Créditos','Credits'),action('legalCenter','arrow',tr('Centro legal','Legal center'))+'<div id="localLegal" class="noticeIntro" role="document"></div>');
+ send('legalText',{doc})
 }
 function welcome(){
  $('footer').hidden=true;
- main.innerHTML=`<div class="splash"><div class="line brand">${logo}Nextbox</div><div class="welcomeNote">${icon('headphones',false,90)}</div><h1>¿Cómo te<br>llamamos?</h1><p>Puedes cambiar tu nombre en Perfil.</p><label class="field nameInput"><input id="nick" maxlength="28" placeholder="Tu nombre (opcional)" enterkeyhint="done"></label>${primary('begin','arrow','Entrar a Nextbox')}</div>`;
+ main.innerHTML=`<div class="splash"><div class="line brand">${logo}Nextbox</div><div class="welcomeNote">${icon('headphones',false,90)}</div><h1>¿Cómo te<br>llamamos?</h1><p>Puedes cambiar tu nombre en Perfil.</p><label class="field nameInput"><input id="nick" maxlength="28" placeholder="Tu nombre (opcional)" enterkeyhint="done"></label>${primary('begin','arrow','Entrar a Nextbox')}${B('legalCenter','Privacidad y condiciones','legalLink')}</div>`;
 }
 const nav={home:'Inicio',search:'Buscar',library:'Biblioteca',user:'Perfil'};
 function paintMain(html,reset){
@@ -562,6 +604,13 @@ function openWorld(){
  if(worldFrame)return;
  clearDock();
  const panel=document.createElement('iframe');
+ panel.addEventListener('load',()=>{
+    const inner=panel.contentDocument;
+    const update=inner?.getElementById('updateDirectory');
+    if(update)update.hidden=true;
+    const note=inner?.getElementById('directoryState');
+    if(note)note.textContent=tr('Beta privada · Catálogo incluido en la aplicación.','Private beta · Station directory included in the app.')
+ });
  panel.id='worldFrame';panel.title='Nextbox Radio · Beta';panel.src='world.html';
  worldFrame=panel;document.body.classList.add('worldOpen');document.body.append(panel)
 }
@@ -571,6 +620,7 @@ function closeWorld(){
  nextSlide=Date.now()+6100
 }
 function goBack(){
+ if(['policy','credits','gpl'].includes(dialog)){legalCenter();return true}
  if(tasteDraft){tasteDraft=null;artistMatches=[];artistTicket=0;draw(true);return true}
  if(worldFrame){if(!worldFrame.contentWindow.radioBack?.())closeWorld();return true}
  if(dialog){close();return true}
@@ -1609,6 +1659,8 @@ function setActive(v){
 document.addEventListener('visibilitychange',()=>setActive(!document.hidden));
 
 const commands={
+ legalCenter,policy,appSettings(){send('appSettings')},gpl(){legalFile('gpl')},
+ readNotice(){db.noticeRead=legalRevision;db.noticeTime=Date.now();if(save())legalCenter()},
  ...socialActions,
  ...pulseActions,
  market(){show('market',tr('Región de Inicio','Home region'),'<p class="sub">'+tr('Ajusta las tendencias y sugerencias de Inicio. La disponibilidad depende del catálogo.','Choose the region for Home recommendations. Availability varies.')+'</p><div class="choices">'+Object.entries(markets).map(([id,label])=>choice('selectMarket',label,id,(db.market||'EC')===id)).join('')+'</div>')},
@@ -1747,7 +1799,7 @@ const commands={
  setSleep(v){send('sleep',{i:+v});close();toast(+v?'Temporizador activado':'Temporizador desactivado')},
  stats(){send('stats');statistics()},period:statistics,
  about(){show('about','Nextbox '+appVersion,'<p class="sub">Reproductor independiente para Android. Las recomendaciones de Inicio provienen del catálogo público de YouTube Music según la región elegida. Usa AndroidX Media3, NewPipe Extractor, Kokoro, Vosk, LRCLIB, Unison y lyrics.ovh. La disponibilidad del catálogo depende de cada servicio.</p>'+action('licenses','library','Licencias y atribuciones')+action('repo','link','Código y créditos en GitHub'))},
- licenses:()=>send('open',{url:'https://github.com/Box-Hibi/NyxBox/blob/main/CREDITOS.md'}),
+ licenses:()=>legalFile('credits'),
  repo:()=>send('open',{url:'https://github.com/Box-Hibi/NyxBox'})
 };
 document.addEventListener('click',e=>{
@@ -1852,6 +1904,9 @@ function receive(name,v){
    }).join('')||'<p class="sub">Sin pistas siguientes para preparar.</p>';return
  }
  if(name==='directoryResult'){worldFrame?.contentWindow?.directoryResult?.(v);return}
+ if(name==='gplText'||name==='creditsText'){
+  if(name===dialog+'Text'&&$('#localLegal'))$('#localLegal').textContent=v;return
+ }
  if(name==='version'){appVersion=String(v);return}
  if(name==='state'&&v.live){if(closingWorld)return;liveSnapshot=v;if($('#radioDock')){refreshDock(v);return}if(!worldFrame)openWorld();worldFrame?.contentWindow?.syncLive?.(v);return}
  if(name==='state'){closingWorld=false;liveSnapshot=null;if($('#radioDock'))clearDock()}

@@ -289,10 +289,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             if(url.isEmpty())network(cmd,a);
                             else importing.start(a,url.startsWith("https://music.apple.com/")?a.getString("id").split("[?#]",2)[0]:url);
                         }
-                        case "directoryUpdate" -> io.execute(()->{
-                            String result=RadioDirectory.update(getApplicationContext());
-                            main.post(()->event("directoryResult",result));
-                        });
+                        case "directoryUpdate" -> event("directoryResult","La beta privada usa el catálogo incluido. Se renueva al actualizar Nextbox.");
                         case "liveTune" -> deck.tuneWorld(a);
                         case "liveStop" -> deck.leaveWorld();
                         case "radioWeb" -> {
@@ -326,6 +323,16 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "hibiSettings" -> deck.radio.configure(a);
                         case "stopHibiRadio" -> {mic.cancel();hibi.stopRadio();hibi.finish();}
                         case "cancelHibi" -> {mic.cancel();hibi.stopRadio();hibi.finish();event("hibiStatus","Sesión cancelada");}
+                        case "appSettings" -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
+                        case "legalText" -> {
+                            String file=a.optString("doc").equals("gpl")?"LICENSE":"CREDITOS.md";
+                            io.execute(()->{
+                                try(InputStream in=getAssets().open(file)){
+                                    String content=Catalog.text(in,100000);
+                                    main.post(()->event(file.equals("LICENSE")?"gplText":"creditsText",content));
+                                }catch(Exception ex){main.post(()->event("toast","No se pudo abrir el documento local"));}
+                            });
+                        }
                         case "newsRefresh" -> News.refresh(MainActivity.this);
                         case "newsOpt" -> {
                             boolean enable=a.optBoolean("enabled");

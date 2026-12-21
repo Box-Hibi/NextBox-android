@@ -2,6 +2,7 @@ apply plugin: 'com.android.application'
 
 android {
     namespace 'io.github.boxhibi.nyxbox'
+    buildFeatures { buildConfig true }
     compileSdk (project.hasProperty('nyxPreview') ? 36 : 37)
     defaultConfig {
         applicationId "io.github.boxhibi.nyxbox"
@@ -11,8 +12,9 @@ android {
         def preview = project.hasProperty('nyxPreview')
         manifestPlaceholders = [nyxLabel: 'Nextbox']
         if (preview && !project.hasProperty('nyxProduction')) applicationIdSuffix = '.preview.nextbox'
-        versionCode 16
-        versionName "2.0.1-beta.4"
+        buildConfigField 'boolean', 'PRIVATE_CHANNEL', 'true'
+        versionCode 17
+        versionName "2.0.1-beta.5"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')
@@ -54,6 +56,8 @@ dependencies {
 def prepareWorld = tasks.register('prepareWorld', Sync) {
     from(rootProject.file('Nextbox-Radio.html')) { rename { 'world.html' } }
     from(rootProject.file('radio/catalog.json'))
+    from(rootProject.file('LICENSE'))
+    from(rootProject.file('CREDITOS.md'))
     into layout.buildDirectory.dir('generated/world')
 }
 tasks.named('preBuild').configure { dependsOn prepareWorld }

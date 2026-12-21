@@ -1,6 +1,6 @@
 # Nextbox · Licencia y atribuciones
 
-El código de Nextbox se publica con la [GNU General Public License v3](LICENSE). El [repositorio](https://github.com/Box-Hibi/NyxBox) contiene el código y las instrucciones de compilación. Las etiquetas de cada versión corresponden a las fuentes de su instalador.
+El código de Nextbox se distribuye con la GNU General Public License v3. Para esta beta privada, solicita al distribuidor el código fuente correspondiente a tu versión, las instrucciones de compilación y los avisos de terceros. La licencia completa se puede consultar sin conexión en el Centro legal.
 
 ## Bibliotecas y recursos
 
@@ -15,3 +15,6 @@ Los modelos locales son [Needle3](https://huggingface.co/Cactus-Compute/needle3)
 Los audios de la emisora se generan con Kokoro y los perfiles ef_dora y af_heart. El reconocimiento opcional utiliza [Vosk](https://alphacephei.com/vosk/) y sus [modelos de inglés y español](https://alphacephei.com/vosk/models). Las letras adicionales proceden de [Unison](https://github.com/better-lyrics/unison) y [lyrics.ovh](https://lyricsovh.docs.apiary.io/). Esta integración de Unison está destinada al proyecto abierto bajo GPLv3 con acceso gratuito a las letras. Los créditos enlazados aparecen al final de la letra.
 
 Las obras musicales, letras, carátulas, nombres y marcas pertenecen a sus respectivos titulares. Esta licencia de software no otorga permisos de redistribución sobre el catálogo.
+
+
+La base de estadísticas utiliza AndroidX Room. Nextbox Radio incorpora datos de Radio Browser, geografía de GeoNames y atribuciones adicionales consultables en la información del mapa. El estado de una emisora depende de su proveedor.

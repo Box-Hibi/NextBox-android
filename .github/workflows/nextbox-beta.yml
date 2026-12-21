@@ -147,17 +147,18 @@ jobs:
           name: Nextbox-beta.apk
           skip-decompress: true
       - uses: actions/download-artifact@v8
-        if: needs.sign.outputs.code == '16'
+        if: needs.sign.outputs.code == '17'
         with:
           name: Nextbox-beta.apk
           skip-decompress: true
           github-token: ${{ github.token }}
-          run-id: 50687759802
+          run-id: 50689737955
           path: previous
       - name: Verify previous package
         run: |
-          curl --fail -LsS --retry 2 https://github.com/Box-Hibi/NyxBox/releases/download/v2.0.0/Nextbox.apk -o previous.apk
-          unzip -t Nextbox-beta.apk assets/world.html assets/catalog.json
+          test -s previous/Nextbox-beta.apk
+          unzip -p Nextbox-beta.apk assets/LICENSE | grep 'Version 3, 29 June 2007'
+          unzip -t Nextbox-beta.apk assets/world.html assets/catalog.json assets/LICENSE assets/CREDITOS.md
       - name: Android emulator
         timeout-minutes: 10
         run: |
@@ -188,12 +189,10 @@ jobs:
           adb shell wm size 720x1520
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
-          adb install previous.apk
-          if [ -f previous/Nextbox-beta.apk ]; then
-          adb install -r previous/Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.3'
-          fi
+          adb install previous/Nextbox-beta.apk
+          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.4'
           adb install -r Nextbox-beta.apk
+          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.5'
           adb shell dumpsys package "$pkg" | grep versionName
           adb shell am start -W -n "$pkg/.MainActivity"
           sleep 8

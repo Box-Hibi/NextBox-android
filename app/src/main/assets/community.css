@@ -181,3 +181,11 @@ body.speakingDj:not(.still,.suspended) .radioDisc .ripples{animation:radioBeat 7
 .lightMode .ambient{display:none}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+.legalLink{display:block;margin:8px auto 0;min-height:44px;color:inherit;background:transparent;text-decoration:underline;text-underline-offset:4px;font-size:14px}
+#sheet:is([data-view=legal],[data-view=policy],[data-view=credits],[data-view=gpl]){max-height:92dvh;overscroll-behavior:contain}
+.noticeIntro{padding:14px 16px;border-radius:20px;background:#8881;line-height:1.55;overflow-wrap:anywhere}
+.noticeIntro small{color:var(--accent);letter-spacing:.08em}
+.noticeIntro p{margin:.65em 0;font-size:15px;line-height:1.55}
+#localLegal{white-space:pre-wrap;font-size:14px;user-select:text;-webkit-user-select:text}
+.splash:has(.legalLink){height:auto;overflow:auto;padding-bottom:32px}

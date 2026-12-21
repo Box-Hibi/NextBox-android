@@ -37,7 +37,16 @@ public final class News extends Worker {
             }
         }
     }
+    // This test channel has no public feed. Never put GitHub credentials on devices.
+    static boolean privateChannel(){return BuildConfig.PRIVATE_CHANNEL;}
     static void start(Context c){
+        if(privateChannel()){
+            var jobs=WorkManager.getInstance(c);
+            jobs.cancelUniqueWork("bulletins");jobs.cancelUniqueWork("get-bulletins");
+            jobs.cancelUniqueWork("nextbox-update");
+            if(firebase(c)&&prefs(c).getBoolean("alerts",false)&&!prefs(c).getBoolean("push",false)&&permission(c))opt(c,true);
+            return;
+        }
         var wm=WorkManager.getInstance(c);
         var req=new PeriodicWorkRequest.Builder(News.class,3,TimeUnit.HOURS)
             .setConstraints(network()).build();
@@ -47,6 +56,7 @@ public final class News extends Worker {
     }
     static Constraints network(){return new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();}
     static void refresh(Context c){
+        if(privateChannel())return;
         WorkManager.getInstance(c).enqueueUniqueWork("get-bulletins",ExistingWorkPolicy.KEEP,
             new OneTimeWorkRequest.Builder(News.class).setConstraints(network()).build());
     }
@@ -64,7 +74,8 @@ public final class News extends Worker {
         out.put("items",shown);
         out.put("alerts",permission(c)&&p.getBoolean("alerts",false))
             .put("push",firebase(c)&&p.getBoolean("push",false)).put("patches",p.getBoolean("patches",false));
-        Updates.describe(c,out);
+        if(!privateChannel())Updates.describe(c,out);
+        else {out.remove("release");out.put("official",false).put("privateChannel",true);}
         return out;
     }
     static synchronized void post(Context c,String id,String title,String body){
@@ -112,6 +123,7 @@ public final class News extends Worker {
         }
     }
     @Override public Result doWork(){
+        if(privateChannel())return Result.success();
         Context c=getApplicationContext();
         try{
             var http=(HttpURLConnection)new URL(FEED).openConnection();
