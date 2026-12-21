@@ -208,5 +208,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Revisar metadatos públicos de Firebase
+        if: startsWith(github.event.head_commit.message, 'test(ui):')
+        run: |
+          for module in firebase-bom firebase-config; do
+            curl -fsSL --retry 2 "https://dl.google.com/dl/android/maven2/com/google/firebase/$module/maven-metadata.xml" | python3 -c 'import sys,xml.etree.ElementTree as ET; r=ET.parse(sys.stdin); print(r.findtext("artifactId"),r.findtext("versioning/latest"))'
+          done
       - run: npm install --no-save playwright@1.55.1
       - run: CHROME_BIN=$(which google-chrome) node tests/interface.cjs
