@@ -298,7 +298,15 @@ function volumeLabel(){return (state.mix?.game?tr('Juego · ','Game · '):'')+(s
 function volumeButton(){return B('volumePanel',icon('headphones',false,15)+'<span>'+volumeLabel()+'</span>','appVolume','',tr('Volumen de Nextbox','Nextbox volume'))}
 function refreshMixer(){
  const el=$('.appVolume span');if(el&&el.textContent!==volumeLabel())el.textContent=volumeLabel();
- const size=$('#cacheUsed');if(size)size.textContent=cacheSummary()
+ const size=$('#cacheUsed');
+ if(size){
+  const summary=cacheSummary();if(size.textContent!==summary)size.textContent=summary;
+  const buffer=$('#bufferInfo'),label=bufferLabel();if(buffer&&buffer.textContent!==label)buffer.textContent=label
+ }
+ if(dialog==='playback'||dialog==='cache'){
+  const hint=$('#sheet [data-do="'+(dialog==='playback'?'mobileWarm':'playback')+'"] small');
+  if(hint&&hint.textContent!==mobileWarmLabel())hint.textContent=mobileWarmLabel()
+ }
 }
 function volumePanel(){
  const m={level:100,bed:11,voice:100,...state.mix};
@@ -318,16 +326,28 @@ document.addEventListener('input',({target:t})=>{
 });
 function mbLabel(v){return v>=1024?(v/1024)+' GB':v+' MB'}
 function cacheSummary(){return ((state.cacheBytes||0)/1048576).toFixed(1)+' MB / '+mbLabel(state.cacheMB||512)}
+function mobileWarmLabel(){
+ const count=state.warmCount??3;
+ if(state.low)return tr('En pausa por ahorro de datos','Paused for data saving');
+ if(!state.mobileWarm)return tr('Desactivada','Off');
+ if(!count)return tr('En pausa · Ninguna pista seleccionada','Paused · No tracks selected');
+ if(state.dataRestricted)return tr('En pausa por el ahorro de datos de Android','Paused by Android Data Saver');
+ const tracks=count===1?tr('1 pista','1 track'):count+tr(' pistas',' tracks');
+ return tracks+tr(' · hasta 384 KB de audio por pista',' · up to 384 KB of audio per track')
+}
+function bufferLabel(){
+ return tr('Audio en búfer · ','Buffered audio · ')+Math.floor((state.bufferMs||0)/1000)+' s'
+}
 function cachePanel(){
  const picker=(cmd,values,selected,label)=>'<div class="choices cacheOptions">'+values.map(n=>choice(cmd,label(n),n,n===selected)).join('')+'</div>';
  show('cache','Caché de reproducción','<strong id="cacheUsed">'+cacheSummary()+'</strong>'+
  '<p class="sub">Primero se carga la canción actual. Si hay margen, se preparan las siguientes. Los fragmentos guardados ayudan cuando se corta la conexión. Usa Descargas para escuchar pistas completas sin red.</p>'+
  section('Próximas canciones')+picker('warmCount',[0,1,2,3,4,5],state.warmCount??3,n=>n?String(n):'Ninguna')+
- '<p class="sub">Búfer al abrir · '+Math.floor((state.bufferMs||0)/1000)+' s. En ahorro de datos se suspende la precarga.</p>'+
+ '<p class="sub" id="bufferInfo">'+bufferLabel()+'</p>'+
  '<div id="preloadStatus" aria-live="polite"></div>'+action('warmReport','sync','Comprobar canciones precargadas')+
  section('Canciones anteriores')+picker('keepPast',[0,1,3,5,10,15,25],state.keepPast??5,String)+
  section('Espacio máximo')+picker('cacheSize',[64,128,256,512,1024,2048,3072,4096,5120],state.cacheMB||512,mbLabel)+
- action('playback','tune','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada':'Desactivada')+action('emptyCache','trash','Vaciar caché'));
+ action('playback','tune','Precarga con datos móviles','',mobileWarmLabel())+action('emptyCache','trash','Vaciar caché'));
  refreshWarm(true)
 }
 let bulletins={items:[]};

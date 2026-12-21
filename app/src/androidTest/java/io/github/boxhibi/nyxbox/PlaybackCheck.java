@@ -35,7 +35,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
     private void until(Callable<Boolean> check,String reason) throws Exception {
         long deadline=SystemClock.elapsedRealtime()+12000;
         while(!ui(check)){
-            if(SystemClock.elapsedRealtime()>deadline)throw new AssertionError(reason+ui(()->deck==null?"":" · "+deck.state(deck.rev)+" · "+deck.player.getPlayerError()));
+            if(SystemClock.elapsedRealtime()>deadline)throw new AssertionError(reason+ui(()->deck==null?"":" · "+deck.state(deck.rev)+" · state="+deck.player.getPlaybackState()+" suppression="+deck.player.getPlaybackSuppressionReason()+" service="+deck.isPlaybackOngoing()+" · "+deck.player.getPlayerError()));
             Thread.sleep(35);
         }
     }
@@ -227,8 +227,23 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         File localTest=new File(app.getCacheDir(),"listen-fixture.wav");
         java.nio.file.Files.copy(fixture.toPath(),localTest.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         deck.vault.saveDownload(trackForClock,localTest);
+        var trace=new androidx.media3.common.Player.Listener(){
+            @Override public void onPlaybackStateChanged(int value){
+                String info="State "+value+" ms="+deck.player.getCurrentPosition()+" foreground="+deck.isPlaybackOngoing();
+                if(value==androidx.media3.common.Player.STATE_IDLE)
+                    android.util.Log.i("NextboxTest",info,new Throwable("Idle transition"));
+                else android.util.Log.i("NextboxTest",info);
+            }
+            @Override public void onPlayWhenReadyChanged(boolean value,int reason){
+                android.util.Log.i("NextboxTest","Play="+value+" reason="+reason);
+            }
+            @Override public void onPlaybackSuppressionReasonChanged(int reason){
+                android.util.Log.i("NextboxTest","Suppression="+reason);
+            }
+        };
         try{
             ui(()->{
+                deck.player.addListener(trace);
                 deck.command("clearStats",new JSONObject());
                 deck.command("privateListening",new JSONObject().put("enabled",true));
                 deck.set(new JSONArray().put(trackForClock),0,0,true);
@@ -243,9 +258,12 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 deck.player.seekTo(0);deck.play();return null;
             });
             until(()->deck.player.isPlaying(),"No se reanudó la canción");
-            ui(()->{screen.moveTaskToBack(true);return null;});
+            if(!ui(()->screen.moveTaskToBack(true)))throw new AssertionError("No pasó a segundo plano");
             until(()->!screen.visible,"La actividad continúa visible");
-            until(()->deck.player.isPlaying()&&deck.player.getCurrentPosition()>=5700,"Se interrumpió el audio en segundo plano");
+            long startBackground=ui(()->deck.player.getCurrentPosition());
+            until(()->deck.player.isPlaying()&&!screen.visible&&deck.isPlaybackOngoing()
+                &&deck.player.getCurrentPosition()>=Math.max(5700,startBackground+4500),"Se interrumpió el audio en segundo plano");
+            android.util.Log.i("NextboxTest","Background playback ms="+ui(()->deck.player.getCurrentPosition())+" start="+startBackground);
             ui(()->{deck.player.pause();return null;});
             PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
             var events=media.signals();
@@ -259,7 +277,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
             if(media.signals().length()!=0||media.rows().serial()!=serial)throw new AssertionError("Confirmación del historial");
         }finally{
-            ui(()->{deck.player.pause();deck.player.clearMediaItems();return null;});
+            ui(()->{deck.player.removeListener(trace);deck.player.pause();deck.player.clearMediaItems();return null;});
             deck.vault.forget(SECOND);
         }
     }

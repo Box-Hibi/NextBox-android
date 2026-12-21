@@ -15,7 +15,8 @@ final class Crossfade implements Player.Listener {
     private int next=-1;
     private String target="";
     private long window;
-    private boolean started;
+    private boolean started,remote;
+    void metered(){if(remote)cancel();}
     private final Runnable timer=this::step;
     Crossfade(Deck deck,DataSource.Factory sources){
         this.deck=deck;this.sources=sources;primary=deck.player;
@@ -33,7 +34,7 @@ final class Crossfade implements Player.Listener {
     void cancel(){
         deck.main.removeCallbacks(timer);
         ExoPlayer old=incoming;
-        incoming=null;started=false;target="";next=-1;
+        incoming=null;started=false;remote=false;target="";next=-1;
         if(old!=null){old.setVolume(0);old.release();deck.mix.overlap(null,0);}
     }
     void release(){primary.removeListener(this);cancel();}
@@ -48,7 +49,8 @@ final class Crossfade implements Player.Listener {
             MediaItem item=primary.getMediaItemAt(next);
             target=item.mediaId;
             if(target.equals(deck.current()))return;
-            if(target.startsWith("https:")&&!deck.vault.audio(target).isFile()){
+            remote=target.startsWith("https:")&&!deck.vault.audio(target).isFile();
+            if(remote){
                 ConnectivityManager cm=deck.getSystemService(ConnectivityManager.class);
                 if(cm==null||cm.isActiveNetworkMetered()||cm.getActiveNetwork()==null)return;
             }

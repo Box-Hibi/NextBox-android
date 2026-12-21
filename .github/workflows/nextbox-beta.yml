@@ -161,12 +161,12 @@ jobs:
           name: Nextbox-beta.apk
           skip-decompress: true
       - uses: actions/download-artifact@v8
-        if: needs.sign.outputs.code == '20'
+        if: needs.sign.outputs.code == '21'
         with:
           name: Nextbox-beta.apk
           skip-decompress: true
           github-token: ${{ github.token }}
-          run-id: 50837828122
+          run-id: 50842130326
           path: previous
       - uses: actions/download-artifact@v4
         with:
@@ -210,9 +210,9 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous/Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.7'
+          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.8'
           adb install -r Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.8'
+          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.9'
           adb shell dumpsys package "$pkg" | grep versionName
           adb shell am start -W -n "$pkg/.MainActivity"
           sleep 8
@@ -223,8 +223,10 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell cmd statusbar collapse
           adb shell am instrument -w -e storage true "$pkg.preview.nextbox.test/$pkg.PlaybackCheck" | tee storage-check.txt
+          adb logcat -d -s NextboxTest | tail -60 || true
           if ! grep -F 'OKTEST Room transactions' storage-check.txt; then
             adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+            adb logcat -d -s NextboxTest ExoPlayerImpl ExoPlayerImplInternal MediaSessionService MediaFocusControl | tail -100 || true
             adb logcat -d | grep -E 'NextboxTest|ANR in|CONSOLE|DENIED|System UI|chromium.*ERROR|AndroidRuntime|WindowManager.*nyxbox|ActivityTaskManager.*nyxbox' | tail -50 || true
             exit 1
           fi

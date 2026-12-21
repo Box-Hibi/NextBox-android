@@ -6,7 +6,7 @@ const send=(cmd,data={})=>window.Nyx?.send(cmd,JSON.stringify(data));
 const real=t=>t&&typeof t.id==='string'&&!t.id.startsWith('demo:');
 const videoKey=t=>t?.id?.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/)?.[1]||'';
 const videoCapable=t=>!!videoKey(t)&&t?.source==='YouTube';
-let appVersion='2.0.1-beta.8';
+let appVersion='2.0.1-beta.9';
 let db={name:'',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
 const profileStore=nextboxProfile(window.Nyx,localStorage,message=>setTimeout(()=>toast(message),0));
 profileStore.load(db);
@@ -1321,7 +1321,7 @@ function sound(){
 }
 function playback(){
  show('playback','Reproducción',section('Velocidad')+`<div class="buttons">${[.75,1,1.25,1.5,2].map(v=>choice('speed',v+'×',v,state.speed===v)).join('')}</div>`+
- action('cachePanel','library','Caché de reproducción','',cacheSummary())+section('Calidad de audio')+'<div class="choices">'+choice('quality','Automática','auto',!state.low&&state.automatic!==false)+choice('quality','Máxima','high',!state.low&&state.automatic===false)+choice('quality','Ahorro','low',!!state.low)+'</div><p class="sub">Se aplica al abrir una pista. Automática reduce la calidad si la conexión es lenta o se atasca.</p>'+action('mobileWarm','headphones','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada · hasta 192 KB por pista · 3 próximas':'Desactivada')+action('silence','eq','Omitir silencios','',state.skipSilence?'Activado':'Desactivado')+
+ action('cachePanel','library','Caché de reproducción','',cacheSummary())+section('Calidad de audio')+'<div class="choices">'+choice('quality','Automática','auto',!state.low&&state.automatic!==false)+choice('quality','Máxima','high',!state.low&&state.automatic===false)+choice('quality','Ahorro','low',!!state.low)+'</div><p class="sub">Se aplica al abrir una pista. Automática reduce la calidad si la conexión es lenta o se atasca.</p>'+action('mobileWarm','headphones','Precarga con datos móviles','',mobileWarmLabel())+action('silence','eq','Omitir silencios','',state.skipSilence?'Activado':'Desactivado')+
  section('Resolución de vídeo')+`<div class="choices">${[360,720,1080].map(h=>choice('height',h+'p',h,(state.height||720)===h)).join('')}</div><p class="sub">Se usa la resolución disponible más cercana. El ahorro de datos da prioridad a 360p.</p>`+action('sleep','moon','Temporizador')+action('output','tune','Ajustes de sonido de Android'));
 }
 function timer(){
@@ -1955,7 +1955,7 @@ function switchPoster(t){
 }
 let preload=[];
 function warmCovers(){
- if(!foreground||document.hidden||db.lightMode||state.warmCount===0||!queue.length||state.low||navigator.connection?.saveData||(!state.mobileWarm&&navigator.connection?.type==='cellular'))return;
+ if(!foreground||document.hidden||db.lightMode||state.warmCount===0||!queue.length||state.low||navigator.onLine===false||navigator.connection?.saveData||state.metered===true||navigator.connection?.type==='cellular')return;
  const order=state.shuffle&&queueOrder.length===queue.length?queueOrder:null,at=order?order.indexOf(state.idx):state.idx;
  preload=[1,2].slice(0,state.warmCount??2).map(n=>queue[order?order[at+n]:at+n]?.cover).filter(src=>src&&/^https:\/\/|^art\//.test(src)).map(src=>{const im=new Image();im.fetchPriority='low';im.src=src;return im})
 }
@@ -2282,7 +2282,9 @@ function receive(name,v){
  if(name==='transfer')return showTransfer(v);
  if(name==='toast')return toast(v);
  if(name==='stats'){stats=v;if(tab==='user'&&!page())draw();if(dialog==='stats')statistics();if(dialog==='replay')replay(replayYear,replayMonth);return}
- if(name==='library'){library=v;offlineCovers.clear();for(const item of library)if(item.localCover)offlineCovers.set(item.id,item.localCover);
+ if(name==='library'){library=v;
+  if(dialog==='queue'&&!drag){renderWarm([]);refreshWarm(true)}
+  offlineCovers.clear();for(const item of library)if(item.localCover)offlineCovers.set(item.id,item.localCover);
   if(dialog==='largeDownloads')largeDownloads();else if(dialog==='data')readUsage();
   if(current()&&offlineCovers.has(current().id)){drawMini();if(!player.hidden&&!folding)switchPoster(current())}
   if(tab==='library'||page()?.key||tab==='home'&&!page()&&player.hidden)draw();return}
@@ -2324,6 +2326,7 @@ function receive(name,v){
    if(changed)$$('main [data-track]').forEach(el=>el.classList.toggle('current',el.dataset.track===t?.id));
   }
   if(dialog==='cache'||dialog==='queue')refreshWarm();
+  if(v.metered&&!old.metered)preload=[];
   progress();return;
  }
  if(name==='search' && v.token===csvProgress && dialog==='matching'){

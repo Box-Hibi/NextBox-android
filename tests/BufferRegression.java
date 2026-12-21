@@ -11,6 +11,16 @@ public final class BufferRegression {
         assert p.stalled(128000,true,true,2000,2000);
         assert NetworkPolicy.resumePoint(2000,true)==1350;
         assert NetworkPolicy.resumePoint(200,true)==0;
+        assert NetworkPolicy.mayPreload(true,false,false,false,true);
+        assert !NetworkPolicy.mayPreload(false,false,false,true,false);
+        assert !NetworkPolicy.mayPreload(true,true,false,true,false);
+        assert !NetworkPolicy.mayPreload(true,false,true,false,false);
+        assert !NetworkPolicy.mayPreload(true,false,true,true,true);
+        assert NetworkPolicy.mayPreload(true,false,true,true,false);
+        for(int i=0;i<=5;i++){
+            assert i*NetworkPolicy.warmBytes(true,false,35000,180000,2_000_000)==i*384*1024;
+            assert i*NetworkPolicy.warmBytes(true,false,35000,180000,900_000)==i*192*1024;
+        }
         assert NetworkPolicy.warmBytes(true,true,35000,190000,1500000)==192*1024;
         assert NetworkPolicy.warmBytes(true,false,35000,190000,1500000)==384*1024;
         assert NetworkPolicy.warmBytes(true,false,5000,190000,1500000)==0;
@@ -41,6 +51,6 @@ public final class BufferRegression {
         clock.sample(5500,10000,60000,false,2,true,false);
         clock.sample(50000,10000,60000,false,2,true,false);
         assert clock.takeSeconds(true)==5;
-        System.out.println("OK audio recovery, offline backoff, listening clock, pause, seek, speed, completion and skip");
+        System.out.println("OK metered network limits, data saver, audio recovery, offline backoff, listening clock, pause, seek, speed, completion and skip");
     }
 }

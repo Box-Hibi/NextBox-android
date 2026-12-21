@@ -752,6 +752,23 @@ const assert = require('node:assert/strict');
     await call('state',{...base,idx:1,queue:sample,nativeListening:true});
     assert.ok(!(await page.locator('#mini').innerText()).includes('Esperando conexión'));
     console.log('OKTEST offline queue, shuffled order, partial and full cache, next available');
+    await value(()=>{close();db.uiLang='es';playback()});
+    const mobileHint=page.locator('#sheet [data-do="mobileWarm"] small');
+    for(const [count,text] of [[0,'Ninguna'],[1,'1 pista ·'],[3,'3 pistas'],[5,'5 pistas']]){
+      await call('state',{...base,mobileWarm:true,low:false,warmCount:count});
+      assert.ok((await mobileHint.innerText()).includes(text));
+      assert.equal((await mobileHint.innerText()).includes('384 KB'),count>0);
+    }
+    await call('state',{...base,low:false,mobileWarm:true,dataRestricted:true,warmCount:3});
+    assert.match(await mobileHint.innerText(),/Android/);
+    await call('state',{...base,low:true,mobileWarm:true,warmCount:5});
+    assert.match(await mobileHint.innerText(),/ahorro/);
+    await value(()=>cachePanel());
+    await call('state',{...base,bufferMs:13240,mobileWarm:false,low:false});
+    assert.match(await page.locator('#bufferInfo').innerText(),/13 s/);
+    await call('state',{...base,bufferMs:22700,mobileWarm:false,low:false});
+    assert.match(await page.locator('#bufferInfo').innerText(),/22 s/);
+    console.log('OKTEST mobile preload limits, restricted data, live buffer');
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
   } finally { await browser.close(); }

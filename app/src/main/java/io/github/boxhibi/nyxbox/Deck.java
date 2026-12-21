@@ -282,8 +282,15 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         }
     };
     boolean allowWarm(ConnectivityManager cm){
-        return cm!=null && !low && connected()
-            && (!cm.isActiveNetworkMetered() || mobileWarm && cm.getRestrictBackgroundStatus()!=ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED);
+        if(cm==null)return false;
+        boolean metered=cm.isActiveNetworkMetered();
+        return NetworkPolicy.mayPreload(connected(),low,metered,mobileWarm,
+            metered&&cm.getRestrictBackgroundStatus()==ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED);
+    }
+    // Recheck after resolving a stream. A Wi-Fi request must not fill a whole track on mobile.
+    private boolean sameWarmNetwork(ConnectivityManager cm,android.net.Network route,int ticket,boolean metered){
+        return ticket==warmGeneration&&route!=null&&route.equals(cm.getActiveNetwork())&&
+            metered==cm.isActiveNetworkMetered()&&allowWarm(cm);
     }
     List<String> upcoming(){
         List<String> result=new ArrayList<>();
@@ -314,6 +321,8 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(ids.isEmpty())return;
         long duration=player.getDuration(),ahead=player.getTotalBufferedDuration();
         long remaining=duration>0?duration-player.getCurrentPosition():Long.MAX_VALUE;
+        android.net.Network route=cm.getActiveNetwork();
+        if(route==null)return;
         boolean metered=cm.isActiveNetworkMetered(),eco=economy();
         int bytes=NetworkPolicy.warmBytes(metered,eco,ahead,remaining,bandwidth.getBitrateEstimate());
         if(bytes==0){if(remaining>1500)main.postDelayed(warmNext,2000);return;}
@@ -324,11 +333,11 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             boolean incomplete=false;
             // Seed each selected track before filling longer recordings.
             for(int pass=0;pass<(extended?2:1);pass++)for(String id:ids){
-                if(ticket!=warmGeneration||!allowWarm(cm)||metered!=cm.isActiveNetworkMetered()||getCacheDir().getUsableSpace()<64L*1024*1024)return;
+                if(!sameWarmNetwork(cm,route,ticket,metered)||getCacheDir().getUsableSpace()<64L*1024*1024)return;
                 if(!id.startsWith("https://")||vault.audio(id).isFile()||disk.complete(id)!=null)continue;
                 try{
                     Catalog.Source src=Catalog.resolve(id,eco,false);
-                    if(ticket!=warmGeneration)return;
+                    if(!sameWarmNetwork(cm,route,ticket,metered))return;
                     disk.remember(id,src.key);
                     long n=pass==0?bytes:Math.min(32*SongCache.MB,limit.max/10);
                     long len=disk.length(id,src.key);
@@ -341,12 +350,12 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                             long now=SystemClock.elapsedRealtime();
                             if(ticket==warmGeneration&&now-lastCheck[0]<1000)return;
                             lastCheck[0]=now;
-                            if(ticket!=warmGeneration||!allowWarm(cm)||metered!=cm.isActiveNetworkMetered()){
+                            if(!sameWarmNetwork(cm,route,ticket,metered)){
                                 CacheWriter w=writer;if(w!=null)w.cancel();
                             }
                         });
                     writer=task;
-                    if(ticket==warmGeneration)task.cache();
+                    if(sameWarmNetwork(cm,route,ticket,metered))task.cache();else return;
                 }catch(Exception|LinkageError ignored){incomplete=true;}
                 finally{writer=null;}
             }
@@ -368,10 +377,28 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         prefetch.execute(()->disk.trim(false));
         if(!low&&player.isPlaying())main.postDelayed(warmNext,900);
     }
-    private boolean seenNetwork,hasNetworkCallback;
+    private boolean seenNetwork,hasNetworkCallback,watchingDataSaver;
+    private boolean meteredRoute=true,dataRestricted;
+    private void updateDataPolicy(){
+        ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+        meteredRoute=cm==null||cm.isActiveNetworkMetered();
+        dataRestricted=cm!=null&&cm.getRestrictBackgroundStatus()==ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED;
+    }
+    private final Runnable routeChanged=()->{
+        if(libraryIO.isShutdown())return;
+        updateDataPolicy();
+        cancelWarm();
+        if(meteredRoute)crossfade.metered();
+    };
+    private final BroadcastReceiver dataSaver=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            if(libraryIO.isShutdown()||!ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED.equals(intent.getAction()))return;
+            updateDataPolicy();scheduleWarm();changed();
+        }
+    };
     private int offlineChecks;
     private final Runnable networkGone=()->{
-        if(!connected()&&!libraryIO.isShutdown())cancelWarm();
+        if(!connected()&&!libraryIO.isShutdown())routeChanged.run();
     };
     private final Runnable refreshConnection=this::refreshOnNetwork;
     private void refreshOnNetwork(){
@@ -407,7 +434,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             if(!c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)){onLost(n);return;}
             boolean unmetered=c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
             if(n.equals(last)&&free==unmetered)return;
-            last=n;free=unmetered;main.removeCallbacks(refreshConnection);main.postDelayed(refreshConnection,450);
+            last=n;free=unmetered;main.post(routeChanged);main.removeCallbacks(refreshConnection);main.postDelayed(refreshConnection,450);
         }
     };
     private boolean waitingNetwork;
@@ -528,6 +555,13 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         privateListening=prefs.getBoolean("privateListening",false);
         player.addListener(this);
         restoreMedia();
+        updateDataPolicy();
+        try{
+            var filter=new IntentFilter(ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED);
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(dataSaver,filter,Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(dataSaver,filter);
+            watchingDataSaver=true;
+        }catch(RuntimeException ignored){}
         try{getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(connection);hasNetworkCallback=true;}catch(RuntimeException ignored){}
         onAudioSessionIdChanged(player.getAudioSessionId());
 
@@ -778,7 +812,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         var f=player.getAudioFormat();
         if(f!=null) o.put("format",String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
             .put("rate",f.bitrate).put("hz",f.sampleRate);
-        o.put("offlineWait",waitingNetwork).put("bufferMs",player.getTotalBufferedDuration()).put("warmCount",warmCount).put("stalls",stalls).put("retries",retries).put("pending",pending.size());
+        o.put("metered",meteredRoute).put("dataRestricted",dataRestricted).put("offlineWait",waitingNetwork).put("bufferMs",player.getTotalBufferedDuration()).put("warmCount",warmCount).put("stalls",stalls).put("retries",retries).put("pending",pending.size());
         if(seen!=rev){
             o.put("queue",queue());
             Timeline tl=player.getCurrentTimeline();
@@ -1033,6 +1067,8 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                     }
                     main.post(()->{if(showing()&&generation==warmGeneration)ui.event("warmReport",report);});
                 });
+                // A read-only cache poll must not persist the player or refresh its widgets.
+                return;
             }
             case "repairArt" -> upgradeCovers();
             case "pauseDownload","cancelDownload" -> {
@@ -1212,6 +1248,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     @Override public void onDestroy(){
         trackListening(true);
         availability.detach();
+        if(watchingDataSaver)unregisterReceiver(dataSaver);
         
         main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);
         try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(connection);}catch(RuntimeException ignored){}
