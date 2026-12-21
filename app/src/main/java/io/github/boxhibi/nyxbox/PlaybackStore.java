@@ -22,6 +22,8 @@ public abstract class PlaybackStore extends RoomDatabase {
         @Query("DELETE FROM media_rows WHERE bucket=:bucket") void clear(String bucket);
         @Query("DELETE FROM media_rows WHERE bucket='vault' AND keyId=:id") void forget(String id);
         @Query("SELECT EXISTS(SELECT 1 FROM media_rows WHERE bucket=:bucket AND keyId=:id)") boolean has(String bucket,String id);
+        @Query("SELECT COALESCE(MAX(ordinal),0) FROM media_rows WHERE bucket='signals' OR (bucket='flags' AND keyId='serial')") int serial();
+        @Query("DELETE FROM media_rows WHERE bucket='signals' AND ordinal<=:through") void acknowledge(int through);
         @Insert(onConflict=OnConflictStrategy.REPLACE) void put(Row row);
     }
     abstract Rows rows();
@@ -78,6 +80,20 @@ public abstract class PlaybackStore extends RoomDatabase {
     JSONArray read(String name)throws JSONException{
         JSONArray result=new JSONArray();
         for(Row row:rows().list(name))result.put(new JSONObject(row.body));
+        return result;
+    }
+    // Bounded delivery log. Keep the high-water mark after an acknowledgement or restart.
+    void signal(String data){
+        runInTransaction(()->{
+            int next=rows().serial()+1;
+            rows().put(row("flags","serial",next,"1"));
+            rows().put(row("signals",String.valueOf(next),next,data));
+            rows().acknowledge(next-100);
+        });
+    }
+    JSONArray signals()throws JSONException{
+        var result=new JSONArray();
+        for(Row r:rows().list("signals"))result.put(new JSONObject(r.body).put("serial",r.ordinal));
         return result;
     }
     private void replaceRows(String name,List<String> data){

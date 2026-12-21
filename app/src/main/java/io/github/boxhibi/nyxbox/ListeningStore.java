@@ -58,13 +58,14 @@ public abstract class ListeningStore extends RoomDatabase {
         }
         return instance;
     }
-    static void count(Context app,String id,String data,long now){
+    static void count(Context app,String id,String data,long now,long seconds){
+        if(seconds<=0)return;
         worker.execute(()->{
             try{
                 var db=open(app);
                 Play row=new Play();row.track=id;row.metadata=data;
                 row.month=new java.text.SimpleDateFormat("yyyy-MM",Locale.ROOT).format(new Date(now));
-                db.runInTransaction(()->{db.plays().insert(row);db.plays().bump(row.month,id,5,now,data);});
+                db.runInTransaction(()->{db.plays().insert(row);db.plays().bump(row.month,id,seconds,now,data);});
             }catch(Exception e){android.util.Log.w("Nextbox","No se pudo registrar la escucha");}
         });
     }

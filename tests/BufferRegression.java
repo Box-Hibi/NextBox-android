@@ -16,6 +16,31 @@ public final class BufferRegression {
         assert NetworkPolicy.warmBytes(true,false,5000,190000,1500000)==0;
         assert NetworkPolicy.warmBytes(false,false,35000,190000,1500000)>0;
         assert NetworkPolicy.economy(false,true,100000,200,true);
-        System.out.println("OK current audio priority, progress and stalls");
+        assert NetworkPolicy.offlineDelay(1,true)==60000;
+        assert NetworkPolicy.offlineDelay(0,false)==3000;
+        assert NetworkPolicy.offlineDelay(100,false)==60000;
+        assert NetworkPolicy.warmRetry(1)==10000&&NetworkPolicy.warmRetry(3)==40000;
+        assert NetworkPolicy.warmRetry(4)==-1;
+        var clock=new ListenClock();
+        clock.anchor(0,0,true,1);
+        assert clock.sample(5000,5000,60000,true,1,false,false)==ListenClock.START;
+        assert clock.sample(10000,5000,60000,true,1,false,false)==0;
+        assert clock.sample(15000,55000,60000,true,1,false,false)==0;
+        assert clock.heard==5000&&clock.takeSeconds(true)==5;
+        clock.anchor(20000,6000,true,1);
+        assert (clock.sample(21500,7500,60000,false,1,true,true)&ListenClock.SKIP)!=0;
+        clock.reset();clock.anchor(0,0,true,1);
+        int completions=0,bookmarks=0;
+        for(int i=1;i<=12;i++){
+            int flags=clock.sample(i*5000L,i*5000L,60000,true,1,false,false);
+            if((flags&ListenClock.FINISHED)!=0)completions++;
+            if((flags&ListenClock.BOOKMARK)!=0)bookmarks++;
+        }
+        assert completions==1&&bookmarks>=2&&clock.bookmark()==0;
+        clock.reset();clock.anchor(500,0,true,2);
+        clock.sample(5500,10000,60000,false,2,true,false);
+        clock.sample(50000,10000,60000,false,2,true,false);
+        assert clock.takeSeconds(true)==5;
+        System.out.println("OK audio recovery, offline backoff, listening clock, pause, seek, speed, completion and skip");
     }
 }

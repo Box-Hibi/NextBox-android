@@ -87,6 +87,10 @@ final class SongCache {
         }
         return n;
     }
+    synchronized long knownLength(String id){
+        String key=keys.get(id);
+        return key==null?-1:length(id,key);
+    }
     synchronized long cachedStart(String id){
         String key=keys.get(id);
         if(key==null)return 0;

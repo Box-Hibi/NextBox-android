@@ -222,6 +222,46 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 return null;
             });
         }finally{gate.countDown();}
+        // Use a local fixture on a disposable emulator. The activity actually goes into the background.
+        JSONObject trackForClock=new JSONObject().put("id",SECOND).put("kind","song").put("title","Segundo plano");
+        File localTest=new File(app.getCacheDir(),"listen-fixture.wav");
+        java.nio.file.Files.copy(fixture.toPath(),localTest.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        deck.vault.saveDownload(trackForClock,localTest);
+        try{
+            ui(()->{
+                deck.command("clearStats",new JSONObject());
+                deck.command("privateListening",new JSONObject().put("enabled",true));
+                deck.set(new JSONArray().put(trackForClock),0,0,true);
+                return null;
+            });
+            until(()->deck.player.isPlaying()&&deck.player.getCurrentPosition()>=1600,"Sin reproducción privada");
+            ui(()->{deck.player.pause();return null;});
+            PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
+            if(media.signals().length()!=0||ListeningStore.backup(app).length()!=0)throw new AssertionError("Se registró una escucha privada");
+            ui(()->{
+                deck.command("privateListening",new JSONObject().put("enabled",false));
+                deck.player.seekTo(0);deck.play();return null;
+            });
+            until(()->deck.player.isPlaying(),"No se reanudó la canción");
+            ui(()->{screen.moveTaskToBack(true);return null;});
+            until(()->!screen.visible,"La actividad continúa visible");
+            until(()->deck.player.isPlaying()&&deck.player.getCurrentPosition()>=5700,"Se interrumpió el audio en segundo plano");
+            ui(()->{deck.player.pause();return null;});
+            PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
+            var events=media.signals();
+            if(events.length()!=1||!SECOND.equals(events.getJSONObject(0).getJSONObject("track").getString("id")))
+                throw new AssertionError("Registro de actividad en segundo plano: "+events.length());
+            JSONObject monthly=ListeningStore.backup(app);
+            if(monthly.length()==0||monthly.getJSONObject(monthly.keys().next()).getJSONObject(SECOND).getLong("seconds")<4)
+                throw new AssertionError("Replay no registró el tiempo");
+            int serial=events.getJSONObject(0).getInt("serial");
+            ui(()->{deck.command("ackListening",new JSONObject().put("i",serial));return null;});
+            PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
+            if(media.signals().length()!=0||media.rows().serial()!=serial)throw new AssertionError("Confirmación del historial");
+        }finally{
+            ui(()->{deck.player.pause();deck.player.clearMediaItems();return null;});
+            deck.vault.forget(SECOND);
+        }
     }
     @Override public void onStart(){
         Context app=getTargetContext();
@@ -231,7 +271,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         try{
             if(storage){
                 checkStorage(app);
-                report.putString("storage","OKTEST Room transactions, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, pause and resume");
+                report.putString("storage","OKTEST Room transactions, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, pause, resume, background playback, private listening, history acknowledgement");
                 result=Activity.RESULT_OK;return;
             }
             if(dj){

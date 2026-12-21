@@ -66,26 +66,36 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             event("halo",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP));
         }catch(Exception ignored){}
     }
+    @Override public boolean visible(){return visible&&ready&&!isDestroyed();}
+    private boolean sampling;
+    private void sampleWhenPlaying(){
+        boolean active=watching&&visible()&&deck!=null&&deck.player.isPlaying();
+        if(deck!=null)deck.meter.listening=active;
+        if(active==sampling)return;
+        sampling=active;
+        main.removeCallbacks(sample);
+        if(active)main.post(sample);
+    }
     final Runnable sample=new Runnable(){
         public void run(){
-            if(!visible||!watching)return;
+            if(!sampling||!visible||!watching)return;
             if(deck!=null&&deck.player.isPlaying()&&SystemClock.elapsedRealtime()-deck.meter.captured<350)
                 event("spectrum",JSONObject.wrap(deck.meter.levels));
             main.postDelayed(this,56);
         }
     };
     void monitor(boolean enabled){
-        watching=enabled;main.removeCallbacks(sample);
-        if(deck!=null)deck.meter.listening=enabled&&visible;
-        if(visible&&enabled)sample.run();
+        watching=enabled;sampleWhenPlaying();
     }
+    private boolean wasPlaying,ticking;
     final Runnable tick=new Runnable(){
         public void run(){
             if(!visible)return;
             if(deck!=null && ready){
-                try{sampleBackdrop();event("state",deck.state(seen));seen=deck.rev;}catch(Exception ignored){}
+                ticking=true;
+                try{sampleBackdrop();event("state",deck.state(seen));seen=deck.rev;}catch(Exception ignored){}finally{ticking=false;}
             }
-            main.postDelayed(this,deck!=null&&deck.player.getPlayWhenReady()?450:1500);
+            main.postDelayed(this,deck!=null&&deck.player.isPlaying()?450:deck!=null&&deck.player.getPlayWhenReady()?1200:5000);
         }
     };
     @Override public void onCreate(Bundle saved){
@@ -167,7 +177,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
+            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -247,7 +257,11 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(deck!=null)deck.availability.refresh();
         News.prefs(this).registerOnSharedPreferenceChangeListener(newsListener);sendNews();
         if(web!=null)web.onResume();
-        if(wasStopped)seen=-1;
+        seen=-1;
+        if(deck!=null&&ready){
+            deck.trackListening(true);deck.requestSignals();
+            if(wasStopped)deck.requestStats(false);
+        }
         event("foreground",true);
         if(deck!=null){
             deck.backgroundVideo(false);deck.bubble.background(false);
@@ -267,7 +281,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     @Override public void onDestroy(){
         dropCurtain();importing.cancel();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
-        if(deck!=null){deck.ui=null;deck.screen.clearVideoTextureView(texture);}
+        if(deck!=null&&deck.ui==this){deck.ui=null;deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
         io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
     }
@@ -275,6 +289,12 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     void goBack(){if(!ready){moveTaskToBack(true);return;}web.evaluateJavascript("window.backNyx && window.backNyx()",val->{if(!"true".equals(val))moveTaskToBack(true);});}
     @Override public void event(String name,Object value){
         if(!ready || isDestroyed())return;
+        if("state".equals(name)&&deck!=null){
+            sampleWhenPlaying();
+            boolean running=deck.player.isPlaying();
+            if(visible&&!ticking&&running&&!wasPlaying){main.removeCallbacks(tick);main.postDelayed(tick,450);}
+            wasPlaying=running;
+        }
         String json=JSONObject.wrap(value) instanceof String?JSONObject.quote(value.toString()):String.valueOf(value);
         String script="window.receive && receive("+JSONObject.quote(name)+","+json+")";
         web.evaluateJavascript(script.replace("\u2028","\\u2028").replace("\u2029","\\u2029"),null);

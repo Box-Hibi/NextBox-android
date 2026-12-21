@@ -327,7 +327,8 @@ function cachePanel(){
  '<div id="preloadStatus" aria-live="polite"></div>'+action('warmReport','sync','Comprobar canciones precargadas')+
  section('Canciones anteriores')+picker('keepPast',[0,1,3,5,10,15,25],state.keepPast??5,String)+
  section('Espacio máximo')+picker('cacheSize',[64,128,256,512,1024,2048,3072,4096,5120],state.cacheMB||512,mbLabel)+
- action('playback','tune','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada':'Desactivada')+action('emptyCache','trash','Vaciar caché'))
+ action('playback','tune','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada':'Desactivada')+action('emptyCache','trash','Vaciar caché'));
+ refreshWarm(true)
 }
 let bulletins={items:[]};
 function hasNews(){return bulletins.items.some(n=>n.id&&!db.readNews?.includes(n.id))||!!bulletins.ready}

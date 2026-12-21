@@ -96,6 +96,28 @@ const assert = require('node:assert/strict');
     });
     assert.equal(beta7,'ok');
     console.log('OKTEST failed writes, radio migration, skips, completions, duplicates and private listening');
+    const journal=await value(()=>{
+      const old=db,persist=profileStore.save;
+      try{
+        db={...old,history:[],finished:{},skips:{},bookmarks:{},lastPlaySignal:0,privateMode:false};
+        const track={id:'content://song/5',kind:'song',title:'Test'},id=track.id;
+        const batch=[{id,track,serial:1},{id,serial:2,ms:20000},{id,serial:3,skip:true}];
+        profileStore.save=()=>false;
+        acceptListening(batch);
+        if(db.history.length||db.lastPlaySignal!==0)return 'failed save';
+        profileStore.save=()=>true;
+        acceptListening(batch);acceptListening(batch);
+        if(db.skips[id]!==1||db.bookmarks[id]!==20000||db.history.length!==1)return 'replay';
+        const finish=[{id,serial:4,finished:true,ms:0}];
+        db.privateMode=true;acceptListening(finish);
+        if(db.lastPlaySignal!==3)return 'private';
+        db.privateMode=false;acceptListening(finish);acceptListening(finish);
+        if(db.finished[id]!==1||db.bookmarks[id]||db.skips[id])return 'completion';
+        return 'ok'
+      }finally{db=old;profileStore.save=persist}
+    });
+    assert.equal(journal,'ok');
+    console.log('OKTEST listening handoff, safe retries, bookmarks and duplicate prevention');
     await call('ready',true);
     await click('legalCenter');
     await click('policy','privacy');
@@ -718,6 +740,18 @@ const assert = require('node:assert/strict');
     await value(()=>{commands.cancelDownload('file-id')});
     assert.deepEqual(await last(),['cancelDownload',{id:'file-id'}]);
     console.log('OKTEST shuffle, private session, preloading, backup merge, region, light mode, download controls');
+    await value(()=>{close();library=[];air=false;db.uiLang='es'});
+    await call('state',{...base,nativeListening:true,idx:0,queue:sample,shuffle:true,order:[0,2,1],playing:false,waiting:true,offlineWait:true});
+    await value(()=>queueView());
+    await call('warmReport',[{id:sample[2].id,kind:'partial',bytes:262144,total:1048576},{id:sample[1].id,kind:'cached',bytes:-1}]);
+    assert.match(await page.locator('.queueRows').innerText(),/25 %/);
+    assert.match(await page.locator('.queueRows').innerText(),/caché|cached/i);
+    assert.equal(await page.locator('.queueRows .nbAvailable').count(),1);
+    await click('offlineNext');
+    assert.equal(await value(()=>commandsSent.filter(([k])=>k==='skip').at(-1)[1].i),1);
+    await call('state',{...base,idx:1,queue:sample,nativeListening:true});
+    assert.ok(!(await page.locator('#mini').innerText()).includes('Esperando conexión'));
+    console.log('OKTEST offline queue, shuffled order, partial and full cache, next available');
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
   } finally { await browser.close(); }

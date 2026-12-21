@@ -10,6 +10,15 @@ final class NetworkPolicy {
     static long resumePoint(long position,boolean stalled){
         return Math.max(0,position-(stalled?650:150));
     }
+    static long offlineDelay(int attempt,boolean hasCallback){
+        // A registered callback normally wakes us immediately on validation.
+        if(hasCallback)return 60000;
+        return Math.min(60000L,3000L<<Math.min(5,Math.max(0,attempt)));
+    }
+    static long warmRetry(int failures){
+        if(failures>=4)return -1;
+        return 10000L<<Math.max(0,failures-1);
+    }
     static int warmBytes(boolean metered,boolean saver,long ahead,long remaining,long estimate){
         boolean buffered=remaining>0&&remaining<=ahead+600;
         if(remaining<1000||!buffered&&ahead<(saver?26000:13000))return 0;
