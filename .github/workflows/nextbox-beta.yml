@@ -23,7 +23,8 @@ jobs:
           java-version: 21
       - name: Comprobar bloqueos y precarga
         run: |
-          javac -d "$RUNNER_TEMP" app/src/main/java/io/github/boxhibi/nyxbox/NetworkPolicy.java tests/BufferRegression.java app/src/main/java/io/github/boxhibi/nyxbox/AudioTransfer.java tests/TransferRegression.java
+          javac -d "$RUNNER_TEMP" app/src/main/java/io/github/boxhibi/nyxbox/NetworkPolicy.java tests/BufferRegression.java app/src/main/java/io/github/boxhibi/nyxbox/AudioTransfer.java tests/TransferRegression.java app/src/main/java/io/github/boxhibi/nyxbox/Availability.java tests/AvailabilityRegression.java
+          java -ea -cp "$RUNNER_TEMP" io.github.boxhibi.nyxbox.AvailabilityRegression
           java -ea -cp "$RUNNER_TEMP" io.github.boxhibi.nyxbox.TransferRegression
           java -ea -cp "$RUNNER_TEMP" io.github.boxhibi.nyxbox.BufferRegression
       - name: Comprobar automatización
@@ -208,11 +209,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Revisar metadatos públicos de Firebase
-        if: startsWith(github.event.head_commit.message, 'test(ui):')
-        run: |
-          for module in firebase-bom firebase-config; do
-            curl -fsSL --retry 2 "https://dl.google.com/dl/android/maven2/com/google/firebase/$module/maven-metadata.xml" | python3 -c 'import sys,xml.etree.ElementTree as ET; r=ET.parse(sys.stdin); print(r.findtext("artifactId"),r.findtext("versioning/latest"))'
-          done
       - run: npm install --no-save playwright@1.55.1
       - run: CHROME_BIN=$(which google-chrome) node tests/interface.cjs

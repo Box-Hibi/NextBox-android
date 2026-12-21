@@ -1,0 +1,30 @@
+# Nextbox 2.0.1-beta.5
+
+La rama de prueba es `nextbox-beta`. El paquete conserva `io.github.boxhibi.nyxbox` y el código de versión 17. El flujo Nextbox Beta solo guarda el APK firmado como artefacto privado de GitHub Actions durante 30 días. No crea una publicación ni envía avisos a los usuarios. Guarda el APK y el código correspondiente antes de que caduque el artefacto.
+
+## Cómo probar
+
+1. Inicia sesión en GitHub con acceso al repositorio. Abre Actions → Nextbox Beta y elige una ejecución con las cuatro comprobaciones en verde. Descarga `Nextbox-beta.apk`. Instálalo sobre la beta 4 firmada. Si Android rechaza la firma, conserva la instalación y exporta primero tus datos.
+2. Abre Perfil → Nextbox Replay. Prueba los años disponibles, toca un mes y vuelve a Todo el año. El resumen usa los segundos ya registrados por el reproductor en el teléfono. No reconstruye periodos anteriores al registro. La radio en directo y las sesiones privadas no suman tiempo. Compartir abre el selector de Android con el periodo, tiempo, artista principal y hasta tres títulos con artista.
+3. En Perfil → Centro legal y privacidad revisa los permisos, el aviso de la beta, los créditos y la GPL sin conexión. Marcar como leído es opcional. Solicitar revisión abre un borrador local y permite escoger la aplicación y el destinatario. El distribuidor debe proporcionar un medio de contacto a sus probadores.
+4. En modo avión comprueba la biblioteca y los archivos guardados. La beta usa el catálogo de radio incluido en el APK. Las emisoras en directo requieren conexión. Las consultas de novedades y parches a archivos privados de GitHub quedan suspendidas. Las alertas opcionales de Firebase son independientes.
+
+## Disponibilidad de funciones
+
+La aplicación usa valores locales si Firebase no está configurado. Con Firebase consulta Remote Config al iniciar el servicio y al volver al primer plano, con un intervalo de una hora tras una consulta correcta y un mínimo de cinco minutos tras un fallo. Conserva los últimos valores activados si no hay red. El inicio de la reproducción no espera a la respuesta.
+
+Los parámetros siguientes son opcionales. Esta compilación no publica valores en Firebase.
+
+- `nextbox_paused_features` es texto. Se deja vacío para el funcionamiento normal. Acepta una lista separada por comas con los identificadores `streaming` (audio remoto y precarga), `downloads` (nuevas descargas y cancelación de las activas), `video` (vídeos en línea), `radio` (emisoras en directo) y `lyrics` (búsqueda de letras). Los identificadores desconocidos se ignoran.
+- `nextbox_min_online_version` es un número entero. El valor predeterminado es 0. Si es superior al código instalado se suspenden esas cinco funciones. No es la versión escrita con puntos.
+- `nextbox_notice` es texto breve, hasta 300 caracteres. Aparece en Perfil y Estado de servicios. No incluyas datos personales, secretos o HTML.
+
+Para una prueba controlada en la consola Firebase, abre Remote Config y revisa primero los valores existentes. Limita los valores experimentales a la versión 2.0.1-beta.5 de la app Android y conserva los valores predeterminados para el resto. Revisa los cambios antes de publicar. Ejemplo de prueba con dos funciones en pausa, `video,radio`. Para reactivarlas restablece los valores anteriores y vuelve a publicar. Verifica el resultado en Perfil → Centro legal y privacidad → Estado de servicios tras la siguiente consulta.
+
+Estos controles afectan a clientes compatibles que reciben la configuración. No desinstalan la aplicación, no eliminan archivos ni anulan las copias antiguas. No desconectan la búsqueda del catálogo, las portadas ni otros servicios. La disponibilidad de los proveedores sigue siendo independiente.
+
+## Código correspondiente
+
+En la misma ejecución de Actions abre el commit, después Browse files → Code → Download ZIP. Conserva el código exacto junto al APK y facilita ese código y los avisos de las dependencias a los destinatarios de la beta. El acceso privado al repositorio no da acceso automático a quien reciba un APK. Antes de redistribuir, revisa los permisos sobre contenidos, modelos, datos y dependencias.
+
+El flujo `.github/workflows/nextbox-beta.yml` describe los pasos de compilación con JDK 21, Android SDK 36, NDK 27.0.12077973 y Gradle 8.14.3. Ejecuta la preparación de recursos de `tools/prepare.mjs` y `tools/voicebank.py` con las dependencias y comprobaciones del flujo. Después compila con `gradle -PnyxPreview -PnyxProduction :app:assembleRelease`. Para una instalación independiente utiliza tu propia firma y tu propio proyecto de Firebase, o compila sin su configuración. La clave de publicación y las credenciales de administración no se distribuyen.

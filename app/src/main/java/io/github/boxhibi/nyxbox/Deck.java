@@ -29,6 +29,7 @@ import org.json.*;
 
 /** MediaSession owns playback. Leaving the Activity never destroys the queue. */
 public final class Deck extends MediaLibraryService implements Player.Listener {
+    final FeaturePolicy availability=new FeaturePolicy();
     final HibiRadio radio=new HibiRadio(this);
     boolean videoOpen(){return !visualId.isEmpty();}
     final Handler main=new Handler(Looper.getMainLooper());
@@ -206,6 +207,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     final Runnable warmNext=this::preload;
     private void preload(){
+        if(FeaturePolicy.blocked("streaming"))return;
         ConnectivityManager cm=getSystemService(ConnectivityManager.class);
         if(!player.isPlaying()||!allowWarm(cm)||endTrack||player.getRepeatMode()==Player.REPEAT_MODE_ONE)return;
         List<String> ids=upcoming();
@@ -320,6 +322,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     };
     @Override public void onCreate(){
         super.onCreate();
+        availability.attach(this);
         vault=new Vault(this); prefs=getSharedPreferences("session",0);
         disk=new SongCache(this,cache(this),limit);
         bandwidth=androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(this);
@@ -340,6 +343,12 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 try {
                     Uri local=visual?null:vault.local(id);
                     if(local!=null) return spec.withUri(local);
+                    if(visual && FeaturePolicy.blocked("video"))throw new IOException("Vídeos en pausa");
+                    if(!visual && FeaturePolicy.blocked("streaming")){
+                        Catalog.Source cached=disk.complete(id);
+                        if(cached==null)throw new IOException("Streaming en pausa");
+                        return spec.buildUpon().setUri(Uri.parse(cached.url)).setKey(cached.key).build();
+                    }
                     Catalog.Source s=visual?Catalog.resolve(id,low,true,split,low?360:videoHeight):reader.resolve(id);
                     return spec.buildUpon().setUri(Uri.parse(s.url)).setKey(s.key).build();
                 } catch(Exception | LinkageError ex){throw new IOException("No se pudo abrir el audio",ex);}
@@ -496,6 +505,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         player.stop();main.postDelayed(reconnectLive,1200L<<liveFailures++);changed();
     }
     void tuneWorld(JSONObject a)throws Exception{
+        if(FeaturePolicy.blocked("radio")){notifyUi("Radio en pausa");return;}
         android.net.Uri stream=android.net.Uri.parse(a.getString("url"));
         if(!"https".equals(stream.getScheme())||stream.getHost()==null||stream.getUserInfo()!=null)return;
         if(!world){
@@ -621,6 +631,9 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(stalled)stalls++;
         String id=current();
         if(recovering)return;
+        if(FeaturePolicy.blocked("streaming") && id.startsWith("https://") && !vault.audio(id).isFile()){
+            cancelRecovery();player.pause();error="Streaming en pausa. Puedes escuchar tus descargas.";notifyUi(error);changed();return;
+        }
         if(id.startsWith("https://")&&player.getPlayWhenReady()&&!connected()&&!vault.audio(id).isFile()&&failures>=1){
             waitingNetwork=recovering=true;
             monitor.reset();
@@ -667,6 +680,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         screen.prepare();syncScreen.run();changed();
     }
     void watch(String url){
+        if(FeaturePolicy.blocked("video")){notifyUi("Vídeos en línea en pausa");return;}
         if(current().isEmpty()||!Catalog.supported(url))return;
         visualId=url;visualTrack=current();crossfade.cancel();visualOffset=prefs.getLong("sync:"+visualId,0);
         loadVisual(false);
@@ -787,7 +801,37 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         try{ui.event("transfer",new JSONObject().put("song",song).put("bytes",bytes).put("total",total)
             .put("status",status).put("left",pending.size()));}catch(Exception ignored){}
     }
+    void applyAvailability(){
+        if(FeaturePolicy.blocked("radio")&&world){
+            try{leaveWorld();}catch(Exception ignored){player.pause();player.stop();}
+        }
+        if(FeaturePolicy.blocked("video")&&videoOpen()&&!visualId.startsWith("content:"))toggleVideo(false);
+        if(FeaturePolicy.blocked("streaming")){
+            cancelWarm();crossfade.cancel();
+            String id=current();
+            if(!world&&id.startsWith("https://")&&!vault.audio(id).isFile()&&disk.complete(id)==null){
+                cancelRecovery();player.pause();player.stop();
+                error="Streaming en pausa. Puedes escuchar tus descargas.";changed();
+            }
+        }else{
+            if(error.startsWith("Streaming en pausa")){error="";changed();}
+            scheduleWarm();
+        }
+        if(FeaturePolicy.blocked("downloads")){
+            for(String id:new ArrayList<>(downloadTasks.keySet())){
+                try{command("cancelDownload",new JSONObject().put("id",id));}catch(Exception ignored){}
+            }
+        }else{
+            for(JSONObject song:new ArrayList<>(downloadQueue.values())){
+                try{if(!pending.contains(song.optString("id")))download(song);}catch(Exception ignored){}
+            }
+        }
+    }
     void download(JSONObject song) throws Exception {
+        if(FeaturePolicy.blocked("downloads")){
+            if(!downloadQueue.containsKey(song.optString("id"))){transferEvent(song,0,-1,"failed");notifyUi("Descargas en pausa");}
+            return;
+        }
         String id=song.getString("id");
         if(!pending.add(id)){notifyUi("Esta canción ya está en la cola");return;}
         JSONObject entry=new JSONObject(song.toString());
@@ -840,6 +884,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         eq=null;bass=null;surround=null;
     }
     @Override public void onDestroy(){
+        availability.detach();
         
         main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);
         try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(connection);}catch(RuntimeException ignored){}

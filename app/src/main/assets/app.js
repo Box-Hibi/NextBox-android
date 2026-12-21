@@ -437,16 +437,46 @@ function detail(p){
 function user(){
  const top=popular(),mins=Math.floor(top.reduce((a,t)=>a+t.seconds,0)/60);
  return head('Perfil',I('rename','edit','Editar nombre'))+`<div class="profile"><button class="avatar" data-do="avatar" aria-label="Cambiar foto">${avatar()}</button>${title(trimmedName(),tr('Mi perfil','My profile'))}</div>
- <div class="rec"><span class="eyebrow">${tr('Tu actividad','Your activity')}</span><div class="stats"><span><b>${mins}</b><small>${tr('minutos','minutes')}</small></span><span><b>${top.length}</b><small>${tr('canciones','songs')}</small></span><span><b>${db.likes.length}</b><small>${tr('favoritas','favorites')}</small></span></div>${action('stats','bars','Ver estadísticas')}</div>`+
+ <div class="rec"><span class="eyebrow">${tr('Tu actividad','Your activity')}</span><div class="stats"><span><b>${mins}</b><small>${tr('minutos','minutes')}</small></span><span><b>${top.length}</b><small>${tr('canciones','songs')}</small></span><span><b>${db.likes.length}</b><small>${tr('favoritas','favorites')}</small></span></div>${action('replay','disc','Nextbox Replay','',tr('Tu año en música','Your year in music'))+action('stats','bars','Ver estadísticas')}</div>`+
  section('Nextbox')+action('market','disc',tr('Región de Inicio','Home region'),'',markets[db.market||'EC'],true)+action('privacy','moon','Sesión privada','',db.privateMode?'Activa · Sin historial ni estadísticas':'Desactivada',true)+action('chooseArtists','heart','Artistas que sigues','',(db.followed||[]).length+' artistas',true)+action('djSetup','headphones','DJ Hibi','','Radio · Enérgica',true)+action('themeHub','custom','Temas')+action('openJson','upload','Abrir playlist o tema')+section('Preferencias')+action('languages','translate','Idiomas','',db.uiLang==='en'?'English':'Español',true)+action('looks','star','Apariencia','','Colores, portada y movimiento',true)+action('eq','eq','Sonido','','Ecualizador y efectos',true)+
  action('floatControl','expand','Control flotante','',state.bubble?'Activado · Toca para desactivar':'Mostrar el gato sobre otras aplicaciones',true)+ action('playback','headphones','Reproducción','','Velocidad, calidad y temporizador',true)+action('source','search','Búsqueda','','Catálogo y música guardada',true)+
- action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('legalCenter','user',tr('Centro legal y privacidad','Legal and privacy'))+action('about','moon','Acerca de Nextbox','','Versión '+appVersion,true);
+ action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('legalCenter','user',tr('Centro legal y privacidad','Legal and privacy'))+
+ (availability.paused.length||availability.notice?action('services','tune',tr('Estado de servicios','Service status'),'',availability.notice||tr('Servicios en pausa','Paused services')):'')+action('about','moon','Acerca de Nextbox','','Versión '+appVersion,true);
+}
+let availability={paused:[],notice:''};
+const isPaused=k=>availability.paused.includes(k);
+function serviceLabel(k){
+ return ({streaming:tr('Música en línea','Online playback'),downloads:tr('Descargas','Downloads'),radio:'Nextbox Radio',lyrics:tr('Letras en línea','Online lyrics'),video:tr('Videoclips en línea','Online videos')})[k]
+}
+function pauseMessage(k){
+ return serviceLabel(k)+tr(' en pausa. ',' paused. ')+(availability.notice||tr('Consulta Estado de servicios en Perfil.','See Service status in Profile.'))
+}
+function services(){
+ const a=availability;
+ const status=a.loading?tr('Consultando…','Checking…'):a.failed?tr('Sin conexión al servicio. Se conserva el último estado.','Unreachable. Keeping the last known status.'):a.enabled?tr('La consulta automática se realiza como máximo una vez por hora tras una respuesta correcta.','Automatic checks run at most once per hour after success.'):tr('Configuración local','Local settings');
+ const checked=a.checked>0?tr('Última consulta · ','Last check · ')+new Date(a.checked).toLocaleString():'';
+ const list=['streaming','downloads','video','radio','lyrics'].map(k=>'<div class="nbService">'+esc(serviceLabel(k))+'<b>'+ (isPaused(k)?tr('En pausa','Paused'):tr('Habilitado','Enabled'))+'</b></div>').join('');
+ show('services',tr('Estado de servicios','Service status'),action('legalCenter','arrow',tr('Centro legal','Legal center'))+
+ '<div class="noticeIntro" role="status"><small>NEXTBOX · '+esc(appVersion)+'</small>'+
+ (a.outdated?'<h3>'+tr('Actualiza para usar los servicios en línea','Update to use online services')+'</h3>':'')+
+ (a.notice?'<p>'+esc(a.notice)+'</p>':'')+list+'<p>'+tr('Puedes seguir escuchando tus archivos y descargas. La disponibilidad de cada proveedor puede variar.','Local files and saved downloads remain playable. Provider availability may vary.')+'</p></div>'+
+ '<p class="sub">'+esc(status)+'<br>'+esc(checked)+'</p>')
+}
+function receiveAvailability(v){
+ const previous=availability;
+ availability={...v,paused:Array.isArray(v.paused)?v.paused:[],notice:String(v.notice||'').slice(0,600)};
+ if(isPaused('radio')&&(worldFrame||$('#radioDock')))closeWorld();
+ if(dialog==='services')services();
+ if(dialog==='lyrics'&&previous.paused.includes('lyrics')!==isPaused('lyrics'))lyrics();
+ if(dialog==='rights'&&isPaused('downloads')){close();batch=[];toast(pauseMessage('downloads'))}
+ if(tab==='user'&&!page()&&db.started&&!tasteDraft)draw()
 }
 const legalRevision='beta-5.1';
 function legalCenter(){
  const read=db.noticeRead===legalRevision&&Number.isFinite(db.noticeTime);
  show('legal',tr('Centro legal y privacidad','Legal and privacy'),
  '<div class="noticeIntro"><small>NEXTBOX · '+esc(appVersion)+'</small><h3>'+tr('Tus datos en este teléfono','Your data on this phone')+'</h3><p>'+tr('La biblioteca y tus preferencias se guardan aquí. Al buscar, reproducir o cargar imágenes en línea, tu dispositivo se conecta con proveedores externos.','Your library and settings are stored here. Online searches, playback and artwork connect to external providers.')+'</p></div>'+
+ action('services','tune',tr('Estado de servicios','Service status'))+
  action('policy','user',tr('Privacidad y permisos','Privacy and permissions'),'privacy')+
  action('policy','headphones',tr('Uso de la beta','Using the beta'),'terms')+
  action('policy','music',tr('Derechos y reclamaciones','Rights and reports'),'rights')+
@@ -465,6 +495,7 @@ function policy(key){
  tr('La sesión privada detiene el registro de nuevas escuchas en el historial, las estadísticas y las búsquedas recientes. La cola, la caché, los favoritos y las descargas pueden permanecer. No oculta tu conexión.','Private sessions stop new play history, listening statistics and recent searches. Queue, cache, favorites and downloads may remain. Your connection is still visible.'),
  tr('YouTube Music, SoundCloud, Bandcamp, emisoras y proveedores de letras, portadas y modelos pueden recibir tu dirección IP y los términos o identificadores necesarios para la consulta. Los enlaces externos se rigen por las políticas de cada destino.','YouTube Music, SoundCloud, Bandcamp, stations and lyrics, artwork and model providers may receive your IP and relevant search terms or identifiers. External sites have their own policies.'),
  tr('Hibi usa el micrófono al pedir dictado. El reconocimiento local requiere el modelo. Si eliges el dictado o traductor del sistema, se aplican las condiciones de ese servicio. La burbuja requiere permiso para mostrarse sobre otras apps.','Hibi uses the microphone for dictation. Local recognition requires a model. System dictation and translation use their own services. Floating controls need overlay permission.'),
+ tr('Nextbox consulta Firebase Remote Config para mostrar avisos y pausar servicios en línea por mantenimiento o disponibilidad. Firebase utiliza un identificador de instalación. El resumen musical se calcula aquí y no se envía a ese servicio.','Nextbox checks Firebase Remote Config for notices and service pauses. Firebase uses an installation ID. Your listening recap is computed locally and is not sent to this service.'),
  tr('Los avisos opcionales usan Firebase Cloud Messaging cuando está configurado y pueden requerir un identificador de registro. Puedes desactivarlos en la campana y revisar permisos en Android.','Optional alerts use Firebase Cloud Messaging when configured and may use a registration ID. Turn them off via the bell and review Android permissions.')],
  terms:[tr('Uso de la beta','Using the beta'),
  tr('Esta versión de prueba puede cambiar, fallar o perder acceso a servicios externos. Conserva copias de tus playlists antes de actualizar. No hay garantía de disponibilidad continua.','This test build may change, fail or lose access to online services. Back up playlists before updating. Availability is not guaranteed.'),
@@ -478,7 +509,21 @@ function policy(key){
  tr('Abre los ajustes de Android → Almacenamiento → Borrar datos. Perderás el perfil, las playlists y las descargas privadas. Los archivos originales del teléfono y las copias exportadas se gestionan por separado.','Open Android settings → Storage → Clear data. Your profile, playlists and private downloads will be lost. Original phone files and exported backups are managed separately.')]
  };
  const [name,...paragraphs]=pages[key];
- show('policy',name,action('legalCenter','arrow',tr('Centro legal','Legal center'))+'<div class="noticeIntro">'+paragraphs.map(p=>'<p>'+esc(p)+'</p>').join('')+'</div>'+(key==='erase'||key==='privacy'?action('appSettings','tune',tr('Abrir ajustes de Android','Open Android settings')):''))
+ show('policy',name,action('legalCenter','arrow',tr('Centro legal','Legal center'))+'<div class="noticeIntro">'+paragraphs.map(p=>'<p>'+esc(p)+'</p>').join('')+'</div>'+(key==='rights'?action('rightsReview','share',tr('Solicitar revisión','Request review')):'')+(key==='erase'||key==='privacy'?action('appSettings','tune',tr('Abrir ajustes de Android','Open Android settings')):''))
+}
+function rightsReview(){
+ const field=(id,label,limit)=>'<label>'+esc(label)+'<textarea id="'+id+'" maxlength="'+limit+'" rows="2" autocomplete="off"></textarea></label>';
+ show('rightsReview',tr('Solicitar revisión','Request review'),action('policy','arrow',tr('Derechos y reclamaciones','Rights and reports'),'rights')+
+ '<div class="noticeIntro nbReview"><p>'+tr('Escribe solo lo necesario. Al continuar, elige cómo contactar a quien te dio esta beta. Tú decides si envías el mensaje.','Provide only what is needed. Next, choose how to contact your beta distributor. You decide whether to send the message.')+'</p>'+
+ field('reviewWork',tr('Obra y enlace o identificador','Work and link or ID'),500)+
+ field('reviewReason',tr('Motivo y relación con la obra','Reason and relationship to the work'),1000)+
+ field('reviewContact',tr('Contacto de respuesta (opcional)','Reply contact (optional)'),160)+
+ primary('draftReview','share',tr('Preparar mensaje','Prepare message'))+'</div>')
+}
+function draftReview(){
+ const data=['reviewWork','reviewReason','reviewContact'].map(id=>$('#'+id).value.trim());
+ if(!data[0]||!data[1])return toast(tr('Completa la obra y el motivo','Enter the work and reason'));
+ send('share',{text:[tr('Solicitud de revisión · Nextbox','Review request · Nextbox'),...data].filter(Boolean).join('\n\n')})
 }
 function legalFile(doc){
  show(doc,doc==='gpl'?'GNU GPL v3':tr('Créditos','Credits'),action('legalCenter','arrow',tr('Centro legal','Legal center'))+'<div id="localLegal" class="noticeIntro" role="document"></div>');
@@ -601,6 +646,7 @@ function refreshDock(v){
 }
 window.isPrivateSession=()=>!!db.privateMode;
 function openWorld(){
+ if(isPaused('radio'))return toast(pauseMessage('radio'));
  if(worldFrame)return;
  clearDock();
  const panel=document.createElement('iframe');
@@ -620,7 +666,8 @@ function closeWorld(){
  nextSlide=Date.now()+6100
 }
 function goBack(){
- if(['policy','credits','gpl'].includes(dialog)){legalCenter();return true}
+ if(dialog==='rightsReview'){policy('rights');return true}
+ if(['policy','credits','gpl','services'].includes(dialog)){legalCenter();return true}
  if(tasteDraft){tasteDraft=null;artistMatches=[];artistTicket=0;draw(true);return true}
  if(worldFrame){if(!worldFrame.contentWindow.radioBack?.())closeWorld();return true}
  if(dialog){close();return true}
@@ -636,6 +683,7 @@ function start(a,index=0,video=false,resume=0){
  const t=a[index];if(!t)return;
  if(t.kind!=='song')return remote(t);
  const list=songs(a),i=list.indexOf(t);
+ if(video&&isPaused('video'))return toast(pauseMessage('video'));
  opening=video&&videoCapable(t)?t.id:'';
  send('start',{queue:list,i,...(resume?{resume}:{}),video:!!opening&&opening===t.id});close();
 }
@@ -875,7 +923,7 @@ function lyricCredit(t){
 }
 function lyricContent(t,lines,text){
  return (lines.length?lines.map((l,i)=>B('line',verseMarkup(l)+subLine(t,i),'lyric',l.s)).join(''):
-  '<p class="lyric plain">'+esc(text??'Buscando la letra…')+subLine(t)+'</p>')+lyricCredit(t)
+  '<p class="lyric plain">'+esc(text??(isPaused('lyrics')?pauseMessage('lyrics'):'Buscando la letra…'))+subLine(t)+'</p>')+lyricCredit(t)
 }
 function refreshVerse(){
  const t=current(),pane=$('#lyricPane');
@@ -932,7 +980,7 @@ function lyrics(){
  const t=current();if(!t)return;
  if(db.lyrics[t.id]?.startsWith('No hay letra disponible.'))delete db.lyrics[t.id];
  const text=db.lyrics[t.id],offset=db.offset[t.id]||0;
- if(text==null && lyricBusy!==t.id){lyricBusy=t.id;send('lyrics',{...t,duration:state.dur>0?Math.round(state.dur/1000):t.duration})}
+ if(!isPaused('lyrics') && text==null && lyricBusy!==t.id){lyricBusy=t.id;send('lyrics',{...t,duration:state.dur>0?Math.round(state.dur/1000):t.duration})}
  const lines=letterLines(text||'');activeLyrics=lines;const preset=verseStyles[db.lyricPreset]||{hl:'#ffffff',glow:'#96b4ff',glowAmt:15};
  lastLine=-2;offsetScroll=0;
  const settings=`<div class="lyricOptions" ${letterOptions?'':'hidden'}>
@@ -1148,6 +1196,73 @@ function timer(){
  const remaining=state.sleep===-1?'Al terminar la canción':state.sleep>Date.now()?Math.ceil((state.sleep-Date.now())/60000)+' min restantes':'Desactivado';
  show('sleep','Temporizador','<div class="sleepCat">'+mascot('sleep')+'<strong>'+remaining+'</strong></div>'+[15,30,45,60,-1,0].map(v=>action('setSleep',v?'clock':'close',v===-1?'Al terminar la canción':v===0?'Desactivar':v+' minutos',v)).join(''));
 }
+let replayYear='',replayMonth='';
+function replayData(year,month=''){
+ const buckets=Array(12).fill(0),tracks=new Map(),artists=new Map();
+ const unknown=tr('Artista desconocido','Unknown artist');
+ for(const [date,rows] of Object.entries(stats)){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(date)||date.slice(0,4)!==year||!rows)continue;
+  const index=Number(date.slice(5))-1;
+  for(const t of Object.values(rows)){
+   const n=Math.floor(Number(t?.seconds));
+   if(!t?.id||!Number.isSafeInteger(n)||n<=0)continue;
+   buckets[index]+=n;
+   if(month&&month!==date)continue;
+   const name=String(t.artist||'').trim()||unknown;
+   const key=name.normalize('NFC').toLowerCase();
+   if(name!==unknown){
+    const a=artists.get(key)||{name,seconds:0};a.seconds+=n;artists.set(key,a)
+   }
+   const song=tracks.get(t.id)||{title:String(t.title||tr('Sin título','Untitled')),artist:name,seconds:0};
+   song.seconds+=n;tracks.set(t.id,song)
+  }
+ }
+ const order=(a,b)=>b.seconds-a.seconds;
+ const top=[...tracks.values()].sort(order);
+ return {top,artists:[...artists.values()].sort(order),buckets,total:top.reduce((s,t)=>s+t.seconds,0)}
+}
+function replayTime(n){
+ if(n<60)return n+' s';
+ if(n<3600)return Math.floor(n/60)+' min';
+ const m=Math.floor(n%3600/60);
+ return Math.floor(n/3600)+' h'+(m?' '+m+' min':'')
+}
+function replayDate(year,month){
+ return !month?year:new Date(+year,+month.slice(5)-1,1).toLocaleDateString(db.uiLang==='en'?'en-US':'es-EC',{month:'long',year:'numeric'})
+}
+function replay(year='',month=''){
+ const years=[...new Set(Object.keys(stats).filter(k=>/^\d{4}-(0[1-9]|1[0-2])$/.test(k)).map(k=>k.slice(0,4)))].sort().reverse();
+ replayYear=years.includes(year)?year:years[0]||'';
+ replayMonth=month.startsWith(replayYear+'-')&&Object.prototype.hasOwnProperty.call(stats,month)?month:'';
+ const {top,artists,buckets,total}=replayData(replayYear,replayMonth);
+ const filters=years.length>1?'<div class="choices">'+years.map(y=>choice('replayYear',y,y,replayYear===y)).join('')+'</div>':'';
+ if(!total)return show('replay','Nextbox Replay',filters+'<div class="noticeIntro"><h3>'+tr('Tu año empieza con una canción','Your year starts with a song')+'</h3><p>'+tr('Escucha música con la sesión privada desactivada. Aquí verás tu resumen cuando haya tiempo registrado.','Listen with private session off. Your recap will appear once there is recorded listening time.')+'</p></div>');
+ const date=replayDate(replayYear,replayMonth);
+ const max=Math.max(...buckets);
+ const chart=buckets.map((n,i)=>{
+   const key=replayYear+'-'+String(i+1).padStart(2,'0');
+   const label=replayDate(replayYear,key);
+   return '<button type="button" data-do="replayMonth" data-a="'+key+'" aria-label="'+esc(label+' · '+replayTime(n))+'" aria-pressed="'+(key===replayMonth)+'" '+(!n?'disabled':'')+'><i style="height:'+Math.max(2,Math.round(n/max*60))+'px"></i>'+esc(label[0].toUpperCase())+'</button>'
+ }).join('');
+ const rows=items=>items.slice(0,5).map((t,i)=>'<div class="nbRank"><b>0'+(i+1)+'</b>'+title(t.title||t.name,t.artist||'')+'<span>'+replayTime(t.seconds)+'</span></div>').join('');
+ const best=buckets.indexOf(max)+1;
+ const high=replayDate(replayYear,replayYear+'-'+String(best).padStart(2,'0'));
+ const hero='<div class="nbRecap"><small>NEXTBOX REPLAY &nbsp; / &nbsp; '+esc(date)+'</small><strong>'+replayTime(total)+'</strong><p>'+top.length+' '+tr(top.length===1?'canción':'canciones',top.length===1?'track':'tracks')+' · '+artists.length+' '+tr(artists.length===1?'artista':'artistas',artists.length===1?'artist':'artists')+'</p><div>'+tr('Tu canción más escuchada','Your most played song')+'</div><h2>'+esc(top[0].title)+'</h2><p>'+esc(top[0].artist)+'</p></div>';
+ show('replay','Nextbox Replay',filters+hero+
+ '<div class="nbChart"><div class="line">'+B('replayYear',tr('Todo el año','Full year'),'choice'+(!replayMonth?' active':''),replayYear)+'<small>'+tr('Mes con más música','Busiest month')+' · '+esc(high)+'</small></div><div class="nbBars">'+chart+'</div></div>'+
+ section(tr('Canciones principales','Top tracks'))+rows(top)+
+ (artists.length?section(tr('Artistas principales','Top artists'))+rows(artists):'')+
+ '<p class="sub">'+tr('Tiempo registrado en este teléfono. Excluye radio en directo y sesiones privadas. Toca un mes para ver su resumen.','Time recorded on this phone. Live radio and private sessions are excluded. Tap a month to see its recap.')+'</p>'+
+ primary('shareReplay','share',tr('Compartir resumen','Share recap')))
+}
+function shareReplay(){
+ const {top,artists,total}=replayData(replayYear,replayMonth);
+ if(!total)return;
+ const lines=['Nextbox Replay · '+replayDate(replayYear,replayMonth),replayTime(total)];
+ if(artists.length)lines.push(tr('Artista principal · ','Top artist · ')+artists[0].name);
+ lines.push(...top.slice(0,3).map((t,i)=>(i+1)+'. '+t.title+' — '+t.artist));
+ send('share',{text:lines.join('\n')})
+}
 function statistics(period=''){
  let top=popular(period),total=top.reduce((n,t)=>n+t.seconds,0),artists={};
  for(let t of top)artists[t.artist]=(Number(artists[t.artist])||0)+t.seconds;
@@ -1192,6 +1307,7 @@ function showTransfer(v){
  const box=$('#transfers');if(box)box.innerHTML=transferPanel();
 }
 function download(tracks){
+ if(isPaused('downloads'))return toast(pauseMessage('downloads'));
  batch=tracks.filter(t=>t.id.startsWith('https://')&&!library.some(s=>s.id===t.id));
  if(!batch.length)return toast('No hay canciones nuevas para descargar');
  show('rights','Guardar sin conexión',`<p class="sub">Guarda solo música que tengas autorización para descargar. Se guardarán hasta ${batch.length} pistas en el almacenamiento privado de Nextbox. Si Android cierra Nextbox, se volverán a intentar al abrirla.</p><br>`+primary('confirmDownload','download','Descargar'));
@@ -1659,7 +1775,7 @@ function setActive(v){
 document.addEventListener('visibilitychange',()=>setActive(!document.hidden));
 
 const commands={
- legalCenter,policy,appSettings(){send('appSettings')},gpl(){legalFile('gpl')},
+ legalCenter,policy,rightsReview,draftReview,services(){services();send('availability')},appSettings(){send('appSettings')},gpl(){legalFile('gpl')},
  readNotice(){db.noticeRead=legalRevision;db.noticeTime=Date.now();if(save())legalCenter()},
  ...socialActions,
  ...pulseActions,
@@ -1707,6 +1823,7 @@ const commands={
  },
  history:i=>start(db.history,+i),likes:i=>start(db.likes,+i),
  row(i){const t=visibleTracks[+i],clip=tab==='search'&&!page()&&videoSearch();
+   if(clip&&clipTarget&&isPaused('video'))return toast(pauseMessage('video'));
    if(clip&&clipTarget){
     if(clipTarget!==current()?.id)return toast('La canción cambió. Busca el vídeo desde la canción actual.');
     if(!videoKey(t))return toast('Elige otro videoclip para esta canción.');
@@ -1733,7 +1850,7 @@ const commands={
  pickAudio(){close();filter='local';navigate('library');send('pick',{type:1})},
  pickLrc(){send('pick',{type:2,id:current().id})},
  credit:url=>send('open',{url}),
- reloadLyrics(){delete db.lyrics[current().id];lyricBusy='';lyrics()},
+ reloadLyrics(){if(isPaused('lyrics'))return toast(pauseMessage('lyrics'));delete db.lyrics[current().id];lyricBusy='';lyrics()},
  restore(){send('pick',{type:3})},
  export(){const {likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks}=db;send('export',{data:JSON.stringify({format:'nyxbox-1',data:{likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks,name:db.name,history:db.history,searches:db.searches,followed:db.followed,preferred:db.preferred,hiddenTracks:db.hiddenTracks,wordMode:db.wordMode,translationTarget:db.translationTarget,hibiLess:db.hibiLess,photo:db.photo,hibiImage:db.hibiImage,fx:db.fx,market:db.market,lyricPreset:db.lyricPreset,videoHalo:db.videoHalo,lightMode:db.lightMode,disableSwipe:db.disableSwipe,radio:radioCopy()}})})},
  clearHistory(){show('confirmHistory','¿Borrar actividad?','<p>Se eliminarán búsquedas, estadísticas, posiciones de escucha e historial de música y radio.</p>'+action('eraseHistory','trash','Borrar actividad')+action('close','close','Cancelar'))},
@@ -1770,11 +1887,11 @@ const commands={
  download:()=>download([modalSong]),downloadList:()=>download(visibleTracks),
  cancelDownload(id){send('cancelDownload',{id})},
  retryDownload(id){const f=transfers.get(id);if(f?.status==='failed')send('download',{song:f.song})},
- confirmDownload(){batch.forEach(song=>send('download',{song}));toast('Descargas en cola · '+batch.length);batch=[];close()},
+ confirmDownload(){if(isPaused('downloads')){batch=[];close();return toast(pauseMessage('downloads'))}batch.forEach(song=>send('download',{song}));toast('Descargas en cola · '+batch.length);batch=[];close()},
  forget(){show('forget','¿Quitar de este dispositivo?',primary('confirmForget','trash','Quitar de Nextbox'))},
  confirmForget(){send('forget',{id:modalSong.id});close()},
- audioOnly(){if(state.video)send('video')},videoOnly(){if(!state.video)send('video')},
- video(){close();send('video');full()},
+ audioOnly(){if(state.video)send('video')},videoOnly(){if(isPaused('video'))return toast(pauseMessage('video'));if(!state.video)send('video')},
+ video(){if(!state.video&&isPaused('video'))return toast(pauseMessage('video'));close();send('video');full()},
  line:s=>send('seek',{ms:Math.max(0,(+s-(db.offset[current().id]||0))*1000)}),
  offset(s){const id=current().id;db.offset[id]=s==='reset'?0:Math.round(((db.offset[id]||0)+Number(s))*10)/10;save();$('[data-do=offset][data-a=reset]').textContent=db.offset[id].toFixed(1)+' s';syncLyrics();shareWords()},
  letters(){letterOptions=!letterOptions;$('.lyricOptions').hidden=!letterOptions;$('.typeBtn').classList.toggle('active',letterOptions);lastLine=-2;syncLyrics()},
@@ -1798,6 +1915,7 @@ const commands={
  mobileWarm(){if(state.low)return toast('Cambia la calidad para permitir la precarga');state.mobileWarm=!state.mobileWarm;send('mobileWarm');playback()},
  setSleep(v){send('sleep',{i:+v});close();toast(+v?'Temporizador activado':'Temporizador desactivado')},
  stats(){send('stats');statistics()},period:statistics,
+ replay(){send('stats');replay()},replayYear:y=>replay(y),replayMonth:m=>replay(replayYear,m===replayMonth?'':m),shareReplay,
  about(){show('about','Nextbox '+appVersion,'<p class="sub">Reproductor independiente para Android. Las recomendaciones de Inicio provienen del catálogo público de YouTube Music según la región elegida. Usa AndroidX Media3, NewPipe Extractor, Kokoro, Vosk, LRCLIB, Unison y lyrics.ovh. La disponibilidad del catálogo depende de cada servicio.</p>'+action('licenses','library','Licencias y atribuciones')+action('repo','link','Código y créditos en GitHub'))},
  licenses:()=>legalFile('credits'),
  repo:()=>send('open',{url:'https://github.com/Box-Hibi/NyxBox'})
@@ -1897,6 +2015,7 @@ document.addEventListener('touchend',e=>{
  settle(el);if(el!==player)settle(player);
 },{passive:true});
 function receive(name,v){
+ if(name==='availability'){receiveAvailability(v);return}
  if(name==='warmReport'){
    const box=$('#preloadStatus');if(!box)return;
    box.innerHTML=v.map(item=>{const song=queue.find(t=>t.id===item.id);
@@ -1955,7 +2074,7 @@ function receive(name,v){
  if((name==='feed'||name==='collection')&&requests.has(v.token))return feedAnswer(v);
  if(name==='transfer')return showTransfer(v);
  if(name==='toast')return toast(v);
- if(name==='stats'){stats=v;if(tab==='user'&&!page())draw();if(dialog==='stats')statistics();return}
+ if(name==='stats'){stats=v;if(tab==='user'&&!page())draw();if(dialog==='stats')statistics();if(dialog==='replay')replay(replayYear,replayMonth);return}
  if(name==='library'){library=v;offlineCovers.clear();for(const item of library)if(item.localCover)offlineCovers.set(item.id,item.localCover);
   if(current()&&offlineCovers.has(current().id)){drawMini();if(!player.hidden&&!folding)switchPoster(current())}
   if(tab==='library'||page()?.key||tab==='home'&&!page()&&player.hidden)draw();return}

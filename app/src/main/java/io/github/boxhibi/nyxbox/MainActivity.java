@@ -165,7 +165,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("library",deck.vault.library());deck.requestStats(false);event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
+            event("availability",deck.availability.snapshot());event("library",deck.vault.library());deck.requestStats(false);event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -241,7 +241,9 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             curtain.setImageDrawable(null);
     }
     @Override public void onResume(){
-        super.onResume();visible=true;News.prefs(this).registerOnSharedPreferenceChangeListener(newsListener);sendNews();
+        super.onResume();visible=true;
+        if(deck!=null)deck.availability.refresh();
+        News.prefs(this).registerOnSharedPreferenceChangeListener(newsListener);sendNews();
         if(web!=null)web.onResume();
         if(wasStopped)seen=-1;
         event("foreground",true);
@@ -323,6 +325,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "hibiSettings" -> deck.radio.configure(a);
                         case "stopHibiRadio" -> {mic.cancel();hibi.stopRadio();hibi.finish();}
                         case "cancelHibi" -> {mic.cancel();hibi.stopRadio();hibi.finish();event("hibiStatus","Sesión cancelada");}
+                        case "availability" -> {deck.availability.refresh();event("availability",deck.availability.snapshot());}
                         case "appSettings" -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
                         case "legalText" -> {
                             String file=a.optString("doc").equals("gpl")?"LICENSE":"CREDITOS.md";

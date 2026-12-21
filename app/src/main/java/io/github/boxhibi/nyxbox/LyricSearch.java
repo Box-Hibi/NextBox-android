@@ -71,6 +71,7 @@ final class LyricSearch {
         return new JSONObject().put("text",text).put("provider",source);
     }
     static JSONObject find(JSONObject t)throws Exception{
+        if(FeaturePolicy.blocked("lyrics"))throw new java.io.IOException("Letras en línea en pausa");
         String id=t.optString("id"),artist=t.optString("artist").trim(),title=Titles.compact(t.optString("title"),artist);
         String v=Catalog.supported(id)?Uri.parse(id).getQueryParameter("v"):null;
         String video=v!=null&&v.matches("[_a-zA-Z0-9-]{11}")?v:"";
