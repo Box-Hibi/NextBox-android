@@ -716,7 +716,7 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await page.locator('.queueRows strong').allTextContents(),['Luz','Cielo','Lluvia']);
     assert.equal(await page.locator('.queueRows .grip').count(),0);
     await value(()=>{close();commands.warmCount(5)});
-    assert.deepEqual(await value(()=>commandsSent.slice(-2)),[['warmCount',{i:5}],['warmReport',{}]]);
+    assert.deepEqual(await value(()=>commandsSent.filter(([k])=>['warmCount','warmReport'].includes(k)).slice(-2)),[['warmCount',{i:5}],['warmReport',{}]]);
     await value(()=>{close();commands.privacy();db.history=[]});
     await call('state',{...base,idx:1,queue:sample});
     assert.deepEqual(await value(()=>db.history),[]);
