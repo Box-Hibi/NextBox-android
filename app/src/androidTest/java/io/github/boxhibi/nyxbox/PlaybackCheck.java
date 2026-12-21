@@ -97,7 +97,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             if(deck.vault.local(id)==null||!song.getBoolean("downloaded")||!deck.vault.prefs.contains(id))
                 throw new AssertionError("Falta en Descargas");
             ui(()->{deck.set(new JSONArray().put(song),0,0,true);return null;});
-            until(()->deck.player.isPlaying()&&deck.current().equals(id),"No se pudo abrir la descarga");
+            until(()->deck.player.isPlaying()&&deck.current().equals(id)&&deck.player.getCurrentPosition()>=350,"No se pudo abrir la descarga");
             ui(()->{deck.player.pause();deck.player.clearMediaItems();return null;});
         }finally{tmp.delete();deck.vault.forget(id);}
     }
@@ -116,7 +116,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         ProfileStore store=ProfileStore.open(app);
         long rev=new JSONObject(store.snapshot()).getLong("version");
         String text="a".repeat(63999)+"🎧"+"ñ".repeat(1150000);
-        JSONObject patch=new JSONObject().put("lyrics",text).put("name","Nox");
+        JSONObject patch=new JSONObject().put("lyrics",text).put("name",JSONObject.quote("Nox"));
         if(store.update(rev,patch.toString())!=rev+1)throw new AssertionError("Escritura");
         if(store.update(rev,"{}")!=-1)throw new AssertionError("Revisión obsoleta");
         try{
@@ -124,7 +124,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             throw new AssertionError("Transacción inválida");
         }catch(RuntimeException expected){}
         JSONObject saved=new JSONObject(store.snapshot()).getJSONObject("values");
-        if(!text.equals(saved.getString("lyrics"))||!"Nox".equals(saved.getString("name")))throw new AssertionError("Perfil dañado");
+        if(!text.equals(saved.getString("lyrics"))||!JSONObject.quote("Nox").equals(saved.getString("name")))throw new AssertionError("Perfil dañado");
         if(store.update(rev+1,new JSONObject().put("lyrics",JSONObject.NULL).toString())!=rev+2||
             new JSONObject(store.snapshot()).getJSONObject("values").has("lyrics"))throw new AssertionError("Sección obsoleta");
         var rows=new JSONObject().put("2026-01",new JSONObject().put(ID,new JSONObject().put("id",ID).put("seconds",437).put("title","Prueba")));
@@ -140,6 +140,16 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         for(File file:new File[]{tmp,audio,other})java.nio.file.Files.write(file.toPath(),new byte[200]);
         if(StorageReport.clean(dir)!=200||tmp.exists()||!audio.isFile()||!other.isFile())throw new AssertionError("Limpieza insegura");
         audio.delete();other.delete();dir.delete();
+        // Request audio focus with a visible Activity, as when the listener taps a download.
+        var screen=(MainActivity)startActivitySync(new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        until(()->screen.visible&&screen.ready&&screen.hasWindowFocus(),"Sin reproductor en primer plano");
+        var roundTrip=new CompletableFuture<String>();
+        ui(()->{
+            screen.web.evaluateJavascript("(()=>{if(db.name!=='Nox')return 'load';db.name='Prueba';return save()&&JSON.parse(JSON.parse(Nyx.readProfile()).values.name)===db.name})()",roundTrip::complete);
+            return null;
+        });
+        String status=roundTrip.get(10,TimeUnit.SECONDS);
+        if(!"true".equals(status))throw new AssertionError("WebView y base de datos: "+status);
         checkDownloads(silence(app));
         if(StorageReport.read(deck).getLong("free")<1)throw new AssertionError("Espacio no disponible");
         var gate=new CountDownLatch(1);
