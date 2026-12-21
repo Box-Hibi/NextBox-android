@@ -16,9 +16,10 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
     private final CountDownLatch bound=new CountDownLatch(1);
     private Deck deck;
     private static final String ID="https://www.youtube.com/watch?v=NyxTestFile";
-    private boolean live,dj;
+    private boolean live,dj,storage;
     @Override public void onCreate(Bundle args){
         super.onCreate(args);
+        storage=args!=null&&"true".equals(args.getString("storage"));
         dj=args!=null&&"true".equals(args.getString("dj"));
         live=args!=null && "true".equals(args.getString("live"));
         start();
@@ -110,12 +111,66 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         if(result.length()!=2||!result.getJSONObject(1).getBoolean("clip")||
             !result.getJSONObject(0).getString("artist").equals("Name"))throw new AssertionError("Error en las secciones");
     }
+    private void checkStorage(Context app)throws Exception{
+        if(!app.getPackageName().endsWith(".preview.nextbox"))throw new AssertionError("Solo en emulador de pruebas");
+        ProfileStore store=ProfileStore.open(app);
+        long rev=new JSONObject(store.snapshot()).getLong("version");
+        String text="a".repeat(63999)+"🎧"+"ñ".repeat(1150000);
+        JSONObject patch=new JSONObject().put("lyrics",text).put("name","Nox");
+        if(store.update(rev,patch.toString())!=rev+1)throw new AssertionError("Escritura");
+        if(store.update(rev,"{}")!=-1)throw new AssertionError("Revisión obsoleta");
+        try{
+            store.update(rev+1,new JSONObject().put("name","stale").put("@revision","4").toString());
+            throw new AssertionError("Transacción inválida");
+        }catch(RuntimeException expected){}
+        JSONObject saved=new JSONObject(store.snapshot()).getJSONObject("values");
+        if(!text.equals(saved.getString("lyrics"))||!"Nox".equals(saved.getString("name")))throw new AssertionError("Perfil dañado");
+        if(store.update(rev+1,new JSONObject().put("lyrics",JSONObject.NULL).toString())!=rev+2||
+            new JSONObject(store.snapshot()).getJSONObject("values").has("lyrics"))throw new AssertionError("Sección obsoleta");
+        var rows=new JSONObject().put("2026-01",new JSONObject().put(ID,new JSONObject().put("id",ID).put("seconds",437).put("title","Prueba")));
+        for(int i=0;i<2;i++){
+            var done=new CompletableFuture<Boolean>();
+            ListeningStore.merge(app,rows,done::complete);
+            if(!done.get(10,TimeUnit.SECONDS))throw new AssertionError("Error de importación");
+        }
+        if(ListeningStore.backup(app).getJSONObject("2026-01").getJSONObject(ID).getLong("seconds")!=437)
+            throw new AssertionError("Replay duplicado");
+        File dir=new File(app.getCacheDir(),"partials-test");dir.mkdirs();
+        File tmp=new File(dir,Vault.key(ID)+".part"),audio=new File(dir,Vault.key(ID)+".audio"),other=new File(dir,"other.part");
+        for(File file:new File[]{tmp,audio,other})java.nio.file.Files.write(file.toPath(),new byte[200]);
+        if(StorageReport.clean(dir)!=200||tmp.exists()||!audio.isFile()||!other.isFile())throw new AssertionError("Limpieza insegura");
+        audio.delete();other.delete();dir.delete();
+        checkDownloads(silence(app));
+        if(StorageReport.read(deck).getLong("free")<1)throw new AssertionError("Espacio no disponible");
+        var gate=new CountDownLatch(1);
+        deck.downloads.submit(()->{try{gate.await(10,TimeUnit.SECONDS);}catch(InterruptedException ignored){}});
+        try{
+            ui(()->{
+                JSONObject track=new JSONObject().put("id",ID).put("title","Demo").put("kind","song");
+                deck.download(track);
+                deck.command("pauseDownload",track);
+                if(!deck.downloadQueue.get(ID).optBoolean("_held")||deck.pending.contains(ID))throw new AssertionError("Pausa");
+                deck.command("resumeDownload",track);
+                if(!deck.pending.contains(ID)||deck.downloadQueue.get(ID).optBoolean("_held"))throw new AssertionError("Reanudar");
+                deck.command("cancelDownload",track);
+                if(deck.downloadQueue.containsKey(ID))throw new AssertionError("Cancelar");
+                return null;
+            });
+        }finally{gate.countDown();}
+    }
     @Override public void onStart(){
         Context app=getTargetContext();
         Bundle report=new Bundle();
         int result=Activity.RESULT_CANCELED;
         boolean attached=false;
         try{
+            if(storage){
+                attached=app.bindService(new Intent(app,Deck.class).setAction("nyx.local"),this,Context.BIND_AUTO_CREATE);
+                if(!attached||!bound.await(12,TimeUnit.SECONDS))throw new AssertionError("Falta servicio");
+                checkStorage(app);
+                report.putString("storage","OKTEST Room transactions, Replay, cleanup, offline playback, pause and resume");
+                result=Activity.RESULT_OK;return;
+            }
             if(dj){
                 StringBuilder info=new StringBuilder();
                 try{

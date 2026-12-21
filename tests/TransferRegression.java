@@ -24,6 +24,12 @@ public class TransferRegression {
         };
     }
     public static void main(String[] args)throws Exception{
+        AudioTransfer.requireSpace(AudioTransfer.RESERVE+2048,2048);
+        for(long free:new long[]{0,AudioTransfer.RESERVE-1,AudioTransfer.RESERVE+1999}){
+            try{AudioTransfer.requireSpace(free,2000);throw new AssertionError("reserve");}
+            catch(AudioTransfer.LowSpace expected){}
+        }
+        System.out.println("OK storage reserve and resume budget");
         new Random(9).nextBytes(song);
         for(int n=0;n<4;n++){
             File tmp=Files.createTempFile("test",".part").toFile();

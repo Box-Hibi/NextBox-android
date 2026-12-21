@@ -34,6 +34,30 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     boolean videoOpen(){return !visualId.isEmpty();}
     final Handler main=new Handler(Looper.getMainLooper());
     final ExecutorService downloads=Executors.newSingleThreadExecutor();
+    // Coalesce bursts and discard stale snapshots after edits or service destruction.
+    final ExecutorService libraryIO=Executors.newSingleThreadExecutor();
+    int libraryRevision;
+    final Runnable publishLibrary=this::loadLibrary;
+    private void loadLibrary(){
+        int stamp=libraryRevision;
+        libraryIO.execute(()->{
+            JSONArray tracks=vault.library();
+            main.post(()->{if(stamp==libraryRevision&&ui!=null&&!libraryIO.isShutdown())ui.event("library",tracks);});
+        });
+    }
+    void refreshLibrary(){
+        if(libraryIO.isShutdown())return;
+        libraryRevision++;
+        main.removeCallbacks(publishLibrary);
+        main.postDelayed(publishLibrary,80);
+    }
+    void forgetTrack(String id){
+        if(pending.contains(id)){notifyUi("Cancela la descarga primero");return;}
+        libraryIO.execute(()->{
+            vault.forget(id);
+            main.post(this::refreshLibrary);
+        });
+    }
     boolean fixingCovers;
     void upgradeCovers(){
         if(fixingCovers){notifyUi("Ya se están revisando las portadas");return;}
@@ -54,7 +78,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 }
             }finally{
                 int total=count;
-                main.post(()->{fixingCovers=false;notifyUi("Portadas mejoradas · "+total);if(ui!=null)ui.event("library",vault.library());});
+                main.post(()->{fixingCovers=false;notifyUi("Portadas mejoradas · "+total);refreshLibrary();});
             }
         });
     }
@@ -66,7 +90,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             try{vault.keepCover(song);}
             finally{coversInFlight.remove(id);}
             if(vault.art(id).isFile())main.post(()->{
-                if(ui!=null)ui.event("library",vault.library());
+                refreshLibrary();
             });
         });
     }
@@ -220,10 +244,11 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         boolean extended=!metered&&(remaining<=ahead+600||ahead>=45000&&!eco);
         int ticket=warmGeneration;
         warmer=prefetch.submit(()->{
+            if(getCacheDir().getUsableSpace()<64L*1024*1024)return;
             boolean incomplete=false;
             // Seed each selected track before filling longer recordings.
             for(int pass=0;pass<(extended?2:1);pass++)for(String id:ids){
-                if(ticket!=warmGeneration||!allowWarm(cm)||metered!=cm.isActiveNetworkMetered())return;
+                if(ticket!=warmGeneration||!allowWarm(cm)||metered!=cm.isActiveNetworkMetered()||getCacheDir().getUsableSpace()<64L*1024*1024)return;
                 if(!id.startsWith("https://")||vault.audio(id).isFile()||disk.complete(id)!=null)continue;
                 try{
                     Catalog.Source src=Catalog.resolve(id,eco,false);
@@ -408,7 +433,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 JSONObject song=q.optJSONObject(k);
                 if(song!=null&&song.has("id"))downloadQueue.put(song.getString("id"),song);
             }
-            for(JSONObject song:new ArrayList<>(downloadQueue.values()))download(song);
+            for(JSONObject song:new ArrayList<>(downloadQueue.values()))if(!song.optBoolean("_held"))download(song);
             saveDownloads();
         }catch(Exception ignored){}
         try{getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(connection);}catch(RuntimeException ignored){}
@@ -697,6 +722,35 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();
         player.play();
     }
+    int usageRevision;
+    void requestUsage(){
+        if(libraryIO.isShutdown())return;
+        int ticket=++usageRevision;
+        libraryIO.execute(()->{
+            try{
+                JSONObject report=StorageReport.read(this);
+                main.post(()->{
+                    if(ui==null||ticket!=usageRevision||libraryIO.isShutdown())return;
+                    try{ui.event("storageInfo",report.put("queued",downloadQueue.size()));}catch(Exception ignored){}
+                });
+            }catch(Exception e){main.post(()->{if(ticket==usageRevision&&ui!=null)ui.event("storageInfo",new JSONObject());});}
+        });
+    }
+    void cleanPartials(){
+        if(!downloadQueue.isEmpty()||fixingCovers||!coversInFlight.isEmpty()){
+            notifyUi("Espera a que terminen las descargas y portadas, o cancela las pendientes.");
+            requestUsage();return;
+        }
+        // Serialized with audio and cover writers. New transfers join the queue after the cleanup.
+        downloads.execute(()->{
+            long freed=StorageReport.clean(vault.root);
+            main.post(()->{
+                if(libraryIO.isShutdown())return;
+                notifyUi(freed>0?"Se eliminaron los fragmentos incompletos":"No se eliminó ningún archivo");
+                requestUsage();
+            });
+        });
+    }
     void command(String cmd,JSONObject arg) throws Exception {
         if(world&&Arrays.asList("enqueue","remove","move","clear","skip","clip","video","shuffle","repeat","seek").contains(cmd))leaveWorld();
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
@@ -748,11 +802,14 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 disk.configure(arg.optInt("past",disk.past),arg.optInt("size",disk.limit()));
                 scheduleWarm();changed();
             }
+            case "storageInfo" -> {requestUsage();return;}
+            case "discardPartials" -> {cleanPartials();return;}
             case "clearCache" -> {
                 cancelWarm();
+                boolean protect=!world&&player.getPlaybackState()!=Player.STATE_IDLE&&player.getPlaybackState()!=Player.STATE_ENDED;
                 prefetch.execute(()->{
-                    disk.trim(true);
-                    main.post(()->{if(!prefetch.isShutdown()){notifyUi("Caché de reproducción vaciada");changed();}});
+                    disk.trim(true,protect);
+                    main.post(()->{if(!prefetch.isShutdown()){notifyUi(disk.used()>0?"Se conservó la canción actual":"Caché de reproducción vaciada");changed();requestUsage();}});
                 });
             }
             case "mix" -> mix.update(arg);
@@ -783,23 +840,47 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 });
             }
             case "repairArt" -> upgradeCovers();
-            case "cancelDownload" -> {
+            case "pauseDownload","cancelDownload" -> {
                 String id=arg.getString("id");
+                JSONObject queued=downloadQueue.get(id);
+                if(queued==null)return;
                 var job=downloadTasks.remove(id);
-                if(job!=null&&job.cancel(true)){
-                    downloads.execute(()->vault.discardPartial(id));pending.remove(id);JSONObject queued=downloadQueue.remove(id);saveDownloads();
+                if(job!=null&&!job.cancel(true))return; // Completion is already on the main queue.
+                pending.remove(id);
+                if(cmd.equals("pauseDownload")){
+                    JSONObject held=new JSONObject(queued.toString()).put("_held",true);
+                    downloadQueue.put(id,held);
+                    transferEvent(held,0,-1,"paused");
+                }else{
+                    downloadQueue.remove(id);
+                    downloads.execute(()->vault.discardPartial(id));
                     transferEvent(queued,0,-1,"cancelled");
                 }
+                saveDownloads();
             }
-            case "download" -> download(arg.getJSONObject("song"));
+            case "resumeDownload" -> {
+                String id=arg.getString("id");
+                JSONObject held=downloadQueue.get(id);
+                if(held==null||!held.optBoolean("_held"))return;
+                if(FeaturePolicy.blocked("downloads")){notifyUi("Descargas en pausa");return;}
+                JSONObject song=new JSONObject(held.toString());song.remove("_held");
+                download(song);
+            }
+            case "download" -> {
+                JSONObject next=arg.getJSONObject("song");
+                JSONObject queued=downloadQueue.get(next.optString("id"));
+                if(queued!=null&&queued.optBoolean("_held")){notifyUi("Descarga pausada. Reanúdala desde Biblioteca.");return;}
+                next.remove("_held");download(next);
+            }
         }
         save(false);changed();
     }
-    void replayPending(){for(JSONObject track:downloadQueue.values())transferEvent(track,0,-1,"queued");}
-    void transferEvent(JSONObject song,long bytes,long total,String status){
+    void replayPending(){for(JSONObject track:downloadQueue.values())transferEvent(track,0,-1,track.optBoolean("_held")?"paused":"queued");}
+    void transferEvent(JSONObject song,long bytes,long total,String status){transferEvent(song,bytes,total,status,"");}
+    void transferEvent(JSONObject song,long bytes,long total,String status,String problem){
         if(ui==null)return;
         try{ui.event("transfer",new JSONObject().put("song",song).put("bytes",bytes).put("total",total)
-            .put("status",status).put("left",pending.size()));}catch(Exception ignored){}
+            .put("status",status).put("problem",problem).put("left",pending.size()));}catch(Exception ignored){}
     }
     void applyAvailability(){
         if(FeaturePolicy.blocked("radio")&&world){
@@ -823,7 +904,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             }
         }else{
             for(JSONObject song:new ArrayList<>(downloadQueue.values())){
-                try{if(!pending.contains(song.optString("id")))download(song);}catch(Exception ignored){}
+                try{if(!song.optBoolean("_held")&&!pending.contains(song.optString("id")))download(song);}catch(Exception ignored){}
             }
         }
     }
@@ -838,19 +919,31 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         downloadQueue.put(id,entry);saveDownloads();
         transferEvent(song,0,-1,"queued");
         downloadTasks.put(id,downloads.submit(()->{
-            boolean ok;
+            boolean ok;String reason="";
             main.post(()->{if(downloadQueue.get(id)==entry)transferEvent(song,0,-1,"active");});
             try{
                 vault.download(song,low,(bytes,total)->main.post(()->{if(downloadQueue.get(id)==entry)transferEvent(song,bytes,total,total==-2?"retry":"active");}));
                 ok=true;
-            }catch(Exception|LinkageError e){ok=false;}
-            
+            }catch(Exception|LinkageError e){
+                ok=false;
+                if(e instanceof AudioTransfer.LowSpace||vault.root.getUsableSpace()<AudioTransfer.RESERVE)reason="space";
+            }
+            final String problem=reason;
             final boolean saved=ok;
             main.post(()->{
-                if(downloadQueue.get(id)!=entry){if(saved&&ui!=null)ui.event("library",vault.library());return;}
+                if(downloadQueue.get(id)!=entry){
+                    if(saved){
+                        JSONObject held=downloadQueue.get(id);
+                        if(held!=null&&held.optBoolean("_held")){
+                            downloadQueue.remove(id);saveDownloads();transferEvent(song,song.optLong("bytes"),-1,"done");
+                        }
+                        refreshLibrary();
+                    }
+                    return;
+                }
                 downloadTasks.remove(id);pending.remove(id);downloadQueue.remove(id);saveDownloads();
-                transferEvent(song,song.optLong("bytes"),-1,saved?"done":"failed");
-                if(saved){repairCover(song);if(ui!=null)ui.event("library",vault.library());}
+                transferEvent(song,song.optLong("bytes"),-1,saved?"done":"failed",problem);
+                if(saved){repairCover(song);refreshLibrary();}
             });
         }));
     }
@@ -890,6 +983,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(connection);}catch(RuntimeException ignored){}
         crossfade.release();radio.release();cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
+        libraryRevision++;libraryIO.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);
         browser.close();bubble.close();verses.stop();art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
     }

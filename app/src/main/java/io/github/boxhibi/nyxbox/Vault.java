@@ -38,7 +38,8 @@ final class Vault {
             String id=t.getString("id");
             if(art(id).isFile())t.put("localCover","art/"+key(id)+".jpg?v="+art(id).lastModified());
             else t.remove("localCover");
-            if(id.startsWith("content://")||audio(id).isFile())out.put(t);
+            if(id.startsWith("content://"))out.put(t);
+            else if(audio(id).isFile())out.put(t.put("bytes",audio(id).length()));
         }catch(Exception ignored){}
         return out;
     }
@@ -132,7 +133,7 @@ final class Vault {
                 if(bmp!=null)try(FileOutputStream file=new FileOutputStream(art(id))){
                     bmp.compress(Bitmap.CompressFormat.JPEG,95,file);
                     t.put("cover","art/"+key(id)+".jpg");
-                }
+                }finally{if(bmp!=null)bmp.recycle();}
             }
         }catch(Exception ignored){}finally{m.release();}
         prefs.edit().putString(id,t.toString()).apply();
@@ -185,7 +186,7 @@ final class Vault {
                 saveDownload(song,tmp);discardPartial(id);
                 return;
             }catch(Exception e){
-                if(attempt==2||Thread.currentThread().isInterrupted()||e instanceof InterruptedException)throw e;
+                if(e instanceof AudioTransfer.LowSpace||attempt==2||Thread.currentThread().isInterrupted()||e instanceof InterruptedException)throw e;
                 if(tmp.length()==0||attempt>0)Catalog.recover(id,low,attempt+1);
                 Thread.sleep(500L<<attempt);
                 progress.update(0,-2);

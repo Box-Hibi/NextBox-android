@@ -64,6 +64,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
+      - name: Compilar pruebas aisladas de almacenamiento
+        run: |
+          gradle -PnyxPreview :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          mkdir device-check
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk device-check/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: device-check
+          path: device-check/*.apk
+          retention-days: 1
+          compression-level: 0
       - name: Configurar Android para la publicación
         env:
           CONFIG: ${{ secrets.NEXTBOX_GOOGLE_SERVICES }}
@@ -148,18 +159,22 @@ jobs:
           name: Nextbox-beta.apk
           skip-decompress: true
       - uses: actions/download-artifact@v8
-        if: needs.sign.outputs.code == '17'
+        if: needs.sign.outputs.code == '18'
         with:
           name: Nextbox-beta.apk
           skip-decompress: true
           github-token: ${{ github.token }}
-          run-id: 50689737955
+          run-id: 50716071803
           path: previous
+      - uses: actions/download-artifact@v4
+        with:
+          name: device-check
+          path: device-check
       - name: Verify previous package
         run: |
           test -s previous/Nextbox-beta.apk
           unzip -p Nextbox-beta.apk assets/LICENSE | grep 'Version 3, 29 June 2007'
-          unzip -t Nextbox-beta.apk assets/world.html assets/catalog.json assets/LICENSE assets/CREDITOS.md
+          unzip -t Nextbox-beta.apk assets/storage.js assets/world.html assets/catalog.json assets/LICENSE assets/CREDITOS.md
       - name: Android emulator
         timeout-minutes: 10
         run: |
@@ -191,13 +206,18 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous/Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.4'
-          adb install -r Nextbox-beta.apk
           adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.5'
+          adb install -r Nextbox-beta.apk
+          adb shell dumpsys package "$pkg" | grep 'versionName=2.0.1-beta.6'
           adb shell dumpsys package "$pkg" | grep versionName
           adb shell am start -W -n "$pkg/.MainActivity"
           sleep 8
           adb shell pidof "$pkg"
+          adb shell am force-stop "$pkg"
+          adb install device-check/app-debug.apk
+          adb install device-check/app-debug-androidTest.apk
+          adb shell am instrument -w -e storage true "$pkg.preview.nextbox.test/$pkg.PlaybackCheck" | tee storage-check.txt
+          grep -F 'OKTEST Room transactions' storage-check.txt
           adb emu kill
   interface:
     runs-on: ubuntu-latest

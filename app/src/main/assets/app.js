@@ -6,13 +6,14 @@ const send=(cmd,data={})=>window.Nyx?.send(cmd,JSON.stringify(data));
 const real=t=>t&&typeof t.id==='string'&&!t.id.startsWith('demo:');
 const videoKey=t=>t?.id?.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/)?.[1]||'';
 const videoCapable=t=>!!videoKey(t)&&t?.source==='YouTube';
-let appVersion='2.0.1-beta.5';
+let appVersion='2.0.1-beta.6';
 let db={name:'',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
-try{Object.assign(db,JSON.parse(localStorage.getItem('nyx1')||'{}'))}catch{}
+const profileStore=nextboxProfile(window.Nyx,localStorage,message=>setTimeout(()=>toast(message),0));
+profileStore.load(db);
 if(!db.visual11){db.visual11=true;if(db.style==='classic')db.style='immersive'}
 db.hibiMood='up';db.hibiSpeaker='pulso';db.hibiLook='pulse';db.hibiComment='radio';
 document.documentElement.lang=db.uiLang==='en'?'en':'es';
-const save=()=>{try{localStorage.setItem('nyx1',JSON.stringify(db));return true}catch{toast('No queda espacio para guardar los cambios')}};
+const save=()=>profileStore.save(db);
 if(!db.visual12){
  db.likes=db.likes.filter(real);db.history=db.history.filter(real);
  db.lists.forEach(p=>p.tracks=p.tracks.filter(real));
@@ -666,6 +667,8 @@ function closeWorld(){
  nextSlide=Date.now()+6100
 }
 function goBack(){
+ if(dialog==='checkRemove'){largeDownloads();return true}
+ if(dialog==='largeDownloads'||dialog==='checkPartials'){dataView();return true}
  if(dialog==='rightsReview'){policy('rights');return true}
  if(['policy','credits','gpl','services'].includes(dialog)){legalCenter();return true}
  if(tasteDraft){tasteDraft=null;artistMatches=[];artistTicket=0;draw(true);return true}
@@ -1287,14 +1290,16 @@ const transfers=new Map();
 function transferPanel(){
  const active=[...transfers.values()].filter(t=>t.status!=='failed');
  const failed=[...transfers.values()].filter(t=>t.status==='failed');
- const t=active.find(t=>t.status!=='queued')||active[0];
+ const t=active.find(t=>t.status==='active'||t.status==='retry')||active.find(t=>t.status==='queued');
  const pct=t?.total>0?Math.min(100,Math.floor(t.bytes/t.total*100)):0;
  const progress=t?.status==='retry'?'Reintentando…':t?.total>0?pct+' %':t?.bytes?(t.bytes/1048576).toFixed(1)+' MB':'Preparando…';
  return (t?`<div class="transferCard"><div class="line">${icon('download',false,20)}<b class="cut grow">${esc(t.song.title)}</b><small>${progress}</small></div>
  <progress max="100" ${t.total>0?'value="'+pct+'"':''}></progress>
  <small>${active.length===1?'Guardando sin conexión':active.length+' descargas pendientes'}</small></div>`:'')+
- active.map(f=>action('cancelDownload','close',f.song.title,f.song.id,f.status==='queued'?'En cola · Cancelar':'Cancelar descarga')).join('')+
- failed.map(f=>action('retryDownload','sync',f.song.title,f.song.id,'Descarga incompleta · Toca para reintentar')).join('');
+ active.map(f=>'<div class="line nbTransfer">'+title(f.song.title,f.status==='paused'?tr('En pausa','Paused'):f.status==='queued'?tr('En cola','Queued'):tr('Descargando','Downloading'))+
+  (f.status==='paused'?I('resumeDownload','play',tr('Reanudar descarga','Resume download'),f.song.id):I('pauseDownload','pause',tr('Pausar descarga','Pause download'),f.song.id))+
+  I('cancelDownload','close',tr('Cancelar descarga','Cancel download'),f.song.id)+'</div>').join('')+
+ failed.map(f=>action('retryDownload','sync',f.song.title,f.song.id,f.problem==='space'?tr('Sin espacio · Libera espacio y reintenta','Storage full · Free space and retry'):'Descarga incompleta · Toca para reintentar')).join('');
 }
 function showTransfer(v){
  const {song,status}=v;
@@ -1302,9 +1307,10 @@ function showTransfer(v){
  else if(status==='done'){transfers.delete(song.id);toast('Descarga lista · '+song.title)}
  else{
   transfers.set(song.id,v);
-  if(status==='failed')toast('No se pudo guardar. Reintenta en Biblioteca.');
+  if(status==='failed')toast(v.problem==='space'?tr('Falta espacio libre. Revisa Perfil → Datos y almacenamiento.','Not enough space. Check Profile → Data and storage.'):'No se pudo guardar. Reintenta en Biblioteca.');
  }
  const box=$('#transfers');if(box)box.innerHTML=transferPanel();
+ if(dialog==='data'&&['done','failed','cancelled','paused'].includes(status))readUsage();
 }
 function download(tracks){
  if(isPaused('downloads'))return toast(pauseMessage('downloads'));
@@ -1312,9 +1318,56 @@ function download(tracks){
  if(!batch.length)return toast('No hay canciones nuevas para descargar');
  show('rights','Guardar sin conexión',`<p class="sub">Guarda solo música que tengas autorización para descargar. Se guardarán hasta ${batch.length} pistas en el almacenamiento privado de Nextbox. Si Android cierra Nextbox, se volverán a intentar al abrirla.</p><br>`+primary('confirmDownload','download','Descargar'));
 }
+function byteSize(value){
+ let bytes=Math.max(0,Number(value)||0),unit=0;
+ while(bytes>=1024&&unit<3){bytes/=1024;unit++}
+ return bytes.toLocaleString(db.uiLang==='en'?'en-US':'es-EC',{maximumFractionDigits:unit?1:0})+' '+['B','KB','MB','GB'][unit]
+}
+function storageMarkup(info){
+ if(!Number.isFinite(info?.free))return '<p class="sub">'+tr('No se pudo calcular el espacio.','Storage information unavailable.')+'</p>'+action('readUsage','sync',tr('Reintentar','Retry'));
+ const rows=[
+  [tr('Descargas','Downloads')+' · '+info.count,info.downloads,'#b69bff'],
+  [tr('Caché de audio','Audio cache'),info.cache,'#5ad9c8'],
+  [tr('Fotos y portadas','Photos and covers'),info.art,'#f3b376'],
+  [tr('Biblioteca y estadísticas','Library and statistics'),info.database,'#75b5ff'],
+  [tr('Archivos parciales','Partial files'),info.partial,'#f989a9']
+ ];
+ const total=rows.reduce((s,r)=>s+r[1],0);
+ const bar=rows.filter(r=>r[1]>0).map(r=>'<i style="background:'+r[2]+';flex-grow:'+r[1]/Math.max(total,1)*100+'"></i>').join('');
+ const items=rows.map(([name,n,color])=>'<div class="nbVolume"><i style="background:'+color+'"></i><span class="grow">'+esc(name)+'</span><b>'+byteSize(n)+'</b></div>').join('');
+ const pending=info.queued>0;
+ return '<div class="nbStorage"><div class="line"><div class="grow"><small>'+tr('Espacio libre en el teléfono','Free on device')+'</small><strong>'+byteSize(info.free)+'</strong></div>'+I('readUsage','sync',tr('Actualizar espacio','Refresh storage'))+'</div>'+
+ (info.free<64*1048576?'<p role="status">'+tr('Poco espacio. La precarga se suspende para proteger tus archivos.','Low storage. Preloading is suspended to protect your files.')+'</p>':'')+
+ '<div class="nbUsage" aria-hidden="true">'+bar+'</div>'+items+
+ '<p class="sub">'+tr('Total de estas categorías','Total for these categories')+' · '+byteSize(total)+'. '+tr('Excluye la aplicación, los modelos de voz y tu música externa.','Excludes app, voice models and external music.')+'</p>'+
+ (info.partial>0?(pending?'<p class="sub">'+tr('Hay descargas en curso o en pausa. Sus fragmentos se conservan.','Pending downloads keep their partial data.')+'</p>':action('checkPartials','trash',tr('Limpiar archivos incompletos','Clean incomplete files'),'',byteSize(info.partial))):'')+'</div>'
+}
+function readUsage(){send('storageInfo')}
+function largeDownloads(){
+ const tracks=library.filter(t=>t.downloaded&&t.id.startsWith('https://')).sort((a,b)=>(b.bytes||0)-(a.bytes||0));
+ show('largeDownloads',tr('Gestionar descargas','Manage downloads'),action('data','arrow',tr('Datos y almacenamiento','Data and storage'))+
+ '<p class="sub">'+tr('De mayor a menor tamaño. Quitar una descarga conserva la canción en tus playlists.','Largest first. Removing downloads keeps songs in your playlists.')+'</p>'+
+ (tracks.map(t=>'<div class="line nbTransfer">'+artwork(t,false,'nbFileArt')+title(t.title,byteSize(t.bytes)+' · '+(t.artist||''))+
+ I('checkRemove','trash',tr('Quitar descarga de ','Remove download of ')+t.title,t.id)+'</div>').join('')||'<div class="noticeIntro">'+tr('Todavía no hay descargas','No downloads yet')+'</div>'))
+}
+function checkRemove(id){
+ const t=library.find(t=>t.id===id&&t.downloaded&&id.startsWith('https://'));
+ if(!t)return;
+ show('checkRemove',tr('¿Quitar descarga?','Remove download?'),'<p class="noticeIntro">'+esc(t.title)+' · '+byteSize(t.bytes)+'</p>'+
+ primary('eraseDownload','trash',tr('Quitar del teléfono','Remove from device'),id)+action('largeDownloads','arrow',tr('Cancelar','Cancel')))
+}
+function eraseDownload(id){
+ if(dialog!=='checkRemove'||!library.some(t=>t.id===id&&t.downloaded&&id.startsWith('https://')))return;
+ send('forget',{id});largeDownloads()
+}
+function checkPartials(){
+ show('checkPartials',tr('¿Limpiar archivos incompletos?','Clear incomplete files?'),'<p class="noticeIntro">'+tr('Los intentos fallidos empezarán desde cero. Se conservan las descargas terminadas, las canciones locales y las playlists.','Failed transfers will start over. Finished downloads, local songs and playlists are kept.')+'</p>'+
+ primary('erasePartials','trash',tr('Limpiar ahora','Clean now'))+action('data','arrow',tr('Cancelar','Cancel')))
+}
 function dataView(){
  let size=library.reduce((s,t)=>s+(t.bytes||0),0);
- show('data','Biblioteca y datos',action('cachePanel','music','Caché de reproducción','',cacheSummary())+action('list','download','Descargas','offline',(size/1048576).toFixed(1)+' MB')+action('export','upload','Exportar copia JSON')+action('restore','download','Importar copia JSON')+action('repairArt','sync','Mejorar portadas descargadas','','En una red sin límite de datos')+action('diagnostics','tune','Diagnóstico de reproducción')+action('resetTaste','sync','Restablecer preferencias de recomendación')+action('clearHistory','trash','Borrar historial, búsquedas y estadísticas')+'<p class="sub">La copia incluye tu nombre, historial, búsquedas, playlists, favoritos, radio, letras y preferencias. Guárdala en privado. Se incluyen hasta 4 MB de fotos de perfil y portadas. El audio y los permisos permanecen en el dispositivo.</p>');
+ show('data',tr('Datos y almacenamiento','Data and storage'),'<div id="spaceBreakdown" aria-live="polite"><p class="sub">'+tr('Calculando espacio…','Checking storage…')+'</p></div>'+action('cachePanel','music','Caché de reproducción','',cacheSummary())+action('largeDownloads','download',tr('Gestionar descargas','Manage downloads'),'',byteSize(size))+action('list','music',tr('Escuchar sin conexión','Listen offline'),'offline')+action('export','upload','Exportar copia JSON')+action('restore','download','Importar copia JSON')+action('repairArt','sync','Mejorar portadas descargadas','','En una red sin límite de datos')+action('diagnostics','tune','Diagnóstico de reproducción')+action('resetTaste','sync','Restablecer preferencias de recomendación')+action('clearHistory','trash','Borrar historial, búsquedas y estadísticas')+'<p class="sub">La copia incluye tu nombre, historial, Replay, posiciones de escucha, búsquedas, playlists, favoritos, radio, letras y preferencias. Al combinar Replay se conserva el mayor tiempo por canción y mes. Guárdala en privado. Se incluyen hasta 4 MB de fotos de perfil y portadas. El audio y los permisos permanecen en el dispositivo.</p>');
+ readUsage();
 }
 function radioCopy(){
  const result={};for(const key of ['fav','history','skin']){
@@ -1337,6 +1390,11 @@ function restore(doc){
  for(const key of ['followed','preferred','hiddenTracks','searches']){
     const n=key==='searches'?12:key==='hiddenTracks'?300:100;
     db[key]=[...new Set([...(db[key]||[]),...strings(r.data[key],n,key==='hiddenTracks'?2048:120)])].slice(0,n)
+ }
+ for(const field of ['bookmarks','skips']){
+   const old=Object.entries(db[field]||{});
+   const imported=Object.entries(r.data[field]||{}).filter(([id,n])=>/^(https|content):\/\//.test(id)&&id.length<=4096&&Number.isSafeInteger(n)&&n>=0&&n<=(field==='skips'?3:86400000));
+   db[field]=Object.fromEntries([...new Map([...imported,...old])].slice(-100))
  }
  if(Array.isArray(r.data.history))db.history=uniq([...db.history,...r.data.history.filter(valid)]).slice(0,100);
  if(Object.prototype.hasOwnProperty.call(markets,r.data.market))db.market=r.data.market;
@@ -1371,6 +1429,7 @@ function restore(doc){
   for(let k of ['dynamic','motion','blur','lightMode','disableSwipe','videoHalo'])if(typeof r.data[k]==='boolean')db[k]=r.data[k];
   if(Object.prototype.hasOwnProperty.call(providers,r.data.src))db.src=r.data.src;
   if(!save()){db=previous;return}
+  if(Number.isSafeInteger(doc.ticket))send('commitListening',{ticket:doc.ticket});
  let full=true;try{for(const [key,value] of Object.entries(mergeRadio))localStorage.setItem(key,value)}catch{full=false}
  if(previous.market!==db.market){requests.clear();feed={};localStorage.removeItem('nyx-feed-v1');getFeed(true)}
  apply();send('eq',db.fx);syncVoiceIndex();close();navigate('library');toast(full?(r.omittedPictures?'Copia combinada sin algunas fotos':'Copia combinada con tu biblioteca'):'Biblioteca guardada. Falta espacio para la radio.');
@@ -1775,6 +1834,8 @@ function setActive(v){
 document.addEventListener('visibilitychange',()=>setActive(!document.hidden));
 
 const commands={
+ readUsage,largeDownloads,checkRemove,eraseDownload,checkPartials,
+ erasePartials(){if(dialog==='checkPartials'){send('discardPartials');dataView()}},
  legalCenter,policy,rightsReview,draftReview,services(){services();send('availability')},appSettings(){send('appSettings')},gpl(){legalFile('gpl')},
  readNotice(){db.noticeRead=legalRevision;db.noticeTime=Date.now();if(save())legalCenter()},
  ...socialActions,
@@ -1852,7 +1913,7 @@ const commands={
  credit:url=>send('open',{url}),
  reloadLyrics(){if(isPaused('lyrics'))return toast(pauseMessage('lyrics'));delete db.lyrics[current().id];lyricBusy='';lyrics()},
  restore(){send('pick',{type:3})},
- export(){const {likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks}=db;send('export',{data:JSON.stringify({format:'nyxbox-1',data:{likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks,name:db.name,history:db.history,searches:db.searches,followed:db.followed,preferred:db.preferred,hiddenTracks:db.hiddenTracks,wordMode:db.wordMode,translationTarget:db.translationTarget,hibiLess:db.hibiLess,photo:db.photo,hibiImage:db.hibiImage,fx:db.fx,market:db.market,lyricPreset:db.lyricPreset,videoHalo:db.videoHalo,lightMode:db.lightMode,disableSwipe:db.disableSwipe,radio:radioCopy()}})})},
+ export(){const {likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks}=db;send('export',{data:JSON.stringify({format:'nyxbox-1',data:{likes,lists,lyrics,lyricSource,offset,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,uiLang,djLang,hibiBreaks,name:db.name,history:db.history,bookmarks:db.bookmarks,skips:db.skips,searches:db.searches,followed:db.followed,preferred:db.preferred,hiddenTracks:db.hiddenTracks,wordMode:db.wordMode,translationTarget:db.translationTarget,hibiLess:db.hibiLess,photo:db.photo,hibiImage:db.hibiImage,fx:db.fx,market:db.market,lyricPreset:db.lyricPreset,videoHalo:db.videoHalo,lightMode:db.lightMode,disableSwipe:db.disableSwipe,radio:radioCopy()}})})},
  clearHistory(){show('confirmHistory','¿Borrar actividad?','<p>Se eliminarán búsquedas, estadísticas, posiciones de escucha e historial de música y radio.</p>'+action('eraseHistory','trash','Borrar actividad')+action('close','close','Cancelar'))},
  eraseHistory(){searchCache.clear();db.history=[];db.searches=[];db.bookmarks={};db.skips={};stats={};localStorage.removeItem('nb-world-history');localStorage.removeItem('nb-world-last');send('clearStats');save();close();draw();toast('Historial borrado')},
  rename:()=>askName('rename','Nombre de perfil',db.name),newList(){createPlaylist()},fromBatch(){createPlaylist(batch)},
@@ -1885,6 +1946,8 @@ const commands={
  platforms(){show('platforms','Abrir en otra app',action('platform','link','YouTube Music','https://music.youtube.com/search?q=')+action('platform','link','Spotify','https://open.spotify.com/search/')+action('platform','link','Apple Music','https://music.apple.com/ec/search?term='))},
  platform(base){send('open',{url:base+encodeURIComponent(modalSong.title+' '+modalSong.artist)})},
  download:()=>download([modalSong]),downloadList:()=>download(visibleTracks),
+ pauseDownload(id){send('pauseDownload',{id})},
+ resumeDownload(id){if(isPaused('downloads'))return toast(pauseMessage('downloads'));send('resumeDownload',{id})},
  cancelDownload(id){send('cancelDownload',{id})},
  retryDownload(id){const f=transfers.get(id);if(f?.status==='failed')send('download',{song:f.song})},
  confirmDownload(){if(isPaused('downloads')){batch=[];close();return toast(pauseMessage('downloads'))}batch.forEach(song=>send('download',{song}));toast('Descargas en cola · '+batch.length);batch=[];close()},
@@ -2015,6 +2078,7 @@ document.addEventListener('touchend',e=>{
  settle(el);if(el!==player)settle(player);
 },{passive:true});
 function receive(name,v){
+ if(name==='storageInfo'){const box=$('#spaceBreakdown');if(dialog==='data'&&box)box.innerHTML=storageMarkup(v);return}
  if(name==='availability'){receiveAvailability(v);return}
  if(name==='warmReport'){
    const box=$('#preloadStatus');if(!box)return;
@@ -2076,6 +2140,7 @@ function receive(name,v){
  if(name==='toast')return toast(v);
  if(name==='stats'){stats=v;if(tab==='user'&&!page())draw();if(dialog==='stats')statistics();if(dialog==='replay')replay(replayYear,replayMonth);return}
  if(name==='library'){library=v;offlineCovers.clear();for(const item of library)if(item.localCover)offlineCovers.set(item.id,item.localCover);
+  if(dialog==='largeDownloads')largeDownloads();else if(dialog==='data')readUsage();
   if(current()&&offlineCovers.has(current().id)){drawMini();if(!player.hidden&&!folding)switchPoster(current())}
   if(tab==='library'||page()?.key||tab==='home'&&!page()&&player.hidden)draw();return}
  if(name==='state'){
@@ -2091,12 +2156,12 @@ function receive(name,v){
   
   if(t&&state.playing&&!db.privateMode&&v.dur>0){
     const book=db.bookmarks??={};
-    if(v.dur-v.ms<12000&&book[t.id]){delete book[t.id];save()}
+    if(v.dur-v.ms<12000&&book[t.id]){delete book[t.id];profileStore.save(db,['bookmarks'])}
     else if(v.ms>15000&&v.dur-v.ms>=12000&&Math.abs((book[t.id]||0)-v.ms)>15000){
-      delete book[t.id];book[t.id]=v.ms;db.bookmarks=Object.fromEntries(Object.entries(book).slice(-100));save()
+      delete book[t.id];book[t.id]=v.ms;db.bookmarks=Object.fromEntries(Object.entries(book).slice(-100));profileStore.save(db,['bookmarks'])
     }
  }
- if(t && state.playing && !db.privateMode && db.history[0]?.id!==t.id){db.history=uniq([t,...db.history]).slice(0,100);save()}
+ if(t && state.playing && !db.privateMode && db.history[0]?.id!==t.id){db.history=uniq([t,...db.history]).slice(0,100);profileStore.save(db,['history'])}
   if(!t && dialog==='queue')close();
   document.body.classList.toggle('isPlaying',!!state.playing);
   if('onAir' in v&&(air!==v.onAir||airCaption!==(v.hibiCaption||'')||air&&old.playing!==v.playing))setAir({active:v.onAir,caption:v.hibiCaption});

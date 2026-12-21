@@ -9,6 +9,13 @@ final class AudioTransfer {
     interface Progress {void update(long received,long total);}
     interface Fetch {HttpURLConnection open(String url) throws IOException;}
     static final long CAP=350_000_000;
+    static final long RESERVE=32L*1024*1024;
+    static final class LowSpace extends IOException {
+        LowSpace(){super("Espacio insuficiente");}
+    }
+    static void requireSpace(long available,long remaining)throws LowSpace{
+        if(available<RESERVE||remaining>available-RESERVE)throw new LowSpace();
+    }
     static final java.util.regex.Pattern RANGE=java.util.regex.Pattern.compile("bytes (\\d+)-(\\d+)/(\\d+)");
     // A 206 can describe only part of a song even if Content-Length matches the response.
     static long transfer(String url,File tmp,Fetch fetch,Progress progress,String revision)throws IOException {
@@ -26,7 +33,8 @@ final class AudioTransfer {
                 else Files.deleteIfExists(marker.toPath());
             }
             long written=out.length();
-            if(written==total)return written;
+            if(written==total&&written>=1024)return written;
+            requireSpace(tmp.getUsableSpace(),Math.max(0,total-written));
             out.seek(written);
             if(written>0)progress.update(written,total);
             boolean restarted=false;
@@ -61,10 +69,16 @@ final class AudioTransfer {
                         end=total;
                     }
                     if(total>CAP)throw new IOException("Más de 350 MB");
+                    requireSpace(tmp.getUsableSpace(),Math.max(0,total-written));
+                    long nextCheck=written+1048576;
                     try(InputStream in=c.getInputStream()){
                         byte[] buf=new byte[65536];int n;
                         while((n=in.read(buf))!=-1){
                             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+                            if(written+n>=nextCheck){
+                                requireSpace(tmp.getUsableSpace(),Math.max(n,total-written));
+                                nextCheck=written+1048576;
+                            }
                             written+=n;
                             if(written>CAP || (end>=0&&written>end))throw new IOException("Tamaño excedido");
                             out.write(buf,0,n);

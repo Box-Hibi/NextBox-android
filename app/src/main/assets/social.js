@@ -245,7 +245,7 @@ const socialActions={
  mixKeys(){send('mix',{keys:!state.mix?.keys})},
  cacheSize(v){state.cacheMB=+v;send('cacheSettings',{size:+v});cachePanel()},
  keepPast(v){state.keepPast=+v;send('cacheSettings',{past:+v});cachePanel()},
- emptyCache(){show('emptyCache','¿Vaciar caché de reproducción?','<p class="sub">Tus descargas, playlists y favoritos se conservan.</p>'+primary('eraseAudio','trash','Vaciar caché'))},
+ emptyCache(){show('emptyCache','¿Vaciar caché de reproducción?','<p class="sub">Se conservan tus descargas, playlists y favoritos. La canción en uso queda protegida hasta cambiar de pista.</p>'+primary('eraseAudio','trash','Vaciar caché'))},
  eraseAudio(){send('clearCache');close()},
  markNotice(id){db.readNews=db.readNews||[];db.readNews=db.readNews.includes(id)?db.readNews.filter(k=>k!==id):[...db.readNews,id];save();readInbox()},
  markAll(){db.readNews=bulletins.items.map(n=>n.id);save();readInbox()},

@@ -25,6 +25,8 @@ public abstract class ListeningStore extends RoomDatabase {
         void bump(String month,String track,long delta,long now,String data);
         @Query("SELECT * FROM plays ORDER BY last DESC") List<Play> all();
         @Query("DELETE FROM plays") void clear();
+        @Query("UPDATE plays SET seconds=MAX(seconds,:seconds), last=MAX(last,:last) WHERE month=:month AND track=:id")
+        void merge(String month,String id,long seconds,long last);
     }
     abstract Plays plays();
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -66,6 +68,49 @@ public abstract class ListeningStore extends RoomDatabase {
             }catch(Exception e){android.util.Log.w("Nextbox","No se pudo registrar la escucha");}
         });
     }
+    private static JSONObject snapshot(ListeningStore db)throws JSONException{
+        JSONObject result=new JSONObject();
+        for(Play row:db.plays().all()){
+            if(!result.has(row.month))result.put(row.month,new JSONObject());
+            result.getJSONObject(row.month).put(row.track,new JSONObject(row.metadata)
+                .put("seconds",row.seconds).put("last",row.last));
+        }
+        return result;
+    }
+    // Called from the document writer, never the UI thread. Queue behind any pending listening ticks.
+    static JSONObject backup(Context app)throws Exception{
+        return worker.submit(()->snapshot(open(app))).get();
+    }
+    static void merge(Context app,JSONObject months,Consumer<Boolean> done){
+        worker.execute(()->{
+            try{
+                var db=open(app);
+                db.runInTransaction(()->{
+                    for(Iterator<String> it=months.keys();it.hasNext();){
+                        String month=it.next();
+                        var tracks=months.optJSONObject(month);
+                        if(!month.matches("[0-9]{4}-(0[1-9]|1[0-2])")||tracks==null)continue;
+                        for(Iterator<String> ids=tracks.keys();ids.hasNext();){
+                            String id=ids.next();
+                            var song=tracks.optJSONObject(id);
+                            if(song==null||!id.equals(song.optString("id"))||id.length()>4096||
+                                !(id.startsWith("https://")||id.startsWith("content://"))||
+                                song.optString("title").isEmpty()||!"song".equals(song.optString("kind","song")))continue;
+                            var row=new Play();
+                            row.track=id;row.month=month;row.seconds=song.optLong("seconds");
+                            row.last=Math.max(0,Math.min(System.currentTimeMillis(),song.optLong("last")));
+                            if(row.seconds<=0||row.seconds>31L*86400)continue;
+                            row.metadata=song.toString();
+                            if(row.metadata.length()>64000)continue;
+                            db.plays().insert(row);
+                            db.plays().merge(month,id,row.seconds,row.last);
+                        }
+                    }
+                });
+                done.accept(true);
+            }catch(Exception e){done.accept(false);}
+        });
+    }
     static void read(Context app,boolean clear,Consumer<JSONObject> done){
         worker.execute(()->{
             try{
@@ -77,13 +122,7 @@ public abstract class ListeningStore extends RoomDatabase {
                     if(!edit.commit())throw new java.io.IOException();
                     db.plays().clear();
                 }
-                JSONObject result=new JSONObject();
-                for(Play row:db.plays().all()){
-                    if(!result.has(row.month))result.put(row.month,new JSONObject());
-                    result.getJSONObject(row.month).put(row.track,new JSONObject(row.metadata)
-                        .put("seconds",row.seconds).put("last",row.last));
-                }
-                done.accept(result);
+                done.accept(snapshot(db));
             }catch(Exception e){done.accept(null);}
         });
     }

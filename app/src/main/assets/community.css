@@ -220,3 +220,19 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .nbReview label{display:block;font-size:14px;margin:12px 0}
 .nbReview textarea{display:block;width:100%;min-height:64px;border:1px solid #8887;border-radius:13px;font:inherit;color:inherit;background:#8881;margin-top:5px;padding:10px;box-sizing:border-box;resize:vertical;user-select:text;-webkit-user-select:text}
 .nbReview textarea:focus{outline:2px solid var(--accent)}
+
+#sheet:is([data-view=data],[data-view=largeDownloads]){max-height:92dvh;overscroll-behavior:contain}
+.nbStorage{background:linear-gradient(140deg,#a879f51c,#7089ac0d);padding:17px;border-radius:23px;margin-bottom:12px}
+.nbStorage strong{display:block;font-size:clamp(24px,7vw,34px);font-weight:750;letter-spacing:-.04em}
+.nbStorage small{font-size:13px}
+.nbStorage .sub{margin:14px 0 4px;line-height:1.45}
+.nbUsage{display:flex;gap:3px;height:13px;margin:16px 0;overflow:hidden;background:#89899716;border-radius:12px}
+.nbUsage i{min-width:3px;border-radius:3px}
+.nbVolume{display:flex;align-items:center;gap:9px;min-height:32px;font-size:14px}
+.nbVolume b{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nbVolume i{width:10px;height:10px;border-radius:50%;flex:none}
+.nbTransfer{padding:9px 0;gap:9px;min-height:62px;border-bottom:1px solid #8882}
+.nbTransfer .grow{min-width:0;overflow:hidden}
+.nbTransfer strong,.nbTransfer small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.nbTransfer .icon,.nbStorage .icon{width:46px;height:46px;flex:none}
+.nbFileArt{width:46px;height:46px;border-radius:12px;object-fit:cover}

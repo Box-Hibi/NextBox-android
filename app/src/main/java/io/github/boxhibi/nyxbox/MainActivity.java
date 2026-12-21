@@ -51,6 +51,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(ready)event("inset",Math.round(topInset/getResources().getDisplayMetrics().density));
     }
     String export="",lyricId="";
+    private JSONObject pendingListening;
+    private int importSequence;
     int seen=-1;
     boolean watching,launchBubble,halo;
     long lastHalo;
@@ -165,7 +167,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("availability",deck.availability.snapshot());event("library",deck.vault.library());deck.requestStats(false);event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
+            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -278,6 +280,15 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         web.evaluateJavascript(script.replace("\u2028","\\u2028").replace("\u2029","\\u2029"),null);
     }
     final class Bridge {
+        // WebView calls JavascriptInterface on its bridge thread. Keep Room I/O off the Android UI thread.
+        @JavascriptInterface public String readProfile(){
+            try{return ProfileStore.open(getApplicationContext()).snapshot();}
+            catch(Exception e){return null;}
+        }
+        @JavascriptInterface public long writeProfile(long version,String data){
+            try{return ProfileStore.open(getApplicationContext()).update(version,data);}
+            catch(Exception e){return -2;}
+        }
         @JavascriptInterface public void send(String cmd,String json){
             main.post(()->{
                 if(isDestroyed())return;
@@ -371,12 +382,21 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                             startActivityForResult(open,request);
                         }
+                        case "commitListening" -> {
+                            if(a.optInt("ticket")!=importSequence||pendingListening==null)return;
+                            JSONObject rows=pendingListening;pendingListening=null;
+                            ListeningStore.merge(getApplicationContext(),rows,ok->main.post(()->{
+                                if(isDestroyed())return;
+                                if(ok&&deck!=null)deck.requestStats(false);
+                                else if(!ok)event("toast","La biblioteca se guardó, pero Replay no se pudo combinar");
+                            }));
+                        }
                         case "export" -> {
                             export=a.getString("data");
                             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
                                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Nextbox.json"),4);
                         }
-                        case "forget" -> {deck.vault.forget(a.getString("id"));event("library",deck.vault.library());}
+                        case "forget" -> deck.forgetTrack(a.getString("id"));
                         case "share" -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT,a.getString("text")),"Compartir"));
                         case "open" -> {
@@ -446,7 +466,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 }
             }catch(IllegalArgumentException|IOException|JSONException problem){item.remove(key);omitted=true;}
         }
-        if(writing)root.put("pictures",images);else root.remove("pictures");
+        if(writing)root.put("pictures",images).put("listening",ListeningStore.backup(getApplicationContext()));
+        else root.remove("pictures");
         if(omitted)root.put("omittedPictures",true);
         return root.toString();
     }
@@ -538,8 +559,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         try{vault.add(clip==null?data.getData():clip.getItemAt(i).getUri());success++;}catch(Exception ignored){}
                     }
                     String msg=success+" de "+total+" archivos añadidos";
-                    JSONArray arr=vault.library();
-                    main.post(()->{event("library",arr);event("toast",msg);});
+                    main.post(()->{if(deck!=null)deck.refreshLibrary();event("toast",msg);});
                 }else if(code==4){
                     String payload=pictures(export,true);
                     byte[] backup=payload.getBytes(StandardCharsets.UTF_8);
@@ -551,8 +571,22 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     main.post(()->event("toast",partial?"Copia guardada sin algunas fotos":"Copia guardada"));
                 }else{
                     String content=Catalog.text(getContentResolver().openInputStream(data.getData()),code==2?300000:code==8?500000:16000000);
-                    JSONObject doc=new JSONObject().put("text",code==3?pictures(content,false):content).put("id",lyricId);
-                    main.post(()->event(code==2?"lrc":code==5?"csv":code==8?"receivedJson":"import",doc));
+                    if(code==3){
+                        JSONObject root=new JSONObject(pictures(content,false));
+                        JSONObject rows=root.optJSONObject("listening");
+                        root.remove("listening");
+                        JSONObject doc=new JSONObject().put("text",root.toString());
+                        main.post(()->{
+                            pendingListening=rows;
+                            int ticket=++importSequence;
+                            try{if(rows!=null)doc.put("ticket",ticket);}catch(JSONException ignored){}
+                            event("import",doc);
+                            main.postDelayed(()->{if(importSequence==ticket)pendingListening=null;},120000);
+                        });
+                    }else{
+                        JSONObject doc=new JSONObject().put("text",content).put("id",lyricId);
+                        main.post(()->event(code==2?"lrc":code==5?"csv":"receivedJson",doc));
+                    }
                 }
             }catch(Exception e){main.post(()->event("toast","No se pudo leer o guardar el archivo"));}
         });

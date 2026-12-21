@@ -39,6 +39,7 @@ final class SongCache {
     private final Map<String,String> keys=new HashMap<>();
     private volatile Set<String> keep=Collections.emptySet();
     private String playing="";
+    private boolean dropAfterPlayback;
     volatile int past;
     SongCache(Deck deck,SimpleCache disk,Limit budget){
         cache=disk;this.budget=budget;
@@ -60,12 +61,18 @@ final class SongCache {
         index.edit().putInt("past",past).putInt("size",cap).apply();
     }
     synchronized void window(String current,List<String> upcoming){
-        if(!playing.equals(current)&&!playing.isEmpty()){
-            history.remove(playing);history.addFirst(playing);
+        int previousCount=history.size();
+        if(!playing.equals(current)){
+            if(!playing.isEmpty()&&!dropAfterPlayback){
+                history.remove(playing);history.addFirst(playing);
+            }
+            dropAfterPlayback=false;
         }
+        boolean moved=!playing.equals(current);
         playing=current;history.remove(current);
         while(history.size()>past)history.removeLast();
         Set<String> next=new HashSet<>(history);next.add(current);next.addAll(upcoming);
+        if(!moved&&previousCount==history.size()&&next.equals(keep))return;
         keep=next;
         index.edit().putString("previous",new JSONArray(history).toString()).putString("current",playing).apply();
     }
@@ -100,17 +107,23 @@ final class SongCache {
         }
         return new Catalog.Source("https://nextbox.invalid/cached","cache",0,key);
     }
-    void trim(boolean clear){
+    void trim(boolean clear){trim(clear,false);}
+    void trim(boolean clear,boolean protect){
         Set<String> unused=new HashSet<>(cache.getKeys());
         synchronized(this){
-            if(clear){keys.clear();history.clear();index.edit().remove("previous").apply();}
-            else keys.keySet().retainAll(keep);
+            if(clear){
+                // Never tear the current offline recording out from under the reader.
+                dropAfterPlayback=protect;
+                if(protect)keys.keySet().retainAll(Collections.singleton(playing));else keys.clear();
+                history.clear();index.edit().remove("previous").apply();
+            }else keys.keySet().retainAll(keep);
             unused.removeAll(keys.values());
             index.edit().putString("keys",new JSONObject(keys).toString()).apply();
         }
         for(String key:unused){
-            synchronized(this){if(keys.containsValue(key))continue;}
-            cache.removeResource(key);
+            synchronized(this){
+                if(!keys.containsValue(key))cache.removeResource(key);
+            }
         }
         synchronized(cache){budget.trim(cache,0);}
     }
