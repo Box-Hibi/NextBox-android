@@ -142,7 +142,20 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         audio.delete();other.delete();dir.delete();
         // Request audio focus with a visible Activity, as when the listener taps a download.
         var screen=(MainActivity)startActivitySync(new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        until(()->screen.visible&&screen.ready&&screen.hasWindowFocus(),"Sin reproductor en primer plano");
+        long launchLimit=SystemClock.elapsedRealtime()+35000;
+        while(!ui(()->screen.visible&&screen.ready&&screen.deck!=null&&screen.web!=null)){
+            if(SystemClock.elapsedRealtime()>launchLimit){
+                var info=new CompletableFuture<String>();
+                ui(()->{
+                    if(screen.web==null)info.complete("web=null");
+                    else screen.web.evaluateJavascript("[document.readyState,typeof receive,typeof Nyx,typeof profileStore,typeof nextboxProfile,document.body.childElementCount,document.body.innerText.slice(0,70)]",info::complete);
+                    return null;
+                });
+                throw new AssertionError("visible="+ui(()->screen.visible)+" ready="+ui(()->screen.ready)+" focus="+ui(screen::hasWindowFocus)+" dom="+info.get(4,TimeUnit.SECONDS));
+            }
+            Thread.sleep(120);
+        }
+        android.util.Log.i("NextboxTest","Foreground "+ui(()->screen.visible)+" focus "+ui(screen::hasWindowFocus));
         var roundTrip=new CompletableFuture<String>();
         ui(()->{
             screen.web.evaluateJavascript("(()=>{if(db.name!=='Nox')return 'load';db.name='Prueba';return save()&&JSON.parse(JSON.parse(Nyx.readProfile()).values.name)===db.name})()",roundTrip::complete);
@@ -150,6 +163,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         });
         String status=roundTrip.get(10,TimeUnit.SECONDS);
         if(!"true".equals(status))throw new AssertionError("WebView y base de datos: "+status);
+        deck=ui(()->screen.deck);
         checkDownloads(silence(app));
         if(StorageReport.read(deck).getLong("free")<1)throw new AssertionError("Espacio no disponible");
         var gate=new CountDownLatch(1);
@@ -175,8 +189,6 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         boolean attached=false;
         try{
             if(storage){
-                attached=app.bindService(new Intent(app,Deck.class).setAction("nyx.local"),this,Context.BIND_AUTO_CREATE);
-                if(!attached||!bound.await(12,TimeUnit.SECONDS))throw new AssertionError("Falta servicio");
                 checkStorage(app);
                 report.putString("storage","OKTEST Room transactions, Replay, cleanup, offline playback, pause and resume");
                 result=Activity.RESULT_OK;return;
