@@ -26,9 +26,7 @@ function ranking(change=false){
  const online=navigator.onLine!==false&&db.src!=='local';
  const excluded=new Set(db.hiddenTracks||[]);
  const pool=uniq([...library,...db.history,...all(),...frequent,...queue,...feedTracks()]).filter(t=>!excluded.has(t.id)&&t.kind==='song'&&/^(content|https):\/\//.test(t.id)&&(online||local.has(t.id)));
- const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+- topic$/,'').trim();
- const who=t=>norm(t?.artist).split(/,| & | x /)[0];
- const key=t=>norm(t.title)+'|'+who(t);
+ const who=performer,key=tasteId;
  const artists=new Map(),counts=new Map(),recent=new Map(),now=current();
  const weight=(t,w)=>{if(who(t))artists.set(who(t),(artists.get(who(t))||0)+w)};
  frequent.forEach(t=>{const w=Math.log1p((+t.seconds||0)/80);weight(t,w);counts.set(t.id,w)});
@@ -155,7 +153,7 @@ function requestHibi(query='',preview=false){
  const prefs=hibiContext(songs[0]);
  const status=$(preview?'#previewStatus':'#djStatus');
  if(status)status.textContent=tr('Preparando…','Getting ready…');
- send('hibi',{query,...prefs,current:current()?.id||'',recent:db.history.slice(0,16).map(t=>t.id),cues,songs:preview?songs.slice(0,1):songs,provider:db.src,online:navigator.onLine!==false,preview})
+ send('hibi',{query,...prefs,hidden:db.hiddenTracks||[],current:current()?.id||'',recent:db.history.slice(0,16).map(t=>t.id),cues,songs:preview?songs.slice(0,1):songs,provider:db.src,online:navigator.onLine!==false,preview})
 }
 function exportTrack(t){
  if(!t||t.kind!=='song'||!/^https:\/\/([\w.-]+\.)?(youtube\.com|youtu\.be|soundcloud\.com|bandcamp\.com)\//i.test(t.id)||t.id.length>1500)return null;

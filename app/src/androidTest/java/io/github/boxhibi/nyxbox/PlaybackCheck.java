@@ -134,6 +134,24 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
     }
     private void checkStorage(Context app)throws Exception{
         if(!app.getPackageName().endsWith(".preview.nextbox"))throw new AssertionError("Solo en emulador de pruebas");
+        JSONObject example=new JSONObject().put("kind","song").put("id",SECOND).put("title","Prueba");
+        JSONArray favorites=new JSONArray().put(example);
+        JSONObject backupRoot=new JSONObject().put("format","nyxbox-1").put("data",new JSONObject()
+            .put("likes",favorites).put("lists",new JSONArray().put(new JSONObject().put("name","Mix").put("tracks",favorites)))
+            .put("name","Perfil externo").put("history",favorites)).put("listening",new JSONObject().put("2026-11",new JSONObject()));
+        String untouched=backupRoot.toString();
+        JSONObject summary=MainActivity.previewBackup(backupRoot);
+        if(summary.getInt("months")!=1||summary.getInt("likes")!=1||summary.getInt("songs")!=1
+                ||summary.getInt("lists")!=1||!backupRoot.toString().equals(untouched))throw new AssertionError("Vista previa de copia");
+        MainActivity.selectLibrary(backupRoot);
+        if(backupRoot.has("listening")||backupRoot.getJSONObject("data").length()!=2||backupRoot.getJSONObject("data").has("name"))
+            throw new AssertionError("Importación selectiva");
+        try{
+            MainActivity.previewBackup(new JSONObject().put("format","nyxbox-1").put("data",new JSONObject()
+                .put("lists",new JSONArray().put(1)).put("likes",favorites)));
+            throw new AssertionError("Se aceptó una copia incorrecta");
+        }catch(org.json.JSONException expected){}
+        android.util.Log.i("NextboxTest","Backup preview, validation and library-only restore OK");
         ProfileStore store=ProfileStore.open(app);
         long rev=new JSONObject(store.snapshot()).getLong("version");
         String text="a".repeat(63999)+"🎧"+"ñ".repeat(1150000);
@@ -216,6 +234,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         deck.prefetch.submit(()->{}).get(8,TimeUnit.SECONDS);
         deck.disk.window(source,java.util.Collections.emptyList());
         deck.disk.remember(source,key);
+        if(!deck.disk.indexedTracks().contains(source))throw new AssertionError("Falta la entrada en la caché");
         var span=Deck.mediaCache.startReadWrite(key,0,data.length);
         try{
             var dest=Deck.mediaCache.startFile(key,0,data.length);
@@ -353,6 +372,70 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
             if(media.signals().length()!=0)throw new AssertionError("Historial duplicado tras reanudar");
             android.util.Log.i("NextboxTest","Replay after short resume: "+total+" s");
+            ui(()->{
+                deck.command("privateListening",new JSONObject().put("enabled",true));
+                deck.command("mix",new JSONObject().put("level",64));
+                deck.player.seekTo(0);deck.play();
+                return null;
+            });
+            until(()->deck.player.isPlaying(),"Falta audio para probar el fundido");
+            ui(()->{
+                deck.armSleep(3000,false);
+                if(deck.player.getVolume()>=.2f||deck.mix.level()!=64)throw new AssertionError("Fundido del temporizador");
+                deck.command("sleep",new JSONObject().put("extend",true));
+                if(Math.abs(deck.player.getVolume()-.64f)>.01f||deck.state(deck.rev).getLong("sleep")<System.currentTimeMillis()+295000)
+                    throw new AssertionError("Ampliar temporizador");
+                deck.command("sleep",new JSONObject().put("i",0));
+                if(deck.state(deck.rev).getLong("sleep")!=0)throw new AssertionError("Cancelar temporizador");
+                deck.armSleep(900,false);
+                return null;
+            });
+            until(()->!deck.player.getPlayWhenReady()&&Math.abs(deck.player.getVolume()-.64f)<.01f,"No se restauró el nivel de audio");
+            android.util.Log.i("NextboxTest","Timer fade, extension, cancellation, expiry and volume restore OK");
+            ui(()->{
+                deck.player.stop();
+                var songA=new JSONObject(trackForClock.toString()).put("id",ID);
+                var songB=new JSONObject(trackForClock.toString()).put("id",source);
+                deck.set(new JSONArray().put(trackForClock).put(songA).put(songB),0,0,false);
+                deck.player.setRepeatMode(androidx.media3.common.Player.REPEAT_MODE_OFF);
+                deck.player.setShuffleModeEnabled(true);
+                JSONArray beforeOrder=deck.state(-1).getJSONArray("order");
+                var extra=new JSONObject(trackForClock.toString()).put("id","content://test/next");
+                deck.command("enqueue",new JSONObject().put("next",true).put("song",extra));
+                int nextAt=deck.player.getNextMediaItemIndex();
+                if(nextAt<0||!deck.player.getMediaItemAt(nextAt).mediaId.equals("content://test/next")
+                    ||!deck.current().equals(SECOND))throw new AssertionError("Reproducir después en aleatorio");
+                deck.command("enqueue",new JSONObject().put("song",new JSONObject(extra.toString()).put("id","content://test/end")));
+                JSONArray order=deck.state(-1).getJSONArray("order");
+                if(order.length()!=5||order.getInt(4)!=4)throw new AssertionError("Añadir al final en aleatorio");
+                int kept=0;
+                for(int x=0;x<4;x++){
+                    int index=order.getInt(x);
+                    if(index!=1&&beforeOrder.getInt(kept++)!=(index>1?index-1:index))throw new AssertionError("Orden alterado");
+                }
+                if(kept!=3)throw new AssertionError("Faltan canciones");
+                deck.player.setShuffleModeEnabled(false);
+                return null;
+            });
+            android.util.Log.i("NextboxTest","Shuffle insertion, end and original order OK");
+            ui(()->{
+                // No remote catalog or speech synthesis is needed for this filter test.
+                deck.set(new JSONArray().put(trackForClock),0,0,false);
+                var hidden=new JSONObject(trackForClock.toString()).put("id","content://test/hidden").put("title","Oculta");
+                var allowed=new JSONObject(trackForClock.toString()).put("id","content://test/allowed").put("title","Otra");
+                var options=new JSONObject().put("musicOnly",true).put("online",false)
+                    .put("songs",new JSONArray().put(hidden).put(allowed)).put("hidden",new JSONArray().put(hidden.getString("id")));
+                deck.radio.begin(options,trackForClock,false);
+                if(deck.player.getMediaItemCount()!=3||!deck.player.getMediaItemAt(2).mediaId.equals(allowed.getString("id")))
+                    throw new AssertionError("Sugerencia oculta de Hibi");
+                deck.command("enqueue",new JSONObject().put("song",allowed));
+                deck.radio.configure(new JSONObject().put("hidden",new JSONArray().put(allowed.getString("id"))));
+                if(deck.player.getMediaItemCount()!=3||!deck.player.getMediaItemAt(2).mediaId.equals(allowed.getString("id")))
+                    throw new AssertionError("Hibi cambió la cola manual");
+                deck.radio.stop();deck.player.pause();
+                return null;
+            });
+            android.util.Log.i("NextboxTest","DJ Hibi exclusions and manual queue OK");
         }finally{
             ui(()->{deck.player.removeListener(trace);deck.player.pause();deck.player.clearMediaItems();return null;});
             deck.vault.forget(SECOND);
@@ -366,7 +449,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         try{
             if(storage){
                 checkStorage(app);
-                report.putString("storage","OKTEST Room transactions, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, batch pause, unmetered hold, manual pause, network resume, radio queue restore, framework stop, one-tap resume, background playback, private listening, history acknowledgement");
+                report.putString("storage","OKTEST Room transactions, backup preview and library import, shuffled insertion, sleep fade, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, batch pause, unmetered hold, manual pause, network resume, radio queue restore, framework stop, one-tap resume, background playback, private listening, history acknowledgement");
                 result=Activity.RESULT_OK;return;
             }
             if(dj){

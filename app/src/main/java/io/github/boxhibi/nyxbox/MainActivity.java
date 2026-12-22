@@ -51,7 +51,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(ready)event("inset",Math.round(topInset/getResources().getDisplayMetrics().density));
     }
     String export="",lyricId="";
-    private JSONObject pendingListening;
+    private JSONObject pendingListening,pendingBackup;
     private int importSequence;
     int seen=-1;
     boolean watching,launchBubble,halo;
@@ -402,6 +402,18 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                             startActivityForResult(open,request);
                         }
+                        case "discardBackup" -> {
+                            if(a.optInt("ticket")==importSequence)pendingBackup=null;
+                        }
+                        case "applyBackup" -> {
+                            int ticket=a.optInt("ticket");
+                            if(ticket!=importSequence||pendingBackup==null){
+                                event("toast","La vista previa caducó. Vuelve a elegir la copia.");return;
+                            }
+                            JSONObject root=pendingBackup;pendingBackup=null;
+                            boolean libraryOnly=a.optBoolean("libraryOnly",true);
+                            io.execute(()->prepareImport(root,ticket,libraryOnly));
+                        }
                         case "commitListening" -> {
                             if(a.optInt("ticket")!=importSequence||pendingListening==null)return;
                             JSONObject rows=pendingListening;pendingListening=null;
@@ -448,9 +460,52 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         }
     }
     // Only locally owned portraits and playlist covers. Keep binary data out of the WebView.
-    private String pictures(String data,boolean writing)throws Exception{
-        JSONObject root=new JSONObject(data);
-        if(!"nyxbox-1".equals(root.optString("format")))return data;
+    // Validate the file on the I/O worker. Previewing must not materialize any
+    // embedded photographs or modify the library, listening history or settings.
+    static JSONObject previewBackup(JSONObject root)throws JSONException{
+        if(!"nyxbox-1".equals(root.optString("format")))throw new JSONException("Formato");
+        JSONObject data=root.getJSONObject("data");
+        JSONArray lists=data.getJSONArray("lists"),likes=data.getJSONArray("likes");
+        int count=0;
+        for(int i=-1;i<lists.length();i++){
+            JSONObject list=i<0?null:lists.getJSONObject(i);
+            if(list!=null&&!(list.opt("name") instanceof String))throw new JSONException("Playlist");
+            JSONArray tracks=i<0?likes:list.getJSONArray("tracks");
+            if(i>=0)count+=tracks.length();
+            for(int k=0;k<tracks.length();k++){
+                JSONObject t=tracks.getJSONObject(k);
+                String id=t.optString("id");
+                if(!"song".equals(t.optString("kind"))||!(t.opt("title") instanceof String)
+                        ||!(id.startsWith("https://")||id.startsWith("content://")))
+                    throw new JSONException("Canción");
+            }
+        }
+        JSONObject rows=root.optJSONObject("listening");
+        return new JSONObject().put("lists",lists.length()).put("likes",likes.length()).put("songs",count)
+            .put("months",rows==null?0:rows.length()).put("omittedPictures",root.optBoolean("omittedPictures"));
+    }
+    static void selectLibrary(JSONObject root)throws JSONException{
+        JSONObject db=root.getJSONObject("data");
+        root.put("data",new JSONObject().put("likes",db.getJSONArray("likes")).put("lists",db.getJSONArray("lists")));
+        root.remove("listening");
+    }
+    private void prepareImport(JSONObject root,int ticket,boolean libraryOnly){
+        try{
+            if(libraryOnly)selectLibrary(root);
+            JSONObject rows=root.optJSONObject("listening");
+            root.remove("listening");
+            JSONObject doc=new JSONObject().put("text",pictures(root,false)).put("libraryOnly",libraryOnly);
+            if(rows!=null)doc.put("ticket",ticket);
+            main.post(()->{
+                if(isDestroyed()||ticket!=importSequence)return;
+                pendingListening=rows;
+                event("import",doc);
+                main.postDelayed(()->{if(importSequence==ticket)pendingListening=null;},120000);
+            });
+        }catch(Exception bad){main.post(()->event("toast","No se pudo preparar la copia"));}
+    }
+    private String pictures(JSONObject root,boolean writing)throws Exception{
+        if(!"nyxbox-1".equals(root.optString("format")))throw new JSONException("Formato");
         JSONObject db=root.getJSONObject("data");
         JSONArray lists=db.getJSONArray("lists");
         db.getJSONArray("likes");
@@ -540,7 +595,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
-        if(result!=RESULT_OK || data==null || deck==null)return;
+        if(result!=RESULT_OK || data==null || deck==null){if(code==4)export="";return;}
         if(code==7){
             Uri uri=data.getData(); String purpose=lyricId;
             io.execute(()->{
@@ -570,6 +625,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         }
         Vault vault=deck.vault;
         if(code==1)event("toast","Leyendo tu música…");
+        final int previewTicket=code==3?++importSequence:0;
+        if(code==3){pendingBackup=null;pendingListening=null;}
         io.execute(()->{
             try{
                 if(code==1){
@@ -581,7 +638,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     String msg=success+" de "+total+" archivos añadidos";
                     main.post(()->{if(deck!=null)deck.refreshLibrary();event("toast",msg);});
                 }else if(code==4){
-                    String payload=pictures(export,true);
+                    String payload=pictures(new JSONObject(export),true);
+                    export="";
                     byte[] backup=payload.getBytes(StandardCharsets.UTF_8);
                     if(backup.length>16000000){main.post(()->event("toast","Copia superior a 16 MB. No se guardó."));return;}
                     boolean partial=new JSONObject(payload).optBoolean("omittedPictures");
@@ -592,16 +650,17 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 }else{
                     String content=Catalog.text(getContentResolver().openInputStream(data.getData()),code==2?300000:code==8?500000:16000000);
                     if(code==3){
-                        JSONObject root=new JSONObject(pictures(content,false));
-                        JSONObject rows=root.optJSONObject("listening");
-                        root.remove("listening");
-                        JSONObject doc=new JSONObject().put("text",root.toString());
+                        JSONObject root=new JSONObject(content);
+                        JSONObject preview=previewBackup(root).put("ticket",previewTicket);
                         main.post(()->{
-                            pendingListening=rows;
-                            int ticket=++importSequence;
-                            try{if(rows!=null)doc.put("ticket",ticket);}catch(JSONException ignored){}
-                            event("import",doc);
-                            main.postDelayed(()->{if(importSequence==ticket)pendingListening=null;},120000);
+                            if(isDestroyed()||previewTicket!=importSequence)return;
+                            pendingBackup=root;
+                            event("backupPreview",preview);
+                            main.postDelayed(()->{
+                                if(importSequence==previewTicket&&pendingBackup!=null){
+                                    pendingBackup=null;event("backupExpired",previewTicket);
+                                }
+                            },300000);
                         });
                     }else{
                         JSONObject doc=new JSONObject().put("text",content).put("id",lyricId);

@@ -166,7 +166,7 @@ jobs:
           name: Nextbox-beta.apk
           skip-decompress: true
           github-token: ${{ github.token }}
-          run-id: 50930577519
+          run-id: 50932885244
           path: previous
       - uses: actions/download-artifact@v4
         with:
@@ -210,9 +210,9 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous/Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.9'
-          adb install -r Nextbox-beta.apk
           adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.10'
+          adb install -r Nextbox-beta.apk
+          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.11'
           adb shell dumpsys package "$pkg" | grep versionName
           adb shell am start -W -n "$pkg/.MainActivity"
           sleep 8

@@ -18,6 +18,7 @@ final class HibiRadio implements Player.Listener {
     private final ExecutorService discovery=Executors.newSingleThreadExecutor();
     private final ArrayDeque<JSONObject> pool=new ArrayDeque<>();
     private final Set<String> seen=new HashSet<>(),keys=new HashSet<>();
+    private final Set<String> hidden=new HashSet<>();
     private final Map<String,JSONObject> context=new HashMap<>();
     private volatile int generation;
     private int block,played,turn;
@@ -39,6 +40,17 @@ final class HibiRadio implements Player.Listener {
         if(!active)return;
         try{for(String key:new String[]{"speaker","mood","breaks","less","musicOnly","djLang"})if(settings.has(key))prefs.put(key,settings.get(key));}
         catch(Exception ignored){}
+        if(settings.has("hidden")){
+            hidden.clear();hidden.addAll(Hibi.ids(settings,"hidden"));
+            pool.removeIf(track->hidden.contains(track.optString("id")));
+            // Never delete manual additions, even if their ID matches a DJ selection.
+            Player p=player();
+            for(int i=p.getMediaItemCount()-1;i>p.getCurrentMediaItemIndex();i--){
+                if(own(i)&&hidden.contains(p.getMediaItemAt(i).mediaId))p.removeMediaItem(i);
+            }
+            if(hidden.contains(preparedId)){ready=null;preparedId="";}
+            fill();
+        }
         if(musicOnly()){silence();waiting=false;}
         if(less()||musicOnly()){ready=null;preparedId="";deck.main.removeCallbacks(warm);}
         scheduleMiddle();
@@ -64,6 +76,7 @@ final class HibiRadio implements Player.Listener {
         }
         String currentId=deck.current();
         if(!reserve(pick))throw new IllegalArgumentException("Pista no válida");
+        hidden.addAll(Hibi.ids(args,"hidden"));
         if(!currentId.isEmpty())seen.add(currentId);
         offer(args.optJSONArray("matches"));
         offer(args.optJSONArray("songs"));
@@ -84,7 +97,7 @@ final class HibiRadio implements Player.Listener {
         String id=t.optString("id");
         if(!id.startsWith("content://")&&!Catalog.supported(id))return false;
         String key=HibiWords.clean(t.optString("title"))+"|"+HibiWords.clean(t.optString("artist"));
-        if(seen.contains(id)||(!key.equals("|")&&keys.contains(key)))return false;
+        if(hidden.contains(id)||seen.contains(id)||(!key.equals("|")&&keys.contains(key)))return false;
         seen.add(id);keys.add(key);return true;
     }
     private void offer(JSONArray songs){
@@ -139,7 +152,7 @@ final class HibiRadio implements Player.Listener {
                 if(own(i))p.removeMediaItem(i);
             }
         }
-        ready=null;prefs=null;pool.clear();context.clear();seen.clear();keys.clear();inserted.clear();waiting=false;emit();
+        ready=null;prefs=null;pool.clear();context.clear();hidden.clear();seen.clear();keys.clear();inserted.clear();waiting=false;emit();
     }
     private boolean own(int i){
         return i>=0&&i<player().getMediaItemCount()&&inserted.contains(player().getMediaItemAt(i));

@@ -122,7 +122,10 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     BassBoost bass;
     Virtualizer surround;
     int effectSession=-1;
-    long sleepAt;
+    private long sleepDeadline;
+    private boolean softenSleep=true;
+    private long sleepRemaining(){return Math.max(0,sleepDeadline-SystemClock.elapsedRealtime());}
+    private long sleepDisplay(){return endTrack?-1:sleepDeadline==0?0:System.currentTimeMillis()+sleepRemaining();}
     boolean endTrack;
     volatile boolean low;
     String error="";
@@ -510,6 +513,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         // onEvents is batched until the next Looper iteration. Queue elapsed time
         // here so an immediate Replay read after pause is ordered after the write.
         trackListening(!playing);
+        if(sleepDeadline!=0)refreshSleep();
         main.removeCallbacks(stable);
         main.removeCallbacks(savePoint);
         if(playing)main.postDelayed(savePoint,5000);
@@ -520,7 +524,34 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         else if(world&&!player.isPlaying())armLiveTimeout();
         main.removeCallbacks(watchdog);if(play)main.postDelayed(watchdog,2000);
     }
-    final Runnable sleep=()->{player.pause(); sleepAt=0; changed();};
+    // Monotonic time keeps a clock or time-zone adjustment from moving the deadline.
+    // The temporary gain applies to both decks and Hibi without changing the user's levels.
+    void armSleep(long duration,boolean finishSong){
+        main.removeCallbacks(sleep);
+        sleepDeadline=duration>0?SystemClock.elapsedRealtime()+duration:0;
+        endTrack=finishSong;
+        mix.sleep(1);
+        crossfade.schedule();
+        scheduleWarm();
+        refreshSleep();
+    }
+    final Runnable sleep=this::refreshSleep;
+    private void refreshSleep(){
+        main.removeCallbacks(sleep);
+        if(sleepDeadline==0){mix.sleep(1);return;}
+        long left=sleepRemaining();
+        if(left==0){
+            sleepDeadline=0;
+            player.pause();
+            mix.sleep(1);
+            changed();
+            return;
+        }
+        boolean fade=softenSleep&&player.isPlaying();
+        mix.sleep(fade?Math.min(1f,left/20000f):1f);
+        long delay=fade?(left>20000?left-20000:Math.min(200,left)):left;
+        main.postDelayed(sleep,delay);
+    }
     final Runnable savePoint=new Runnable(){
         public void run(){
             if(player.isPlaying()){
@@ -597,6 +628,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             .setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL).build();
         mix=new Mixer(this);
+        softenSleep=prefs.getBoolean("softenSleep",true);
         crossfade=new Crossfade(this,sources);
         player.setSkipSilenceEnabled(prefs.getBoolean("skipSilence",false));
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
@@ -872,13 +904,13 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             .put("playing",player.isPlaying()).put("waiting",recovering || player.getPlaybackState()==Player.STATE_BUFFERING)
             .put("play",player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)
             .put("shuffle",player.getShuffleModeEnabled()).put("repeat",player.getRepeatMode())
-            .put("speed",player.getPlaybackParameters().speed).put("low",low).put("automatic",automatic).put("mobileWarm",mobileWarm).put("sleep",endTrack?-1:sleepAt)
+            .put("speed",player.getPlaybackParameters().speed).put("low",low).put("automatic",automatic).put("mobileWarm",mobileWarm).put("sleep",sleepDisplay()).put("softenSleep",softenSleep)
             .put("error",error).put("video",!visualId.isEmpty()).put("videoReady",videoReady).put("aspect",aspect).put("videoOffset",visualOffset).put("tint",art.tint).put("height",videoHeight)
             .put("skipSilence",player.getSkipSilenceEnabled());
         var f=player.getAudioFormat();
         if(f!=null) o.put("format",String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
             .put("rate",f.bitrate).put("hz",f.sampleRate);
-        o.put("unmeteredDownloads",unmeteredDownloads).put("metered",meteredRoute).put("dataRestricted",dataRestricted).put("offlineWait",waitingNetwork).put("bufferMs",player.getTotalBufferedDuration()).put("warmCount",warmCount).put("stalls",stalls).put("retries",retries).put("pending",pending.size());
+        o.put("unmeteredDownloads",unmeteredDownloads).put("metered",meteredRoute).put("dataRestricted",dataRestricted).put("offlineWait",waitingNetwork).put("bufferMs",player.getTotalBufferedDuration()).put("bufferEnd",Math.max(0,player.getBufferedPosition())).put("warmCount",warmCount).put("stalls",stalls).put("retries",retries).put("pending",pending.size());
         if(seen!=rev){
             o.put("queue",queue());
             Timeline tl=player.getCurrentTimeline();
@@ -1040,6 +1072,26 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             });
         });
     }
+    // Preserve the displayed order when inserting in a shuffled timeline. Media3's
+    // default insertion chooses a random slot even for an explicit "play next".
+    private void enqueue(MediaItem item,boolean next){
+        int n=player.getMediaItemCount(),current=player.getCurrentMediaItemIndex();
+        int insert=next&&n>0?current+1:n;
+        if(!player.getShuffleModeEnabled()||n==0){player.addMediaItem(insert,item);return;}
+        Timeline tl=player.getCurrentTimeline();
+        int[] order=new int[n+1];
+        int at=tl.getFirstWindowIndex(true),slot=0;
+        for(int k=0;k<n;k++){
+            if(at==C.INDEX_UNSET)throw new IllegalStateException("Cola incompleta");
+            order[slot++]=at>=insert?at+1:at;
+            if(next&&at==current)order[slot++]=insert;
+            at=tl.getNextWindowIndex(at,Player.REPEAT_MODE_OFF,true);
+        }
+        if(!next)order[slot++]=insert;
+        if(slot!=order.length)throw new IllegalStateException("Orden de reproducción incompleto");
+        player.addMediaItem(insert,item);
+        player.setShuffleOrder(new androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order,System.nanoTime()));
+    }
     void command(String cmd,JSONObject arg) throws Exception {
         if(world&&Arrays.asList("enqueue","remove","move","clear","skip","clip","video","shuffle","repeat","seek").contains(cmd))leaveWorld();
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
@@ -1064,7 +1116,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 for(int k=0;k<tail.length();k++)items.add(item(tail.getJSONObject(k),false));
                 if(!items.isEmpty())player.replaceMediaItems(1,n,items);
             }
-            case "enqueue" -> player.addMediaItem(arg.optBoolean("next") && n>0?i+1:n,item(arg.getJSONObject("song"),false));
+            case "enqueue" -> enqueue(item(arg.getJSONObject("song"),false),arg.optBoolean("next"));
             case "remove" -> {if(j>=0 && j<n)player.removeMediaItem(j);}
             case "move" -> {int k=arg.getInt("to");if(j>=0 && j<n && k>=0 && k<n)player.moveMediaItem(j,k);}
             case "clear" -> {if(radio.active){radio.stop();n=player.getMediaItemCount();}if(n>0){player.removeMediaItems(i+1,n);player.removeMediaItems(0,i);}}
@@ -1110,12 +1162,19 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             }
             case "mobileWarm" -> {mobileWarm=!mobileWarm;scheduleWarm();}
             case "sleep" -> {
-                main.removeCallbacks(sleep); endTrack=j<0;crossfade.schedule(); sleepAt=j>0?System.currentTimeMillis()+j*60000L:0;
-                if(j>0) main.postDelayed(sleep,j*60000L);
+                if(arg.has("soften")){
+                    softenSleep=arg.optBoolean("soften",true);
+                    prefs.edit().putBoolean("softenSleep",softenSleep).apply();
+                }
+                if(arg.has("extend")){
+                    if(sleepRemaining()>0)armSleep(Math.min(180*60000L,sleepRemaining()+300000L),false);
+                }else if(arg.has("i"))armSleep(Math.min(180,Math.max(0,j))*60000L,j<0);
+                else refreshSleep();
             }
             case "eq" -> {prefs.edit().putString("fx",arg.toString()).apply();applyEffects();}
             case "warmReport" -> {
-                List<String> ids=upcoming();
+                boolean forQueue=arg.optBoolean("queue");
+                List<String> ids=forQueue?disk.indexedTracks():upcoming();
                 int generation=warmGeneration;
                 // Snapshot separately from the serial prefetch worker, even if it is waiting on a slow stream.
                 libraryIO.execute(()->{
@@ -1131,7 +1190,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                             report.put(new JSONObject().put("id",id).put("bytes",bytes).put("kind",kind).put("total",length));
                         }catch(Exception ignored){}
                     }
-                    main.post(()->{if(showing()&&generation==warmGeneration)ui.event("warmReport",report);});
+                    main.post(()->{if(showing()&&generation==warmGeneration)ui.event(forQueue?"queueReport":"warmReport",report);});
                 });
                 // A read-only cache poll must not persist the player or refresh its widgets.
                 return;

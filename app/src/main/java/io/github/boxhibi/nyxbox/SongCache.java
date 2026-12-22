@@ -87,6 +87,8 @@ final class SongCache {
         }
         return n;
     }
+    // A queue can contain thousands of items. Only inspect the bounded cache index.
+    synchronized List<String> indexedTracks(){return new ArrayList<>(keys.keySet());}
     synchronized long knownLength(String id){
         String key=keys.get(id);
         return key==null?-1:length(id,key);
@@ -120,9 +122,10 @@ final class SongCache {
                 dropAfterPlayback=protect;
                 if(protect)keys.keySet().retainAll(Collections.singleton(playing));else keys.clear();
                 history.clear();index.edit().remove("previous").apply();
-            }else keys.keySet().retainAll(keep);
+            }
+            boolean changed=clear||keys.keySet().retainAll(keep);
             unused.removeAll(keys.values());
-            index.edit().putString("keys",new JSONObject(keys).toString()).apply();
+            if(changed)index.edit().putString("keys",new JSONObject(keys).toString()).apply();
         }
         for(String key:unused){
             synchronized(this){

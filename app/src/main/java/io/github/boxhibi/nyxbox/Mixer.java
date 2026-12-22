@@ -8,7 +8,7 @@ final class Mixer {
     private final Deck deck;
     private int normal,game,bed,voiceLevel;
     private boolean gaming,keys;
-    private float speech=1f,mic=1f,ending=1f;
+    private float speech=1f,mic=1f,ending=1f,sleepGain=1f;
     int fade;
     private float progress;
     private androidx.media3.common.Player second;
@@ -60,12 +60,16 @@ final class Mixer {
         try{if(deck.ui!=null)deck.ui.event("mixer",state());}catch(Exception ignored){}
     }
     void speech(float fraction){speech=fraction;apply();}
+    void sleep(float fraction){
+        float value=Math.max(0f,Math.min(1f,fraction));
+        if(sleepGain!=value){sleepGain=value;apply();}
+    }
     void finish(float fraction){ending=fraction;apply();}
     void capture(float fraction){mic=fraction;apply();}
     void attach(MediaPlayer voice){speaker=voice;apply();}
     void detach(MediaPlayer voice){if(speaker==voice)speaker=null;}
     private void apply(){
-        float gain=level()/100f;
+        float gain=level()/100f*sleepGain;
         float base=gain*mic*(bed/100f+(1-bed/100f)*speech);
         deck.player.setVolume(second==null?base*ending:base*(float)Math.cos(progress*Math.PI/2));
         if(second!=null)second.setVolume(base*(float)Math.sin(progress*Math.PI/2));

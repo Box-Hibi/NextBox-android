@@ -150,9 +150,10 @@ final class Hibi {
         for(String id:ids)out.put(byId.get(id));
         return out;
     }
-    private static Set<String> recent(JSONObject args){
+    private static Set<String> recent(JSONObject args){return ids(args,"recent");}
+    static Set<String> ids(JSONObject args,String field){
         Set<String> ids=new HashSet<>();
-        JSONArray list=args.optJSONArray("recent");
+        JSONArray list=args.optJSONArray(field);
         if(list!=null)for(int i=0;i<list.length();i++)ids.add(list.optString(i));
         return ids;
     }
@@ -165,10 +166,11 @@ final class Hibi {
             try{
                 JSONArray tracks=Catalog.themed(theme);
                 List<JSONObject> choices=new ArrayList<>();
-                Set<String> old=recent(args);
+                Set<String> old=recent(args),hidden=ids(args,"hidden");
                 for(int i=0;i<tracks.length();i++){
                     JSONObject t=tracks.getJSONObject(i);
-                    if(t.optString("kind").equals("song")&&!t.optString("id").equals(args.optString("current")))choices.add(t);
+                    if(t.optString("kind").equals("song")&&!hidden.contains(t.optString("id"))
+                        &&!t.optString("id").equals(args.optString("current")))choices.add(t);
                 }
                 Collections.shuffle(choices);
                 choices.sort(Comparator.comparing(t->old.contains(t.optString("id"))));
@@ -206,11 +208,11 @@ final class Hibi {
                         result=choices(query,onlyArtist,previous,MusicFeed.songsFor(query));
                 }
                 if(result.length()>1&&HibiWords.artistIs(query,result.getJSONObject(0).optString("artist"))){
-                    Set<String> heard=recent(args);
+                    Set<String> heard=recent(args),hidden=ids(args,"hidden");
                     List<JSONObject> requested=new ArrayList<>();
                     for(int i=0;i<result.length();i++){
                         JSONObject x=result.getJSONObject(i);
-                        if(HibiWords.artistIs(query,x.optString("artist")))requested.add(x);
+                        if(!hidden.contains(x.optString("id"))&&HibiWords.artistIs(query,x.optString("artist")))requested.add(x);
                     }
                     Collections.shuffle(requested);
                     requested.sort(Comparator.comparingInt(t->t.optString("id").equals(previous)?2:heard.contains(t.optString("id"))?1:0));
