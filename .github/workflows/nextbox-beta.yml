@@ -103,6 +103,8 @@ jobs:
                   print("APK_SIZE",name,size)
           PY
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging unsigned.apk | grep "^package: name='io.github.boxhibi.nyxbox'"
+      - name: Liberar productos intermedios de Gradle en el agente temporal
+        run: gradle :app:clean --no-daemon
       - name: Validar almacenamiento y reproducción en Android 15
         timeout-minutes: 10
         run: |
@@ -117,6 +119,7 @@ jobs:
             test -f "$ANDROID_AVD_HOME/nyx.avd/config.ini"
             printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/nyx.avd" > "$ANDROID_AVD_HOME/nyx.ini"
           fi
+          echo 'disk.dataPartition.size=2048M' >> "$ANDROID_AVD_HOME/nyx.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x nyx
           sudo chown "$USER" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd nyx -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emulator.log 2>&1 &
