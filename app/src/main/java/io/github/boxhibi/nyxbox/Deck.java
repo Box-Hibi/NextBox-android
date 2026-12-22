@@ -657,8 +657,6 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         set(list,idx,pos,play,false);
     }
     void set(JSONArray list,int idx,long pos,boolean play,boolean visual) throws Exception {
-        if(world)leaveWorld();
-        if(radio.active)radio.stop();
         List<MediaItem> tracks=new ArrayList<>();
         int adjusted=idx;
         for(int i=0;i<list.length();i++){
@@ -674,6 +672,8 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             prefs.edit().putInt("idx",Math.max(0,idx)).putLong("ms",pos).apply();
         }
         if(tracks.isEmpty()) return;
+        if(world)endWorldPlayback();
+        if(radio.active)radio.stop();
         error="";cancelRecovery();
         openedQuality.evictAll();
         player.setMediaItems(tracks,Math.max(0,Math.min(idx,tracks.size()-1)),pos);
@@ -719,10 +719,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(liveFailures>=3){player.pause();player.stop();error="Sin señal";changed();return;}
         player.stop();main.postDelayed(reconnectLive,1200L<<liveFailures++);changed();
     }
-    void tuneWorld(JSONObject a)throws Exception{
-        if(FeaturePolicy.blocked("radio")){notifyUi("Radio en pausa");return;}
-        android.net.Uri stream=android.net.Uri.parse(a.getString("url"));
-        if(!"https".equals(stream.getScheme())||stream.getHost()==null||stream.getUserInfo()!=null)return;
+    void beginWorldPlayback(){
         if(!world){
             if(radio.active)radio.stop();
             trackListening(true);resetClock();
@@ -731,6 +728,12 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         cancelRecovery();cancelWarm();player.stop();error="";
         player.setShuffleModeEnabled(false);player.setRepeatMode(Player.REPEAT_MODE_OFF);
         player.setPlaybackSpeed(1f);player.setSkipSilenceEnabled(false);
+    }
+    void tuneWorld(JSONObject a)throws Exception{
+        if(FeaturePolicy.blocked("radio")){notifyUi("Radio en pausa");return;}
+        android.net.Uri stream=android.net.Uri.parse(a.getString("url"));
+        if(!"https".equals(stream.getScheme())||stream.getHost()==null||stream.getUserInfo()!=null)return;
+        beginWorldPlayback();
         main.removeCallbacks(reconnectLive);liveWaiting=false;liveFailures=0;station=a.getInt("station");stationKey=stream.toString().substring(8);
         String key="live:"+station;
         JSONObject tag=new JSONObject().put("id",key).put("kind","broadcast").put("title",a.getString("name")).put("artist",a.optString("place"));
@@ -741,17 +744,23 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         player.prepare();player.play();
         main.removeCallbacks(tuneTimeout);main.postDelayed(tuneTimeout,18000);
     }
-    void leaveWorld()throws Exception{
-        if(!world)return;
+    private void endWorldPlayback(){
         main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);
         liveWaiting=false;
-        player.pause();player.stop();player.clearMediaItems();
+        // Keep a nonempty timeline until the replacement is ready. Clearing it
+        // tears down the notification and a delayed System UI STOP can hit the next song.
+        player.pause();player.stop();
         player.setRepeatMode(prefs.getInt("repeat",0));player.setShuffleModeEnabled(prefs.getBoolean("shuffle",false));
         player.setPlaybackSpeed(prefs.getFloat("speed",1));player.setSkipSilenceEnabled(skipBefore);
+        world=false;error="";
+    }
+    void leaveWorld()throws Exception{
+        if(!world)return;
         JSONArray songs=new JSONArray();
         for(String json:savedQueue)songs.put(new JSONObject(json));
-        world=false;error="";
+        endWorldPlayback();
         if(songs.length()>0)set(songs,prefs.getInt("idx",0),prefs.getLong("ms",0),false);
+        else player.clearMediaItems();
         rev++;if(showing())ui.event("state",state(-1));changed();
     }
     void save(boolean list){

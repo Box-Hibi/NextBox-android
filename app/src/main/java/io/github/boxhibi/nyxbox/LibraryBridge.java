@@ -22,6 +22,14 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
     LibraryBridge(Deck deck){this.deck=deck;}
     void close(){workers.shutdownNow();}
     private boolean allowed(ControllerInfo c){return c.getUid()==Process.myUid()||c.isTrusted();}
+    @Override public void onPlayerInteractionFinished(MediaSession session,ControllerInfo controller,Player.Commands commands){
+        // A framework STOP leaves ExoPlayer idle but can preserve playWhenReady.
+        // Respect the stop and let the next explicit play prepare the same item.
+        if(commands.contains(Player.COMMAND_STOP)&&!commands.contains(Player.COMMAND_PLAY_PAUSE)
+            &&deck.player.getPlaybackState()==Player.STATE_IDLE&&deck.player.getPlayWhenReady()){
+            deck.player.pause();
+        }
+    }
     @Override public MediaSession.ConnectionResult onConnect(MediaSession s,ControllerInfo c){
         if(c.getUid()==Process.myUid())return MediaLibrarySession.Callback.super.onConnect(s,c);
         var commands=MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()

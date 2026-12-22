@@ -98,7 +98,28 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 throw new AssertionError("Falta en Descargas");
             ui(()->{deck.set(new JSONArray().put(song),0,0,true);return null;});
             until(()->deck.player.isPlaying()&&deck.current().equals(id)&&deck.player.getCurrentPosition()>=350,"No se pudo abrir la descarga");
-            ui(()->{deck.player.pause();deck.player.clearMediaItems();return null;});
+            // Exercise the real queue handoff without making a live network request.
+            ui(()->{
+                deck.player.pause();
+                var empty=new AtomicBoolean();
+                var timelineCheck=new androidx.media3.common.Player.Listener(){
+                    @Override public void onTimelineChanged(androidx.media3.common.Timeline timeline,int reason){
+                        if(timeline.isEmpty())empty.set(true);
+                    }
+                };
+                deck.player.addListener(timelineCheck);
+                long position=deck.player.getCurrentPosition();
+                try{
+                    deck.beginWorldPlayback();
+                    deck.player.setMediaItem(new androidx.media3.common.MediaItem.Builder()
+                        .setMediaId("live:0").setUri(Uri.fromFile(audio)).build());
+                    deck.leaveWorld();
+                    if(empty.get()||!deck.current().equals(id)||deck.player.getPlayWhenReady()
+                        ||Math.abs(deck.player.getCurrentPosition()-position)>200)
+                        throw new AssertionError("La cola o la posición se perdió al salir de Radio");
+                }finally{deck.player.removeListener(timelineCheck);}
+                return null;
+            });
         }finally{tmp.delete();deck.vault.forget(id);}
     }
     private static void checkFeed()throws Exception{
@@ -286,6 +307,14 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 return null;
             });
             until(()->deck.player.isPlaying()&&deck.player.getCurrentPosition()>=1600,"Sin reproducción privada");
+            var transport=ui(()->new android.media.session.MediaController(app,deck.session.getPlatformToken()).getTransportControls());
+            transport.stop();
+            until(()->deck.player.getPlaybackState()==androidx.media3.common.Player.STATE_IDLE&&!deck.player.getPlayWhenReady(),
+                "Una orden de detener dejó el botón de pausa activo");
+            long stoppedAt=ui(()->deck.player.getCurrentPosition());
+            ui(()->{deck.command("toggle",new JSONObject());return null;});
+            until(()->deck.player.isPlaying()&&deck.player.getCurrentPosition()>=stoppedAt+550,"Se necesitó más de un toque para reanudar");
+            android.util.Log.i("NextboxTest","Framework STOP and one-tap resume from "+stoppedAt+" ms");
             ui(()->{deck.player.pause();return null;});
             PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
             if(media.signals().length()!=0||ListeningStore.backup(app).length()!=0)throw new AssertionError("Se registró una escucha privada");
@@ -337,7 +366,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         try{
             if(storage){
                 checkStorage(app);
-                report.putString("storage","OKTEST Room transactions, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, batch pause, unmetered hold, manual pause, network resume, background playback, private listening, history acknowledgement");
+                report.putString("storage","OKTEST Room transactions, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, batch pause, unmetered hold, manual pause, network resume, radio queue restore, framework stop, one-tap resume, background playback, private listening, history acknowledgement");
                 result=Activity.RESULT_OK;return;
             }
             if(dj){
