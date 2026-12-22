@@ -818,6 +818,7 @@ function draw(reset=false){
  $('footer').hidden=false;
  const y=reset?0:main.scrollTop;
  const scrolls=$$('.rail,.choices,.quickRail').map(el=>el.scrollLeft);
+ if(page()?.pl!==undefined&&!db.lists[page().pl]){stack=[];tab='library'}
  paintMain(page()?detail(page()):({home,search:searchView,library:libraryView,user})[tab](),reset);
  main.scrollTop=y;
  if(!reset)$$('.rail,.choices,.quickRail').forEach((el,i)=>el.scrollLeft=scrolls[i]||0);
@@ -2748,7 +2749,7 @@ const commands={
  binPanel,restoreList(i){
   const trash=(db.trash||[]).slice();if(dialog!=='bin'||!trash[+i])return;
   const p=trash.splice(+i,1)[0];if(!changeTrash([...db.lists,p],trash))return;
-  folderFilter='';close();draw();toast('Playlist recuperada')
+  folderFilter='';navigate('library');toast('Playlist recuperada')
  },
  emptyBin(){show('clearBin','¿Vaciar la papelera?',primary('clearBin','trash','Eliminar definitivamente'))},
  clearBin(){if(dialog==='clearBin'&&commitField('trash',[])){close();draw()}},

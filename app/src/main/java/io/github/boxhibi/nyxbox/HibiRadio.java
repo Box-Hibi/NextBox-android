@@ -346,7 +346,7 @@ final class HibiRadio implements Player.Listener {
                                     catch(RuntimeException failed){silence();}
                                 },300);
                                 
-                                deck.main.postDelayed(()->{if(ticket==generation)silence();},duration+1800);
+                                deck.main.postDelayed(()->{if(ticket==generation)silence();},Math.round(duration/.90f)+1800);
                             }catch(RuntimeException err){silence();}
                         });
                         out.prepareAsync();
