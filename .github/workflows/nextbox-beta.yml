@@ -104,7 +104,7 @@ jobs:
           PY
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging unsigned.apk | grep "^package: name='io.github.boxhibi.nyxbox'"
       - name: Liberar productos intermedios de Gradle en el agente temporal
-        run: gradle :app:clean --no-daemon
+        run: gradle -PnyxPreview -PnyxProduction :app:clean --no-daemon
       - name: Validar almacenamiento y reproducción en Android 15
         timeout-minutes: 10
         run: |
