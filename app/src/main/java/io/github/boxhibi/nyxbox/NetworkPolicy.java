@@ -18,6 +18,11 @@ final class NetworkPolicy {
     static boolean mayPreload(boolean online,boolean low,boolean metered,boolean mobile,boolean restricted){
         return online&&!low&&(!metered||mobile&&!restricted);
     }
+    static String downloadWait(boolean online,boolean metered,boolean unmeteredOnly,boolean restricted){
+        if(!online)return "offline";
+        if(metered&&unmeteredOnly)return "metered";
+        return metered&&restricted?"saver":"";
+    }
     static long warmRetry(int failures){
         if(failures>=4)return -1;
         return 10000L<<Math.max(0,failures-1);

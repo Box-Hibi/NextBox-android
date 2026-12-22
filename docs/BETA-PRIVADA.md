@@ -1,13 +1,20 @@
-# Nextbox 2.0.1-beta.9
+# Nextbox 2.0.1-beta.10
 
-La rama de prueba es `nextbox-beta`. El paquete conserva `io.github.boxhibi.nyxbox` y el código de versión 21. El flujo Nextbox Beta solo guarda el APK firmado como artefacto privado de GitHub Actions durante 30 días. No crea una publicación ni envía avisos a los usuarios. Guarda el APK y el código correspondiente antes de que caduque el artefacto.
+La rama de prueba es `nextbox-beta`. El paquete conserva `io.github.boxhibi.nyxbox` y el código de versión 22. El flujo Nextbox Beta solo guarda el APK firmado como artefacto privado de GitHub Actions durante 30 días. No crea una publicación ni envía avisos a los usuarios. Guarda el APK y el código correspondiente antes de que caduque el artefacto.
 
 ## Cómo probar
 
-1. Inicia sesión en GitHub con acceso al repositorio. Abre Actions → Nextbox Beta y elige una ejecución con las cuatro comprobaciones en verde. Descarga `Nextbox-beta.apk`. Instálalo sobre la beta 8 firmada. Si Android rechaza la firma, conserva la instalación y exporta primero tus datos.
+1. Inicia sesión en GitHub con acceso al repositorio. Abre Actions → Nextbox Beta y elige una ejecución con las cuatro comprobaciones en verde. Descarga `Nextbox-beta.apk`. Instálalo sobre la beta 9 firmada. Si Android rechaza la firma, conserva la instalación y exporta primero tus datos.
 2. Abre Perfil → Nextbox Replay. Prueba los años disponibles, toca un mes y vuelve a Todo el año. El resumen usa los segundos ya registrados por el reproductor en el teléfono. No reconstruye periodos anteriores al registro. La radio en directo y las sesiones privadas no suman tiempo. Compartir abre el selector de Android con el periodo, tiempo, artista principal y hasta tres títulos con artista.
 3. En Perfil → Centro legal y privacidad revisa los permisos, el aviso de la beta, los créditos y la GPL sin conexión. Marcar como leído es opcional. Solicitar revisión abre un borrador local y permite escoger la aplicación y el destinatario. El distribuidor debe proporcionar un medio de contacto a sus probadores.
 4. En modo avión comprueba la biblioteca y los archivos guardados. La beta usa el catálogo de radio incluido en el APK. Las emisoras en directo requieren conexión. Las consultas de novedades y parches a archivos privados de GitHub quedan suspendidas. Las alertas opcionales de Firebase son independientes.
+
+## Descargas de playlists
+
+- En Perfil → Datos y almacenamiento o al confirmar una descarga, activa «Solo redes sin límite» para que las descargas de audio esperen cuando Android indique que la red es de uso medido. El ajuste se conserva al cerrar la aplicación. La reproducción, las búsquedas y las portadas de la interfaz pueden seguir utilizando datos. Los paquetes ya enviados durante un cambio de red pueden generar consumo.
+- Prueba a guardar una playlist autorizada con pistas repetidas. Solo se añaden una vez y se omiten las ya guardadas o en cola. En Biblioteca puedes pausar y reanudar el grupo y desplegar las filas ocultas. Una pausa manual permanece hasta que elijas reanudar.
+- Si pierdes la red durante la descarga, espera a que Nextbox indique que está esperando conexión. Al volver a una red permitida, la cola continúa mientras el servicio esté activo o al abrir la app. Se reutilizan los fragmentos si el proveedor confirma la misma versión y admite continuar por rango. Las pistas completas de la caché pueden guardarse sin solicitar el audio de nuevo.
+- Las pruebas simulan la política de red y verifican la cola en Android. Conviene probar con una operadora real, una conexión Wi-Fi de uso medido y una sin límite antes de distribuir la versión.
 
 ## Audio, historial y consumo de datos
 
@@ -26,7 +33,7 @@ Los parámetros siguientes son opcionales. Esta compilación no publica valores 
 - `nextbox_min_online_version` es un número entero. El valor predeterminado es 0. Si es superior al código instalado se suspenden esas cinco funciones. No es la versión escrita con puntos.
 - `nextbox_notice` es texto breve, hasta 300 caracteres. Aparece en Perfil y Estado de servicios. No incluyas datos personales, secretos o HTML.
 
-Para una prueba controlada en la consola Firebase, abre Remote Config y revisa primero los valores existentes. Limita los valores experimentales a la versión 2.0.1-beta.9 de la app Android y conserva los valores predeterminados para el resto. Revisa los cambios antes de publicar. Ejemplo de prueba con dos funciones en pausa, `video,radio`. Para reactivarlas restablece los valores anteriores y vuelve a publicar. Verifica el resultado en Perfil → Centro legal y privacidad → Estado de servicios tras la siguiente consulta.
+Para una prueba controlada en la consola Firebase, abre Remote Config y revisa primero los valores existentes. Limita los valores experimentales a la versión 2.0.1-beta.10 de la app Android y conserva los valores predeterminados para el resto. Revisa los cambios antes de publicar. Ejemplo de prueba con dos funciones en pausa, `video,radio`. Para reactivarlas restablece los valores anteriores y vuelve a publicar. Verifica el resultado en Perfil → Centro legal y privacidad → Estado de servicios tras la siguiente consulta.
 
 Estos controles afectan a clientes compatibles que reciben la configuración. No desinstalan la aplicación, no eliminan archivos ni anulan las copias antiguas. No desconectan la búsqueda del catálogo, las portadas ni otros servicios. La disponibilidad de los proveedores sigue siendo independiente.
 

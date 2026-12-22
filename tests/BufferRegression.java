@@ -11,6 +11,13 @@ public final class BufferRegression {
         assert p.stalled(128000,true,true,2000,2000);
         assert NetworkPolicy.resumePoint(2000,true)==1350;
         assert NetworkPolicy.resumePoint(200,true)==0;
+        for(int bits=0;bits<16;bits++){
+            boolean online=(bits&1)!=0,metered=(bits&2)!=0,only=(bits&4)!=0,restricted=(bits&8)!=0;
+            String wait=NetworkPolicy.downloadWait(online,metered,only,restricted);
+            assert wait.isEmpty()==(online&&(!metered||!only&&!restricted));
+            if(!online)assert wait.equals("offline");
+            if(online&&metered&&only)assert wait.equals("metered");
+        }
         assert NetworkPolicy.mayPreload(true,false,false,false,true);
         assert !NetworkPolicy.mayPreload(false,false,false,true,false);
         assert !NetworkPolicy.mayPreload(true,true,false,true,false);
@@ -61,6 +68,6 @@ public final class BufferRegression {
         clock.sample(9000,5740,12000,true,1,false,false);
         assert (clock.sample(11400,8140,12000,false,1,true,false)&ListenClock.START)==0;
         assert clock.takeSeconds(true)==3;
-        System.out.println("OK metered network limits, data saver, audio recovery, offline backoff, listening clock, pause, seek, speed, completion and skip");
+        System.out.println("OK 16 download policy cases, metered network limits, data saver, audio recovery, offline backoff, listening clock, pause, seek, speed, completion and skip");
     }
 }

@@ -207,6 +207,17 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         deck.vault.forget(source);
         Deck.mediaCache.removeResource(key);
         if(StorageReport.read(deck).getLong("free")<1)throw new AssertionError("Espacio no disponible");
+        // Cache promotion has already been checked. A remote transfer must guard the first lookup.
+        var suspended=new JSONObject().put("id",ID).put("kind","song").put("title","Pausa");
+        var partial=new File(deck.vault.root,Vault.key(ID)+".part");
+        java.nio.file.Files.write(partial.toPath(),new byte[4096]);
+        try{
+            deck.vault.download(suspended,false,(bytes,total)->{},()->{throw new Vault.Waiting("metered");});
+            throw new AssertionError("Se intentó descargar en una red bloqueada");
+        }catch(Vault.Waiting expected){
+            if(!expected.reason.equals("metered")||deck.vault.partialSize(ID)!=4096)
+                throw new AssertionError("Se perdió el fragmento");
+        }
         var gate=new CountDownLatch(1);
         deck.downloads.submit(()->{try{gate.await(10,TimeUnit.SECONDS);}catch(InterruptedException ignored){}});
         try{
@@ -219,9 +230,34 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 if(!deck.pending.contains(ID)||deck.downloadQueue.get(ID).optBoolean("_held"))throw new AssertionError("Reanudar");
                 deck.command("cancelDownload",track);
                 if(deck.downloadQueue.containsKey(ID))throw new AssertionError("Cancelar");
+                var secondSong=new JSONObject(track.toString()).put("id",SECOND);
+                deck.command("downloadPolicy",new JSONObject().put("unmetered",true));
+                if(!deck.state(deck.rev).getBoolean("unmeteredDownloads")||!oldSession.getBoolean("unmeteredDownloads",false))
+                    throw new AssertionError("No se guardó la preferencia de red");
+                deck.command("downloadBatch",new JSONObject().put("songs",new JSONArray().put(track).put(track).put(secondSong)));
+                if(deck.pending.size()!=2||deck.downloadQueue.size()!=2)throw new AssertionError("Descarga duplicada");
+                deck.command("pauseDownloads",new JSONObject());
+                if(!deck.pending.isEmpty()||deck.downloadQueue.values().stream().anyMatch(t->!t.optBoolean("_held")))
+                    throw new AssertionError("Pausar todas");
+                deck.command("resumeDownloads",new JSONObject());
+                if(deck.pending.size()!=2)throw new AssertionError("Reanudar todas");
+                deck.command("pauseDownload",secondSong);
+                // Simulate a worker deferred by network policy while all real network work is gated.
+                deck.downloadTasks.remove(ID).cancel(true);deck.pending.remove(ID);
+                deck.waitingDownloads.put(ID,"offline");
+                deck.reconcileDownloads("metered");
+                if(!"metered".equals(deck.waitingDownloads.get(ID))||!deck.pending.isEmpty())throw new AssertionError("Red de uso medido");
+                deck.reconcileDownloads("");
+                if(!deck.pending.contains(ID)||!deck.waitingDownloads.isEmpty()||deck.pending.contains(SECOND)
+                    ||!deck.downloadQueue.get(SECOND).optBoolean("_held"))throw new AssertionError("Se ignoró la pausa manual");
+                deck.command("cancelDownload",track);deck.command("cancelDownload",secondSong);
+                deck.command("downloadPolicy",new JSONObject().put("unmetered",false));
                 return null;
             });
         }finally{gate.countDown();}
+        deck.downloads.submit(()->{}).get(8,TimeUnit.SECONDS);
+        PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
+        if(partial.exists()||media.read("downloads").length()!=0)throw new AssertionError("Quedaron descargas canceladas");
         // Use a local fixture on a disposable emulator. The activity actually goes into the background.
         JSONObject trackForClock=new JSONObject().put("id",SECOND).put("kind","song").put("title","Segundo plano");
         File localTest=new File(app.getCacheDir(),"listen-fixture.wav");
@@ -301,7 +337,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         try{
             if(storage){
                 checkStorage(app);
-                report.putString("storage","OKTEST Room transactions, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, pause, resume, background playback, private listening, history acknowledgement");
+                report.putString("storage","OKTEST Room transactions, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, batch pause, unmetered hold, manual pause, network resume, background playback, private listening, history acknowledgement");
                 result=Activity.RESULT_OK;return;
             }
             if(dj){

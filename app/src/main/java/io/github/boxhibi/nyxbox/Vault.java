@@ -167,7 +167,12 @@ final class Vault {
         song.put("downloaded",true).put("bytes",audio(id).length());
         PlaybackStore.open(app).putTrack(id,song.toString());
     }
-    void download(JSONObject song,boolean low,Progress progress)throws Exception{
+    static final class Waiting extends RuntimeException{
+        final String reason;
+        Waiting(String reason){super(reason);this.reason=reason;}
+    }
+    long partialSize(String id){return new File(root,key(id)+".part").length();}
+    void download(JSONObject song,boolean low,Progress progress,Runnable checkNetwork)throws Exception{
         String id=song.getString("id");
         if(!Catalog.supported(id))throw new IOException("Enlace no compatible");
         File tmp=new File(root,key(id)+".part");
@@ -179,15 +184,21 @@ final class Vault {
         for(int attempt=0;attempt<3;attempt++){
             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
             try{
+                checkNetwork.run();
                 Catalog.Source stream=Catalog.resolve(id,low,false);
                 String revision=stream.key.startsWith(id+"|")?stream.key:"";
-                AudioTransfer.transfer(stream.url,tmp,Catalog::open,progress,revision);
+                // The provider may redirect or require several byte ranges.
+                AudioTransfer.transfer(stream.url,tmp,url->{
+                    checkNetwork.run();return Catalog.open(url);
+                },(bytes,total)->{
+                    checkNetwork.run();progress.update(bytes,total);
+                },revision);
                 if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
                 if(!playable(tmp)){discardPartial(id);throw new IOException("Audio incompleto");}
                 saveDownload(song,tmp);discardPartial(id);
                 return;
             }catch(Exception e){
-                if(e instanceof AudioTransfer.LowSpace||attempt==2||Thread.currentThread().isInterrupted()||e instanceof InterruptedException)throw e;
+                if(e instanceof Waiting||e instanceof AudioTransfer.LowSpace||attempt==2||Thread.currentThread().isInterrupted()||e instanceof InterruptedException)throw e;
                 if(tmp.length()==0||attempt>0)Catalog.recover(id,low,attempt+1);
                 Thread.sleep(500L<<attempt);
                 progress.update(0,-2);

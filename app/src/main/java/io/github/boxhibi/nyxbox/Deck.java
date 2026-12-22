@@ -55,7 +55,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         main.postDelayed(publishLibrary,80);
     }
     void forgetTrack(String id){
-        if(pending.contains(id)){notifyUi("Cancela la descarga primero");return;}
+        if(downloadQueue.containsKey(id)){notifyUi("Cancela la descarga primero");return;}
         libraryIO.execute(()->{
             try{
                 if(!vault.forget(id))main.post(()->notifyUi("No se pudo quitar el archivo completo. Revisa el almacenamiento."));
@@ -91,8 +91,9 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     void repairCover(JSONObject song){
         String id=song.optString("id");
         if(!id.startsWith("https://")||!vault.audio(id).isFile()||vault.art(id).exists()||!coversInFlight.add(id))return;
+        // Apply the download preference to optional artwork, too.
         downloads.execute(()->{
-            try{vault.keepCover(song);}
+            try{if(downloadWait().isEmpty())vault.keepCover(song);}
             finally{coversInFlight.remove(id);}
             if(vault.art(id).isFile())main.post(()->{
                 refreshLibrary();
@@ -198,8 +199,9 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         savedQueue=data;queueTouched=true;
         if(loaded)persist("queue",data,queueWrites);
     }
+    private boolean editingDownloads;
     void saveDownloads(){
-        if(!loaded)return;
+        if(!loaded||editingDownloads)return;
         List<String> list=new ArrayList<>();
         for(JSONObject task:downloadQueue.values())list.add(task.toString());
         persist("downloads",list,taskWrites);
@@ -209,6 +211,12 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             try{
                 var db=PlaybackStore.open(this);
                 JSONArray list=db.read("queue"),tasks=db.read("downloads");
+                Map<String,Long> partials=new HashMap<>();
+                for(int n=0;n<tasks.length();n++){
+                    String id=tasks.getJSONObject(n).getString("id");
+                    long bytes=vault.partialSize(id);
+                    if(bytes>0)partials.put(id,bytes);
+                }
                 main.post(()->{
                     if(libraryIO.isShutdown())return;
                     try{
@@ -222,14 +230,14 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                         }
                         for(int n=0;n<tasks.length();n++){
                             JSONObject track=tasks.optJSONObject(n);
-                            if(track!=null&&track.has("id"))downloadQueue.putIfAbsent(track.getString("id"),track);
+                            if(track==null||!track.has("id"))continue;
+                            String id=track.getString("id");
+                            if(downloadQueue.putIfAbsent(id,track)==null&&partials.containsKey(id))
+                                downloadBytes.put(id,partials.get(id));
                         }
                         loaded=true;
                         if(queueTouched&&!world)persist("queue",savedQueue,queueWrites);
-                        if(!downloadQueue.isEmpty())saveDownloads();
-                        for(JSONObject track:new ArrayList<>(downloadQueue.values())){
-                            if(!track.optBoolean("_held")&&!track.has("_failed")&&!pending.contains(track.optString("id")))download(track);
-                        }
+                        if(!downloadQueue.isEmpty())restartEligible();
                         replayPending();refreshLibrary();scheduleWarm();
                     }catch(Exception e){notifyUi("No se pudo recuperar toda la cola");}
                 });
@@ -238,6 +246,50 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     final Map<String,Future<?>> downloadTasks=new HashMap<>();
     final Map<String,JSONObject> downloadQueue=new LinkedHashMap<>();
+    private final Map<String,Long> downloadBytes=new HashMap<>();
+    final Map<String,String> waitingDownloads=new LinkedHashMap<>();
+    private volatile boolean unmeteredDownloads;
+    private String downloadWait(){
+        ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+        if(cm==null||!connected())return "offline";
+        return NetworkPolicy.downloadWait(true,cm.isActiveNetworkMetered(),unmeteredDownloads,
+            cm.getRestrictBackgroundStatus()==ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED);
+    }
+    private void checkDownloadNetwork(){
+        String reason=downloadWait();
+        if(!reason.isEmpty())throw new Vault.Waiting(reason);
+    }
+    private void restartEligible(){
+        if(!loaded||editingDownloads||downloads.isShutdown()||FeaturePolicy.blocked("downloads"))return;
+        editingDownloads=true;
+        try{
+            for(JSONObject item:new ArrayList<>(downloadQueue.values())){
+                String id=item.optString("id");
+                if(item.optBoolean("_held")||item.has("_failed")||pending.contains(id))continue;
+                try{download(item);}catch(Exception e){notifyUi("No se pudo reanudar una descarga");}
+            }
+        }finally{editingDownloads=false;saveDownloads();}
+    }
+    private final Runnable recheckDownloads=this::checkWaitingDownloads;
+    void checkWaitingDownloads(){
+        main.removeCallbacks(recheckDownloads);
+        if(waitingDownloads.isEmpty()||downloads.isShutdown())return;
+        reconcileDownloads(downloadWait());
+    }
+    void reconcileDownloads(String reason){
+        if(reason.isEmpty()&&!FeaturePolicy.blocked("downloads")){
+            restartEligible();
+            return;
+        }
+        for(var entry:waitingDownloads.entrySet()){
+            JSONObject song=downloadQueue.get(entry.getKey());
+            if(song==null||reason.isEmpty()||reason.equals(entry.getValue()))continue;
+            entry.setValue(reason);
+            transferEvent(song,0,-1,"waiting",reason);
+        }
+        // Network callbacks are primary. Fall back if registration was unavailable.
+        if(!hasNetworkCallback)main.postDelayed(recheckDownloads,30000);
+    }
     volatile long cautiousUntil;
     androidx.media3.exoplayer.upstream.DefaultBandwidthMeter bandwidth;
     boolean economy(){
@@ -389,11 +441,12 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         updateDataPolicy();
         cancelWarm();
         if(meteredRoute)crossfade.metered();
+        checkWaitingDownloads();
     };
     private final BroadcastReceiver dataSaver=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
             if(libraryIO.isShutdown()||!ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED.equals(intent.getAction()))return;
-            updateDataPolicy();scheduleWarm();changed();
+            updateDataPolicy();checkWaitingDownloads();scheduleWarm();changed();
         }
     };
     private int offlineChecks;
@@ -556,6 +609,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         }catch(Exception ignored){}
         warmCount=Math.max(0,Math.min(5,prefs.getInt("warmCount",3)));
         privateListening=prefs.getBoolean("privateListening",false);
+        unmeteredDownloads=prefs.getBoolean("unmeteredDownloads",false);
         player.addListener(this);
         restoreMedia();
         updateDataPolicy();
@@ -815,7 +869,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         var f=player.getAudioFormat();
         if(f!=null) o.put("format",String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
             .put("rate",f.bitrate).put("hz",f.sampleRate);
-        o.put("metered",meteredRoute).put("dataRestricted",dataRestricted).put("offlineWait",waitingNetwork).put("bufferMs",player.getTotalBufferedDuration()).put("warmCount",warmCount).put("stalls",stalls).put("retries",retries).put("pending",pending.size());
+        o.put("unmeteredDownloads",unmeteredDownloads).put("metered",meteredRoute).put("dataRestricted",dataRestricted).put("offlineWait",waitingNetwork).put("bufferMs",player.getTotalBufferedDuration()).put("warmCount",warmCount).put("stalls",stalls).put("retries",retries).put("pending",pending.size());
         if(seen!=rev){
             o.put("queue",queue());
             Timeline tl=player.getCurrentTimeline();
@@ -1074,13 +1128,41 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 return;
             }
             case "repairArt" -> upgradeCovers();
+            case "downloadPolicy" -> {
+                unmeteredDownloads=arg.optBoolean("unmetered");
+                prefs.edit().putBoolean("unmeteredDownloads",unmeteredDownloads).apply();
+                checkWaitingDownloads();
+            }
+            case "downloadBatch","pauseDownloads","resumeDownloads" -> {
+                if(!cmd.equals("pauseDownloads")&&FeaturePolicy.blocked("downloads")){notifyUi("Descargas en pausa");return;}
+                editingDownloads=true;
+                try{
+                    if(cmd.equals("downloadBatch")){
+                        JSONArray songs=arg.getJSONArray("songs");
+                        for(int index=0;index<songs.length();index++){
+                            JSONObject track=songs.optJSONObject(index);
+                            if(track==null)continue;
+                            String id=track.optString("id");
+                            if(!id.startsWith("https://")||downloadQueue.containsKey(id))continue;
+                            track.remove("_held");track.remove("_failed");
+                            download(track);
+                        }
+                    }else{
+                        boolean pause=cmd.equals("pauseDownloads");
+                        for(JSONObject task:new ArrayList<>(downloadQueue.values())){
+                            if(task.has("_failed")||task.optBoolean("_held")==pause)continue;
+                            command(pause?"pauseDownload":"resumeDownload",task);
+                        }
+                    }
+                }finally{editingDownloads=false;saveDownloads();}
+            }
             case "pauseDownload","cancelDownload" -> {
                 String id=arg.getString("id");
                 JSONObject queued=downloadQueue.get(id);
                 if(queued==null)return;
                 var job=downloadTasks.remove(id);
                 if(job!=null&&!job.cancel(true))return; // Completion is already on the main queue.
-                pending.remove(id);
+                pending.remove(id);waitingDownloads.remove(id);
                 if(cmd.equals("pauseDownload")){
                     JSONObject held=new JSONObject(queued.toString()).put("_held",true);
                     downloadQueue.put(id,held);
@@ -1107,7 +1189,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 next.remove("_held");next.remove("_failed");download(next);
             }
         }
-        save(false);changed();
+        if(!editingDownloads){save(false);changed();}
     }
     // Promote a complete entry without resolving a new URL. Missing spans can only fall back to normal download.
     boolean cachedDownload(JSONObject song)throws Exception{
@@ -1141,12 +1223,17 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     void replayPending(){
         for(JSONObject song:downloadQueue.values()){
-            String state=song.has("_failed")?"failed":song.optBoolean("_held")?"paused":"queued";
-            transferEvent(song,0,-1,state,song.optString("_failed",""));
+            String wait=waitingDownloads.get(song.optString("id"));
+            String state=song.has("_failed")?"failed":song.optBoolean("_held")?"paused":wait!=null?"waiting":"queued";
+            transferEvent(song,0,-1,state,wait!=null?wait:song.optString("_failed",""));
         }
     }
     void transferEvent(JSONObject song,long bytes,long total,String status){transferEvent(song,bytes,total,status,"");}
     void transferEvent(JSONObject song,long bytes,long total,String status,String problem){
+        String id=song.optString("id");
+        if(status.equals("done")||status.equals("cancelled"))downloadBytes.remove(id);
+        else if(bytes>0)downloadBytes.put(id,bytes);
+        else bytes=downloadBytes.getOrDefault(id,0L);
         if(ui==null)return;
         try{ui.event("transfer",new JSONObject().put("song",song).put("bytes",bytes).put("total",total)
             .put("status",status).put("restored",song.has("_failed")).put("problem",problem).put("left",pending.size()));}catch(Exception ignored){}
@@ -1171,10 +1258,8 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             for(String id:new ArrayList<>(downloadTasks.keySet())){
                 try{command("pauseDownload",new JSONObject().put("id",id));}catch(Exception ignored){}
             }
-        }else{
-            for(JSONObject song:new ArrayList<>(downloadQueue.values())){
-                try{if(!song.optBoolean("_held")&&!song.has("_failed")&&!pending.contains(song.optString("id")))download(song);}catch(Exception ignored){}
-            }
+        }else if(!downloadQueue.isEmpty()){
+            if(waitingDownloads.isEmpty())restartEligible();else checkWaitingDownloads();
         }
     }
     void download(JSONObject song) throws Exception {
@@ -1184,6 +1269,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         }
         String id=song.getString("id");
         if(!pending.add(id)){notifyUi("Esta canción ya está en la cola");return;}
+        waitingDownloads.remove(id);
         JSONObject entry=new JSONObject(song.toString());
         downloadQueue.put(id,entry);saveDownloads();
         transferEvent(song,0,-1,"queued");
@@ -1191,15 +1277,21 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             boolean ok;String reason="";
             main.post(()->{if(downloadQueue.get(id)==entry)transferEvent(song,0,-1,"active");});
             try{
-                if(!cachedDownload(song))vault.download(song,low,(bytes,total)->main.post(()->{if(downloadQueue.get(id)==entry)transferEvent(song,bytes,total,total==-2?"retry":"active");}));
+                if(!cachedDownload(song))vault.download(song,low,(bytes,total)->main.post(()->{
+                    if(downloadQueue.get(id)==entry)transferEvent(song,bytes,total,total==-2?"retry":"active");
+                }),this::checkDownloadNetwork);
                 ok=true;
             }catch(Exception|LinkageError e){
                 ok=false;
                 if(e instanceof AudioTransfer.LowSpace||vault.root.getUsableSpace()<AudioTransfer.RESERVE)reason="space";
+                else if(e instanceof Vault.Waiting wait)reason=wait.reason;
+                else reason=downloadWait();
             }
+            final long partial=ok?0:vault.partialSize(id);
             final String problem=reason;
             final boolean saved=ok;
             main.post(()->{
+                if(downloads.isShutdown())return;
                 if(downloadQueue.get(id)!=entry){
                     if(saved){
                         JSONObject held=downloadQueue.get(id);
@@ -1211,10 +1303,18 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                     return;
                 }
                 downloadTasks.remove(id);pending.remove(id);
+                if(!saved&&!problem.isEmpty()&&!"space".equals(problem)){
+                    // Unflagged Room rows retry on the next launch. Manual pauses and failures stay separate.
+                    waitingDownloads.put(id,problem);
+                    transferEvent(entry,partial,-1,"waiting",problem);
+                    main.removeCallbacks(recheckDownloads);
+                    main.postDelayed(recheckDownloads,650);
+                    return;
+                }
                 if(saved)downloadQueue.remove(id);
                 else try{entry.put("_failed",problem.isEmpty()?"network":problem);}catch(JSONException ignored){}
                 saveDownloads();
-                transferEvent(song,song.optLong("bytes"),-1,saved?"done":"failed",problem);
+                transferEvent(song,saved?song.optLong("bytes"):partial,-1,saved?"done":"failed",problem);
                 if(saved){repairCover(song);refreshLibrary();}
             });
         }));
