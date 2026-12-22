@@ -69,6 +69,10 @@ jobs:
           gradle-version: 8.14.3
       - name: Compilar pruebas aisladas de almacenamiento
         run: |
+          # A small silent clip belongs only in the instrumentation APK.
+          mkdir -p app/src/androidTest/assets
+          ffmpeg=$(python3 -c 'import imageio_ffmpeg as f; print(f.get_ffmpeg_exe())')
+          "$ffmpeg" -v error -f lavfi -i 'testsrc2=size=160x96:rate=15:duration=16' -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 15 -movflags +faststart -y app/src/androidTest/assets/check-sync.mp4
           gradle -PnyxPreview :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
           mkdir device-check
           cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk device-check/
@@ -166,7 +170,7 @@ jobs:
           name: Nextbox-beta.apk
           skip-decompress: true
           github-token: ${{ github.token }}
-          run-id: 50932885244
+          run-id: 50938658616
           path: previous
       - uses: actions/download-artifact@v4
         with:
@@ -176,6 +180,8 @@ jobs:
         run: |
           test -s previous/Nextbox-beta.apk
           test -s Nextbox-beta.apk
+          unzip -t device-check/app-debug-androidTest.apk assets/check-sync.mp4
+          if unzip -Z1 Nextbox-beta.apk | grep -Fx 'assets/check-sync.mp4'; then exit 1; fi
           unzip -p Nextbox-beta.apk assets/LICENSE | grep 'Version 3, 29 June 2007'
           unzip -t Nextbox-beta.apk assets/storage.js assets/world.html assets/catalog.json assets/LICENSE assets/CREDITOS.md
       - name: Android emulator
@@ -211,7 +217,7 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous/Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.10'
+          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.11'
           adb install -r Nextbox-beta.apk
           adb shell dumpsys package "$pkg" | grep -F 'versionName=${{ needs.sign.outputs.version }}'
           adb shell dumpsys package "$pkg" | grep -F 'versionCode=${{ needs.sign.outputs.code }} '

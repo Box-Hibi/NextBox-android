@@ -136,8 +136,42 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     long visualOffset;
     final Meter meter=new Meter();
     boolean hiddenVideo;
+    private boolean waitingClip;
+    private final Runnable videoTimeout=()->{
+        waitingClip=false;
+        if(visualId.isEmpty()||hiddenVideo||screen.getPlaybackState()!=Player.STATE_BUFFERING)return;
+        if(!alternate)loadVisual(true);
+        else{toggleVideo(false);notifyUi("El vídeo tardó demasiado. La canción sigue disponible.");}
+    };
+    private void watchBuffer(){
+        boolean pending=!visualId.isEmpty()&&!hiddenVideo&&screen.getPlaybackState()==Player.STATE_BUFFERING;
+        if(pending==waitingClip)return;
+        waitingClip=pending;
+        main.removeCallbacks(videoTimeout);
+        if(pending)main.postDelayed(videoTimeout,16000);
+    }
+    private void resetClipTimer(){waitingClip=false;main.removeCallbacks(videoTimeout);}
+    private String clipKey(){
+        return "clipSync:"+visualTrack.length()+":"+visualTrack+visualId;
+    }
+    private long storedShift(){
+        long value=prefs.getLong(clipKey(),prefs.getLong("sync:"+visualId,0));
+        return Math.max(-60000,Math.min(60000,value));
+    }
+    private void adjustVideo(JSONObject arg){
+        if(visualId.isEmpty()||!current().equals(visualTrack)
+            ||arg.has("track")&&!visualTrack.equals(arg.optString("track")))return;
+        visualOffset=arg.optBoolean("reset")?0:Math.max(-60000,Math.min(60000,visualOffset+arg.optInt("i")));
+        prefs.edit().putLong(clipKey(),visualOffset).apply();
+        // A deliberate 100 ms correction must bypass the drift tolerance.
+        long desired=Math.max(0,player.getCurrentPosition()+visualOffset);
+        long duration=screen.getDuration();
+        screen.seekTo(duration>0?Math.min(duration-1,desired):desired);
+        syncScreen.run();changed();
+    }
     void backgroundVideo(boolean hidden){
         hiddenVideo=hidden;
+        watchBuffer();
         if(!visualId.isEmpty())syncScreen.run();
     }
     final Runnable syncScreen=new Runnable(){
@@ -152,7 +186,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             screen.setPlayWhenReady(inside&&player.isPlaying()&&player.getCurrentPosition()+visualOffset>=0);
             if(!screen.getPlaybackParameters().equals(player.getPlaybackParameters()))
                 screen.setPlaybackParameters(player.getPlaybackParameters());
-            main.postDelayed(this,350);
+            if(player.isPlaying())main.postDelayed(this,350);
         }
     };
     int rev=1;
@@ -644,6 +678,10 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         screen.setTrackSelectionParameters(screen.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true).build());
         screen.addListener(new Player.Listener(){
             @Override public void onRenderedFirstFrame(){if(!visualId.isEmpty()){videoReady=true;changed();}}
+            @Override public void onPlaybackStateChanged(int next){
+                watchBuffer();
+                if(next==Player.STATE_READY&&!visualId.isEmpty())syncScreen.run();
+            }
             @Override public void onVideoSizeChanged(VideoSize size){
                 if(size.height>0){aspect=size.width*size.pixelWidthHeightRatio/size.height;changed();}
             }
@@ -1036,30 +1074,31 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     void notifyUi(String msg){if(ui!=null)ui.event("toast",msg);}
     float aspect=16f/9;
     void toggleVideo(boolean yes){
-        if(yes)radio.silence();
         if(yes){watch(current());return;}
         main.removeCallbacks(syncScreen);
-        visualTrack=visualId="";videoReady=false;crossfade.schedule();
+        resetClipTimer();visualTrack=visualId="";visualOffset=0;videoReady=false;crossfade.schedule();
         screen.stop();screen.clearMediaItems();changed();
     }
     void watchLocal(Uri uri){
         if(current().isEmpty()||uri==null||!"content".equals(uri.getScheme()))return;
-        visualId=uri.toString();visualTrack=current();crossfade.cancel();visualOffset=prefs.getLong("sync:"+visualId,0);
+        resetClipTimer();radio.silence();
+        visualId=uri.toString();visualTrack=current();crossfade.cancel();visualOffset=storedShift();
         alternate=true;videoReady=false;aspect=16f/9;
-        screen.setMediaItem(MediaItem.fromUri(uri),player.getCurrentPosition());
-        screen.prepare();syncScreen.run();changed();
+        screen.setMediaItem(MediaItem.fromUri(uri),Math.max(0,player.getCurrentPosition()+visualOffset));
+        screen.prepare();watchBuffer();syncScreen.run();changed();
     }
     void watch(String url){
         if(FeaturePolicy.blocked("video")){notifyUi("Vídeos en línea en pausa");return;}
         if(current().isEmpty()||!Catalog.supported(url))return;
-        visualId=url;visualTrack=current();crossfade.cancel();visualOffset=prefs.getLong("sync:"+visualId,0);
+        radio.silence();
+        visualId=url;visualTrack=current();crossfade.cancel();visualOffset=storedShift();
         loadVisual(false);
     }
     private void loadVisual(boolean mux){
-        alternate=mux;videoReady=false;aspect=16f/9;
+        resetClipTimer();alternate=mux;videoReady=false;aspect=16f/9;
         Uri uri=new Uri.Builder().scheme("nyx").authority(mux?"mux":"video").appendQueryParameter("id",visualId).build();
         screen.setMediaItem(MediaItem.fromUri(uri),Math.max(0,player.getCurrentPosition()+visualOffset));
-        screen.prepare();syncScreen.run();changed();
+        screen.prepare();watchBuffer();syncScreen.run();changed();
     }
     void play(){
         cancelRecovery();liveWaiting=false;error="";
@@ -1148,7 +1187,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             case "repeat" -> player.setRepeatMode((player.getRepeatMode()+1)%3);
             case "video" -> toggleVideo(visualId.isEmpty());
             case "clip" -> {if(current().equals(arg.optString("track")))watch(arg.getString("url"));}
-            case "offsetVideo" -> {visualOffset=Math.max(-60000,Math.min(60000,visualOffset+j));prefs.edit().putLong("sync:"+visualId,visualOffset).apply();syncScreen.run();changed();}
+            case "offsetVideo" -> {adjustVideo(arg);return;}
             case "height" -> {
                 videoHeight=j==360||j==1080?j:720;
                 prefs.edit().putInt("height",videoHeight).apply();
@@ -1195,7 +1234,14 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 }else if(arg.has("i"))armSleep(Math.min(180,Math.max(0,j))*60000L,j<0);
                 else refreshSleep();
             }
-            case "eq" -> {prefs.edit().putString("fx",arg.toString()).apply();applyEffects();}
+            case "eq","eqPreview" -> {
+                if(cmd.equals("eq"))prefs.edit().putString("fx",arg.toString()).apply();
+                applyEffects(arg);
+                if(cmd.equals("eq"))reportEffects();
+                // A knob movement should neither rewrite the queue position nor refresh widgets.
+                return;
+            }
+            case "effects" -> {reportEffects();return;}
             case "warmReport" -> {
                 boolean forQueue=arg.optBoolean("queue");
                 List<String> ids=forQueue?disk.indexedTracks():upcoming();
@@ -1420,21 +1466,57 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         try{surround=new Virtualizer(0,id);}catch(Exception ignored){}
         applyEffects();
     }
-    void applyEffects(){
+    private static final int[] CENTERS={60,230,910,3600,14000};
+    static short bandLevel(JSONArray bands,int hz,short min,short max){
+        // Interpolate gain in logarithmic frequency space for 3, 5, 10 or more device bands.
+        int hi=1;
+        while(hi<CENTERS.length-1&&hz>CENTERS[hi])hi++;
+        int lo=hi-1;
+        double fraction=Math.log(Math.max(1,hz)/(double)CENTERS[lo])/Math.log(CENTERS[hi]/(double)CENTERS[lo]);
+        double gain=bands.optInt(lo)+(bands.optInt(hi)-bands.optInt(lo))*Math.max(0,Math.min(1,fraction));
+        return (short)Math.max(min,Math.min(max,Math.round(gain*100)));
+    }
+    private void reportEffects(){
+        if(!showing())return;
         try{
-            JSONObject fx=new JSONObject(prefs.getString("fx","{}"));
-            JSONArray bands=fx.optJSONArray("bands");
-            if(eq!=null && bands!=null){
-                short[] limit=eq.getBandLevelRange();
-                for(short i=0;i<eq.getNumberOfBands();i++){
-                    int level=bands.optInt(Math.round(4f*i/Math.max(1,eq.getNumberOfBands()-1)))*100;
-                    eq.setBandLevel(i,(short)Math.max(limit[0],Math.min(level,limit[1])));
-                }
-                eq.setEnabled(fx.optBoolean("on"));
-            }
-            if(bass!=null){bass.setStrength((short)fx.optInt("bass"));bass.setEnabled(fx.optBoolean("on") && fx.optInt("bass")>0);}
-            if(surround!=null){surround.setStrength((short)fx.optInt("space"));surround.setEnabled(fx.optBoolean("on") && fx.optInt("space")>0);}
+            int count=0;
+            if(eq!=null)try{count=eq.getNumberOfBands();}catch(RuntimeException ignored){}
+            ui.event("effects",new JSONObject().put("bands",count).put("session",effectSession>0)
+                .put("bass",bass!=null).put("space",surround!=null));
         }catch(Exception ignored){}
+    }
+    void applyEffects(){
+        try{applyEffects(new JSONObject(prefs.getString("fx","{}")));}
+        catch(JSONException ignored){}
+        reportEffects();
+    }
+    void applyEffects(JSONObject fx){
+        boolean enabled=fx.optBoolean("on");
+        JSONArray bands=fx.optJSONArray("bands");
+        if(eq!=null)try{
+            if(enabled&&bands!=null&&bands.length()==5){
+                short[] limit=eq.getBandLevelRange();
+                int count=eq.getNumberOfBands();
+                for(short i=0;i<count;i++){
+                    int fallback=CENTERS[Math.round(4f*i/Math.max(1,count-1))];
+                    int hz=0;
+                    try{hz=eq.getCenterFreq(i)/1000;}catch(RuntimeException ignored){}
+                    eq.setBandLevel(i,bandLevel(bands,hz>0?hz:fallback,limit[0],limit[1]));
+                }
+            }
+            eq.setEnabled(enabled&&bands!=null);
+        }catch(RuntimeException ignored){}
+        // The output might support just one effect. Keep failures independent.
+        if(bass!=null)try{
+            int value=Math.max(0,Math.min(1000,fx.optInt("bass")));
+            if(enabled&&value>0&&bass.getStrengthSupported())bass.setStrength((short)value);
+            bass.setEnabled(enabled&&value>0);
+        }catch(RuntimeException ignored){}
+        if(surround!=null)try{
+            int value=Math.max(0,Math.min(1000,fx.optInt("space")));
+            if(enabled&&value>0&&surround.getStrengthSupported())surround.setStrength((short)value);
+            surround.setEnabled(enabled&&value>0);
+        }catch(RuntimeException ignored){}
     }
     void releaseFx(){
         for(AudioEffect effect:new AudioEffect[]{eq,bass,surround})if(effect!=null)effect.release();
@@ -1447,7 +1529,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         
         main.removeCallbacks(reconnectLive);main.removeCallbacks(tuneTimeout);
         try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(connection);}catch(RuntimeException ignored){}
-        crossfade.release();radio.release();cancelRecovery();warmGeneration++;
+        resetClipTimer();crossfade.release();radio.release();cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
         libraryRevision++;libraryIO.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);

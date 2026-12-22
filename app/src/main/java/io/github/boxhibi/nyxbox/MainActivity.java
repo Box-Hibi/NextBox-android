@@ -625,6 +625,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         }
         Vault vault=deck.vault;
         if(code==1)event("toast","Leyendo tu música…");
+        final String pickedFor=lyricId;
         final int previewTicket=code==3?++importSequence:0;
         if(code==3){pendingBackup=null;pendingListening=null;}
         io.execute(()->{
@@ -663,7 +664,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             },300000);
                         });
                     }else{
-                        JSONObject doc=new JSONObject().put("text",content).put("id",lyricId);
+                        JSONObject doc=new JSONObject().put("text",content).put("id",pickedFor);
                         main.post(()->event(code==2?"lrc":code==5?"csv":"receivedJson",doc));
                     }
                 }

@@ -56,7 +56,7 @@ public final class VerseWidget extends AppWidgetProvider {
                     JSONObject song=d.at(d.player.getCurrentMediaItemIndex());
                     lookup=pool.submit(()->{
                         String result="";
-                        try{var hit=LyricSearch.find(song);if(hit!=null)result=hit.optString("text");}catch(Exception ignored){}
+                        try{var hit=FeaturePolicy.blocked("lyrics")?null:LyricSearch.find(song);if(hit!=null)result=hit.optString("text");}catch(Exception ignored){}
                         String text=result;
                         d.main.post(()->{if(ticket==generation){parse(text);refresh();}});
                     });
@@ -78,18 +78,24 @@ public final class VerseWidget extends AppWidgetProvider {
             if(lookup!=null)lookup.cancel(true);
             parse(msg.optString("text"));refresh();
         }
+        static final Pattern STAMP=Pattern.compile("\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?\\]");
+        static final Pattern WORD=Pattern.compile("<\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?>");
+        static final Pattern SHIFT=Pattern.compile("(?im)^\\s*\\[offset:\\s*([+-]?\\d{1,8})\\s*\\]\\s*$");
         void parse(String text){
             lines.clear();fallback="Sin letra sincronizada";
             if(text==null)return;
-            Pattern stamp=Pattern.compile("\\[(\\d+):(\\d+)(?:[.:](\\d+))?\\]");
+            text=text.replace("\uFEFF","").replace('\r','\n');
+            Matcher shift=SHIFT.matcher(text);
+            long fileOffset=0;
+            while(shift.find())fileOffset=Long.parseLong(shift.group(1));
             for(String row:text.split("\n")){
-                Matcher m=stamp.matcher(row);
-                String clean=m.replaceAll("").replaceAll("<\\d+:\\d+(?:[.:]\\d+)?>","").trim();
+                Matcher m=STAMP.matcher(row);
+                String clean=WORD.matcher(m.replaceAll("")).replaceAll("").trim();
                 m.reset();
                 while(!clean.isEmpty()&&m.find())try{
                     long ms=Long.parseLong(m.group(1))*60000+Long.parseLong(m.group(2))*1000+
                         Integer.parseInt(((m.group(3)==null?"":m.group(3))+"000").substring(0,3));
-                    lines.put(ms,clean);
+                    lines.put(ms-fileOffset,clean);
                 }catch(NumberFormatException ignored){}
             }
             if(lines.isEmpty()&&!text.trim().isEmpty())fallback=text.trim().split("\n")[0];

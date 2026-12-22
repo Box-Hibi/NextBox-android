@@ -447,9 +447,92 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 return null;
             });
             android.util.Log.i("NextboxTest","DJ Hibi exclusions and manual queue OK");
+            checkAudioVideo(app,trackForClock);
         }finally{
             ui(()->{deck.player.removeListener(trace);deck.player.pause();deck.player.clearMediaItems();return null;});
             deck.vault.forget(SECOND);
+        }
+    }
+    private void checkAudioVideo(Context app,JSONObject song)throws Exception{
+        var bands=new JSONArray("[8,4,0,-4,-8]");
+        short min=-550,max=550;
+        if(Deck.bandLevel(bands,30,min,max)!=550||Deck.bandLevel(bands,910,min,max)!=0
+                ||Deck.bandLevel(bands,18000,min,max)!=-550
+                ||Math.abs(Deck.bandLevel(bands,457,min,max)-200)>2)
+            throw new AssertionError("Frecuencias del ecualizador");
+        ui(()->{
+            var lyric=new VerseWidget.Sync(deck);
+            lyric.parse("\uFEFF[offset:+250]\r\n[00:01.00][00:03.00]<00:01.00>Mar <00:02.00>azul\n[00:04]Sol");
+            if(!"Mar azul".equals(lyric.lines.get(750L))||!lyric.lines.containsKey(2750L)||!lyric.lines.containsKey(3750L))
+                throw new AssertionError("Desfase de archivo LRC");
+            lyric.parse("[offset:-120]\n[00:01.2]Sol");
+            if(!"Sol".equals(lyric.lines.get(1320L)))throw new AssertionError("Desfase negativo LRC");
+            lyric.pool.shutdownNow();
+            String prior=deck.prefs.getString("fx","{}");
+            var settings=new JSONObject().put("bands",bands).put("bass",100).put("space",0).put("on",true);
+            deck.command("eqPreview",settings);
+            if(!deck.prefs.getString("fx","{}").equals(prior))throw new AssertionError("Vista previa de sonido persistida");
+            deck.command("eq",settings);
+            if(!new JSONObject(deck.prefs.getString("fx","{}")).getBoolean("on"))
+                throw new AssertionError("Ecualizador no guardado");
+            deck.command("eq",new JSONObject(prior));
+            return null;
+        });
+        android.util.Log.i("NextboxTest","EQ frequency mapping, preview, commit and widget LRC offsets OK");
+
+        File clip=new File(app.getCacheDir(),"check-sync.mp4");
+        try(var in=getContext().getAssets().open("check-sync.mp4")){
+            java.nio.file.Files.copy(in,clip.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        var local=new Catalog.Source(Uri.fromFile(clip).toString(),"AVC",0,"sync-local");
+        var texture=new android.graphics.SurfaceTexture(false);
+        var surface=new android.view.Surface(texture);
+        try{
+            ui(()->{
+                deck.backgroundVideo(false);
+                deck.low=false;deck.videoHeight=720;
+                deck.player.pause();
+                deck.set(new JSONArray().put(song),0,2200,false);
+                deck.player.prepare();
+                deck.screen.setVideoSurface(surface);
+                Catalog.streams.put(Catalog.key(ID,false,true)+"|split720",new Catalog.Options(Arrays.asList(local)));
+                deck.watch(ID);
+                return null;
+            });
+            until(()->deck.videoReady&&deck.screen.getVideoFormat()!=null&&deck.player.getAudioFormat()!=null
+                &&deck.player.getPlaybackState()==androidx.media3.common.Player.STATE_READY
+                &&deck.screen.getPlaybackState()==androidx.media3.common.Player.STATE_READY,"No se preparó el vídeo de prueba");
+            ui(()->{
+                long audio=deck.player.getCurrentPosition();
+                var change=new JSONObject().put("track",SECOND).put("i",100);
+                deck.command("offsetVideo",change);
+                if(deck.visualOffset!=100||Math.abs(deck.screen.getCurrentPosition()-audio-100)>15
+                        ||deck.player.getCurrentPosition()!=audio||deck.screen.getVolume()!=0f)
+                    throw new AssertionError("Sincronización fina de imagen");
+                deck.command("offsetVideo",new JSONObject().put("track",ID).put("i",500));
+                if(deck.visualOffset!=100)throw new AssertionError("Desfase obsoleto");
+                deck.toggleVideo(false);deck.watch(ID);
+                if(deck.visualOffset!=100)throw new AssertionError("Desfase no recordado");
+                deck.command("offsetVideo",new JSONObject().put("track",SECOND).put("reset",true));
+                if(deck.visualOffset!=0||deck.player.getCurrentPosition()!=audio)throw new AssertionError("Restablecer vídeo");
+                deck.play();
+                return null;
+            });
+            until(()->deck.player.isPlaying()&&deck.videoReady&&deck.player.getCurrentPosition()>2750,"No se reanudaron imagen y sonido");
+            long point=ui(()->{
+                long at=deck.player.getCurrentPosition();
+                deck.toggleVideo(false);
+                if(!deck.player.isPlaying()||!deck.current().equals(SECOND))throw new AssertionError("Corte al cerrar el vídeo");
+                return at;
+            });
+            until(()->deck.player.isPlaying()&&deck.player.getCurrentPosition()>=point+400,"Audio tras volver del vídeo");
+            android.util.Log.i("NextboxTest","Video frame, 100 ms adjustment, stale command, persistence, reset and uninterrupted audio OK");
+        }finally{
+            ui(()->{
+                deck.player.pause();deck.toggleVideo(false);deck.screen.clearVideoSurface(surface);
+                deck.backgroundVideo(true);Catalog.invalidate(ID);return null;
+            });
+            surface.release();texture.release();clip.delete();
         }
     }
     @Override public void onStart(){
@@ -460,7 +543,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         try{
             if(storage){
                 checkStorage(app);
-                report.putString("storage","OKTEST Room transactions, backup preview and library import, shuffled insertion, sleep fade, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, batch pause, unmetered hold, manual pause, network resume, radio queue restore, framework stop, one-tap resume, background playback, private listening, history acknowledgement");
+                report.putString("storage","OKTEST Room transactions, video sync, EQ, LRC widget, backup preview and library import, shuffled insertion, sleep fade, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, batch pause, unmetered hold, manual pause, network resume, radio queue restore, framework stop, one-tap resume, background playback, private listening, history acknowledgement");
                 result=Activity.RESULT_OK;return;
             }
             if(dj){

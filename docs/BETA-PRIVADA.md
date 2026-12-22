@@ -1,15 +1,25 @@
-# Nextbox 2.0.1-beta.11
+# Nextbox 2.0.1-beta.12
 
-La rama de prueba es `nextbox-beta`. El paquete conserva `io.github.boxhibi.nyxbox` y el código de versión 23. El flujo Nextbox Beta solo guarda el APK firmado como artefacto privado de GitHub Actions durante 30 días. No crea una publicación ni envía avisos a los usuarios. Guarda el APK y el código correspondiente antes de que caduque el artefacto.
+La rama de prueba es `nextbox-beta`. El paquete conserva `io.github.boxhibi.nyxbox` y el código de versión 24. El flujo Nextbox Beta solo guarda el APK firmado como artefacto privado de GitHub Actions durante 30 días. No crea una publicación ni envía avisos a los usuarios. Guarda el APK y el código correspondiente antes de que caduque el artefacto.
 
 ## Cómo probar
 
-1. Inicia sesión en GitHub con acceso al repositorio. Abre Actions → Nextbox Beta y elige una ejecución con las cuatro comprobaciones en verde. Descarga `Nextbox-beta.apk`. Instálalo sobre la beta 10 firmada. Si Android rechaza la firma, conserva la instalación y exporta primero tus datos.
+1. Inicia sesión en GitHub con acceso al repositorio. Abre Actions → Nextbox Beta y elige una ejecución con las cuatro comprobaciones en verde. Descarga `Nextbox-beta.apk`. Instálalo sobre la beta 11 firmada. Si Android rechaza la firma, conserva la instalación y exporta primero tus datos.
 2. Abre Perfil → Nextbox Replay. Prueba los años disponibles, toca un mes y vuelve a Todo el año. El resumen usa los segundos ya registrados por el reproductor en el teléfono. No reconstruye periodos anteriores al registro. La radio en directo y las sesiones privadas no suman tiempo. Compartir abre el selector de Android con el periodo, tiempo, artista principal y hasta tres títulos con artista.
 3. En Perfil → Centro legal y privacidad revisa los permisos, el aviso de la beta, los créditos y la GPL sin conexión. Marcar como leído es opcional. Solicitar revisión abre un borrador local y permite escoger la aplicación y el destinatario. El distribuidor debe proporcionar un medio de contacto a sus probadores.
 4. En modo avión comprueba la biblioteca y los archivos guardados. La beta usa el catálogo de radio incluido en el APK. Las emisoras en directo requieren conexión. Las consultas de novedades y parches a archivos privados de GitHub quedan suspendidas. Las alertas opcionales de Firebase son independientes.
 
-## Cambios para probar en la Beta 11
+## Cambios para probar en la Beta 12
+
+- **Biblioteca.** Abre una playlist y toca la lupa. Busca por canción, artista o álbum. El filtro Sin conexión muestra los elementos de tu biblioteca local y tus descargas. Para editar el orden manualmente, borra el filtro y utiliza las flechas. Puedes ordenar toda la playlist por título, artista o duración, quitar entradas con el mismo identificador y deshacer cambios. Solo Guardar orden modifica la playlist. Al cerrar se descartan los cambios pendientes. Las repeticiones intencionales se conservan cuando añades otra canción.
+- **Importar CSV.** Se admiten comas, punto y coma o tabuladores, así como campos entre comillas. Las coincidencias automáticas requieren que el título normalizado corresponda y, si la fila tiene artista, que también coincida. Toca un título para revisar opciones. El control de búsqueda en línea consulta como máximo 50 filas pendientes por lote. Para cada fila sin coincidencia puedes elegir una alternativa o volver a buscarla. El archivo conserva su orden aunque las coincidencias lleguen después. Al guardar puedes mantener canciones repetidas.
+- **Letras.** Toca la lupa, busca una frase y elige una línea sincronizada para ir a ese instante. En una letra sin tiempos puedes encontrar frases. Para ajustar una letra con tiempos, toca Aa → Sincronizar con un toque y elige la línea que suena. El ajuste se guarda por canción. Toca el valor en segundos para restablecerlo. Se interpreta también el desfase del archivo LRC en el widget. Una consulta fallida conserva el texto guardado.
+- **Vídeo.** En las opciones del videoclip puedes adelantar o retrasar la imagen en pasos de 0,1 y 0,5 segundos, o restablecerla. El ajuste se guarda para cada pareja de canción y vídeo. Si el vídeo en línea se queda cargando en primer plano, se intenta otra fuente tras 16 segundos. Si falla, se cierra el vídeo y el audio queda a cargo del reproductor principal.
+- **Sonido.** Guarda tu ecualización con el botón junto a Mezcla A o B. Toca el nombre para recuperarla. Restablecer sonido desactiva los efectos y conserva ambas mezclas. Las copias completas incluyen esas mezclas. Las bandas y los efectos disponibles dependen del teléfono y de la salida elegida.
+
+El flujo de pruebas genera un clip de color sin audio dentro del APK de instrumentación. Para repetir la prueba de almacenamiento con vídeo localmente, usa el paso de generación de `check-sync.mp4` del flujo antes de compilar las pruebas. El flujo comprueba que ese archivo quede fuera del instalador firmado.
+
+## Funciones incorporadas en la Beta 11
 
 - En el reproductor, la zona más tenue que sigue a la posición actual muestra hasta dónde se ha cargado esta canción. El contador de caché puede incluir audio de las siguientes. La barra de posición también indica el tiempo actual y la duración al lector de pantalla.
 - Abre **A continuación → Sugerencias**. Añade una recomendación después de la canción actual o al final. En aleatorio se conserva el orden de las demás canciones y crear una playlist guarda el orden que ves. Prueba también a entrar en Radio y regresar, o cerrar y volver a abrir Nextbox. La cola guarda su orden aleatorio en el teléfono. Si la red se interrumpe, la cola consulta las canciones completas de la caché que aún existan, incluso con la precarga en cero. Los fragmentos no cuentan como canciones completas. La caché es temporal y puede vaciarse. Usa Descargas para conservar música.
@@ -42,7 +52,7 @@ Los parámetros siguientes son opcionales. Esta compilación no publica valores 
 - `nextbox_min_online_version` es un número entero. El valor predeterminado es 0. Si es superior al código instalado se suspenden esas cinco funciones. No es la versión escrita con puntos.
 - `nextbox_notice` es texto breve, hasta 300 caracteres. Aparece en Perfil y Estado de servicios. No incluyas datos personales, secretos o HTML.
 
-Para una prueba controlada en la consola Firebase, abre Remote Config y revisa primero los valores existentes. Limita los valores experimentales a la versión 2.0.1-beta.11 de la app Android y conserva los valores predeterminados para el resto. Revisa los cambios antes de publicar. Ejemplo de prueba con dos funciones en pausa, `video,radio`. Para reactivarlas restablece los valores anteriores y vuelve a publicar. Verifica el resultado en Perfil → Centro legal y privacidad → Estado de servicios tras la siguiente consulta.
+Para una prueba controlada en la consola Firebase, abre Remote Config y revisa primero los valores existentes. Limita los valores experimentales a la versión 2.0.1-beta.12 de la app Android y conserva los valores predeterminados para el resto. Revisa los cambios antes de publicar. Ejemplo de prueba con dos funciones en pausa, `video,radio`. Para reactivarlas restablece los valores anteriores y vuelve a publicar. Verifica el resultado en Perfil → Centro legal y privacidad → Estado de servicios tras la siguiente consulta.
 
 Estos controles afectan a clientes compatibles que reciben la configuración. No desinstalan la aplicación, no eliminan archivos ni anulan las copias antiguas. No desconectan la búsqueda del catálogo, las portadas ni otros servicios. La disponibilidad de los proveedores sigue siendo independiente.
 

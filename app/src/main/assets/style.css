@@ -740,3 +740,58 @@ body:is(.still,.suspended) :is(.loadingRow i,.loadingRow b,.mockHero b,#cover.tu
 #sheet[data-view=sleep] .sleepCat{margin-bottom:12px}
 #sheet[data-view=sleep] .sleepCat .cat{height:clamp(68px,13vh,125px);width:auto}
 @media(max-height:560px){#sheet[data-view=sleep] .sleepCat .cat{display:none}}
+/* List editor and lyric finder keep navigation and actions outside the scrolling list. */
+#sheet[data-view=arrange],#sheet[data-view=verseFind]{display:flex;flex-direction:column;height:min(84vh,790px);overflow:hidden;padding:12px clamp(14px,4vw,22px) max(12px,env(safe-area-inset-bottom))}
+#sheet:is([data-view=arrange],[data-view=verseFind]) :is(header,.field,.choices){flex-shrink:0}
+#sheet:is([data-view=arrange],[data-view=verseFind]) .field{height:46px;margin-bottom:9px;background:#ffffff0d;border:1px solid #ffffff12}
+#arrangeRows,#verseHits{min-height:64px;flex:1;overflow-y:auto;overscroll-behavior:contain;padding-block:3px}
+.nbArrangeTools .choices{margin:0;padding-bottom:5px;gap:6px}
+.nbArrangeTools .choice,.nbVerseStatus .choice,.nbArrangeFoot .choice{min-height:42px;font-size:13px;padding-inline:14px}
+.nbArrangeCount{color:var(--sub);font-size:13px;padding:5px 0 9px;font-variant-numeric:tabular-nums}
+.nbArrangeFoot,.nbArrangeRow,.nbCsvRow,.nbVerseStatus,#matchHint,.nbFxSlots>div,.nbVideoAdjust>div{display:flex;align-items:center}
+.nbArrangeRow,.nbCsvRow{gap:2px;min-height:60px;border-top:1px solid #ffffff09}
+.nbArrangeRow .line,.nbCsvRow .line{text-align:left;min-height:56px;gap:10px}
+.nbArrangeRow .grow,.nbCsvRow .grow{overflow:hidden;min-width:0}
+.nbArrangeRow img{object-fit:cover;width:42px;height:42px;border-radius:11px;flex:none}
+.nbArrangeRow>.icon,.nbArrangeRow>i,.nbCsvRow>.icon{flex:none;width:44px;height:46px;color:var(--sub)}
+.nbArrangeRow strong,.nbCsvRow strong{font-size:15px}
+.nbArrangeFoot{border-top:1px solid #ffffff14;justify-content:flex-end;gap:9px;padding-top:11px;flex-wrap:wrap}
+.nbArrangeFoot:empty{display:none}
+.nbArrangeFoot .choice{margin-right:auto;white-space:normal;text-align:left}
+.nbCsvIndex{color:var(--sub);font-size:12px;min-width:20px;font-variant-numeric:tabular-nums}
+.nbCsvRow .line>svg{flex:none;color:var(--accent)}
+.nbCsvRow .missing small,.nbCsvRow .missing svg{color:#ffbf83}
+.nbCsvSave{margin:14px 0}
+.nbVerseStatus{justify-content:space-between;padding-bottom:7px;gap:7px}
+.nbVerseHit{display:flex;width:100%;min-height:50px;padding:13px 2px;align-items:baseline;gap:16px;text-align:left;border-top:1px solid #ffffff12;font-size:16px;line-height:1.4}
+.nbVerseHit b{color:var(--accent);font-variant-numeric:tabular-nums;font-size:13px;min-width:40px}
+.nbVerseHit span,.nbVerseHit small{display:block;white-space:normal;overflow-wrap:anywhere}
+.nbVerseHit small{margin-top:4px;color:var(--sub)}
+#matchHint:not([hidden]){gap:10px;justify-content:space-between;background:#15151dcc;border-radius:16px;padding:4px 6px 4px 16px;margin-top:8px;font-size:14px;line-height:1.4}
+#matchHint[hidden],.lyricOptions [hidden]{display:none!important}
+#sheet[data-view=lyrics] .songHead{min-width:0}
+#sheet[data-view=lyrics] .songHead .grow{overflow:hidden}
+#sheet[data-view=lyrics] header .icon{height:44px;width:44px}
+.nbVideoAdjust{padding:14px;background:#ffffff0a;border-radius:20px;text-align:center}
+.nbVideoAdjust>strong{display:block;font-size:31px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--accent)}
+.nbVideoAdjust>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-block:13px}
+.nbVideoAdjust .choice{padding:10px 3px;min-height:44px;justify-content:center;gap:6px;font-size:13px}
+.nbVideoAdjust>.choice{margin:auto;padding-inline:16px}
+.nbVideoAdjust .sub{line-height:1.4;font-size:13px;margin:12px 0 2px;text-align:center}
+.nbFxSlots{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.nbFxSlots>div{min-width:0;border-radius:18px;background:#ffffff0e;flex-wrap:wrap;padding:5px 5px 13px 12px}
+.nbFxSlots .nbRecall{flex:1;min-height:46px;font-weight:650;font-size:14px;gap:7px;white-space:nowrap}
+.nbFxSlots .nbRecall svg{color:var(--accent)}
+.nbFxSlots .icon{height:44px;width:42px}
+.nbFxSlots small{flex:1 0 100%;font-size:12px;white-space:normal;margin:0;line-height:1.4}
+#sheet button:focus-visible,#sheet input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:365px){
+ .nbFxSlots{grid-template-columns:1fr}
+ .nbVideoAdjust>div{grid-template-columns:repeat(2,1fr)}
+ .nbArrangeFoot{gap:4px}
+ .nbArrangeFoot .primary{font-size:13px;padding:9px 12px}
+}
+@media(max-height:490px){
+ #sheet[data-view=arrange],#sheet[data-view=verseFind]{max-height:96vh;height:96vh;overflow:auto}
+ #arrangeRows,#verseHits{flex:1 0 150px}
+}
