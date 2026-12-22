@@ -7,7 +7,8 @@ permissions:
   actions: read
 concurrency:
   group: nextbox-beta-${{ startsWith(github.event.head_commit.message, 'test(ui):') }}
-  cancel-in-progress: false
+  # Only the newest commit per private beta or interface run needs a build.
+  cancel-in-progress: true
 jobs:
   build:
     if: "!startsWith(github.event.head_commit.message, 'test(ui):') && github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'"
@@ -161,7 +162,6 @@ jobs:
           name: Nextbox-beta.apk
           skip-decompress: true
       - uses: actions/download-artifact@v8
-        if: needs.sign.outputs.code == '22'
         with:
           name: Nextbox-beta.apk
           skip-decompress: true
@@ -175,6 +175,7 @@ jobs:
       - name: Verify previous package
         run: |
           test -s previous/Nextbox-beta.apk
+          test -s Nextbox-beta.apk
           unzip -p Nextbox-beta.apk assets/LICENSE | grep 'Version 3, 29 June 2007'
           unzip -t Nextbox-beta.apk assets/storage.js assets/world.html assets/catalog.json assets/LICENSE assets/CREDITOS.md
       - name: Android emulator
@@ -212,7 +213,8 @@ jobs:
           adb install previous/Nextbox-beta.apk
           adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.10'
           adb install -r Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.11'
+          adb shell dumpsys package "$pkg" | grep -F 'versionName=${{ needs.sign.outputs.version }}'
+          adb shell dumpsys package "$pkg" | grep -F 'versionCode=${{ needs.sign.outputs.code }} '
           adb shell dumpsys package "$pkg" | grep versionName
           adb shell am start -W -n "$pkg/.MainActivity"
           sleep 8
