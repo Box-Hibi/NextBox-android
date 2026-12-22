@@ -963,6 +963,21 @@ const assert = require('node:assert/strict');
       return [ids,older,flowSession===null,flowTracks('skipped').some(t=>t.title==='b'),flowTracks('vault')[0]?.title]
     }),[['a','d'],true,true,true,'a']);
     console.log('OKTEST Flow offline, skips, history, manual edits and Replay year boundary');
+    assert.deepEqual(await value(()=>{
+      const a=library[0];a.title="Piano instrumental";
+      const daily=flowTracks('daily').map(t=>t.id).join();
+      const repeat=daily===flowTracks('daily').map(t=>t.id).join();
+      const p={name:'Estudio',tracks:[a],folder:'Campus',pinned:true};
+      db.lists=[p];db.trash=[];db.amoled=true;db.highContrast=true;apply();
+      if(!changeTrash([],[p]))throw Error('papelera');
+      binPanel();commands.restoreList('0');
+      commands.djMood('soft');const mood=hibiContext().mood;
+      commands.export();
+      return [clockDelay('00:10',new Date(2026,4,2,23,55)),clockDelay('24:60'),repeat,flowTracks('focus')[0]?.title,db.lists[0]?.folder,db.trash.length,mood,document.body.classList.contains('amoled')];
+    }),[900000,0,true,'Piano instrumental','Campus',0,'soft',true]);
+    const saved14=JSON.parse((await last())[1].data).data;
+    assert.ok(saved14.lists[0].pinned&&saved14.amoled&&saved14.highContrast&&saved14.hibiMood==='soft');
+    console.log('OKTEST clock, Flow daily, focus, folders, recovery, Hibi and backup');
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
   } finally { await browser.close(); }

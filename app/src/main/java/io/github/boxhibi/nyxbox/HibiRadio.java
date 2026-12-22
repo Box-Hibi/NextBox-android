@@ -40,6 +40,7 @@ final class HibiRadio implements Player.Listener {
         if(!active)return;
         try{for(String key:new String[]{"speaker","mood","breaks","less","musicOnly","djLang"})if(settings.has(key))prefs.put(key,settings.get(key));}
         catch(Exception ignored){}
+        if(settings.has("mood")){ready=null;preparedId="";}
         if(settings.has("hidden")){
             hidden.clear();hidden.addAll(Hibi.ids(settings,"hidden"));
             pool.removeIf(track->hidden.contains(track.optString("id")));
@@ -66,7 +67,7 @@ final class HibiRadio implements Player.Listener {
         stop();
         prefs=new JSONObject();
         for(String key:new String[]{"name","speaker","mood","breaks","less","musicOnly","djLang","online","provider","reason"})if(args.has(key))prefs.put(key,args.get(key));
-        prefs.put("mood","up").put("speaker","pulso");
+        prefs.put("mood",prefs.optString("mood","up")).put("speaker","pulso");
         first=true;explicit=request;played=0;
         turn=deck.getSharedPreferences("hibi",0).getInt("radioTurn",0);
         JSONArray cues=args.optJSONArray("cues");
@@ -198,7 +199,7 @@ final class HibiRadio implements Player.Listener {
             JSONObject song=deck.at(player().getCurrentMediaItemIndex());
             JSONObject cue=context.getOrDefault(deck.current(),new JSONObject());
             String by=song.optString("artist"),title=Titles.compact(song.optString("title"),by);
-            String mood="up";
+            String mood=prefs.optString("mood","up");
             HibiVoice line=first?HibiVoice.introduce(prefs.optString("name"),mood,explicit?"request":cue.optString("reason",prefs.optString("reason")),Calendar.getInstance().get(Calendar.HOUR_OF_DAY),turn,title,by,cue.optString("previous"),!explicit):
                 HibiVoice.onAir(title,by,mood,turn,false);
             String group=first?(explicit?"request":"start"):"next";
@@ -220,7 +221,7 @@ final class HibiRadio implements Player.Listener {
             if(id.equals(preparedId))return;
             preparedId=id;ready=null;
             int stamp=block;
-            HibiVoice line=HibiVoice.onAir(song.optString("title"),song.optString("artist"),"up",turn,false);
+            HibiVoice line=HibiVoice.onAir(song.optString("title"),song.optString("artist"),prefs.optString("mood","up"),turn,false);
             prepare.execute(()->{
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 try{
@@ -335,7 +336,13 @@ final class HibiRadio implements Player.Listener {
                                 deck.main.postDelayed(()->{
                                     if(ticket!=generation)return;
                                     if(!canSpeak(ticket,midway)){silence();return;}
-                                    try{v.start();caption=chosen.caption;emit();}
+                                    try{
+                                        v.start();
+                                        try{
+                                            float pace=switch(prefs.optString("mood","up")){case "soft"->.91f;case "natural"->.96f;default->1f;};
+                                            if(pace!=1f)v.setPlaybackParams(v.getPlaybackParams().setSpeed(pace).setPitch(1f));
+                                        }catch(RuntimeException ignored){}
+                                        caption=chosen.caption;emit();}
                                     catch(RuntimeException failed){silence();}
                                 },300);
                                 

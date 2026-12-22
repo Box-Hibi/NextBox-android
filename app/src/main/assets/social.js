@@ -121,11 +121,13 @@ function micOptions(){
 }
 function hibiPanel(){
  show('dj','DJ Hibi',`<div class="djCard"><div class="djLead"><div class="djAvatar">${pulseCat()}</div><div>
-  <small class="air">PULSO</small><h2>${tr('Enérgica','Energetic')}</h2>
+  <small class="air">PULSO</small><h2>${db.hibiMood==='soft'?tr('Tranquila','Calm'):db.hibiMood==='natural'?tr('Natural','Natural'):tr('Enérgica','Energetic')}</h2>
   <p id="previewStatus">${tr('32 locuciones listas por idioma','32 ready-to-play clips per language')}</p></div></div>
   <div class="buttons">${primary('dj','play',tr('Ir a la radio','Open radio'))+B('djPreview',tr('Probar voz','Preview'),'djPreview')}</div></div>
   <h3>${tr('Idioma de Hibi y del dictado','Hibi and dictation language')}</h3>${languageOptions('djLanguage',language())}
   <div class="buttons">${B('volumePanel',tr('Mezcla de voz','Voice mix'),'choice')+(air?B('skipSpeech',tr('Omitir locución','Skip speech'),'choice'):'')}</div>
+ <h3>${tr('Ritmo de la voz','Voice pace')}</h3>
+ <div class="choices">${[['soft','Tranquila'],['natural','Natural'],['up','Enérgica']].map(([k,v])=>choice('djMood',v,k,db.hibiMood===k)).join('')}</div>
  <h3>${tr('Frecuencia de voz','Voice frequency')}</h3>
   <div class="choices">${B('djFrequency','Normal','choice'+(!db.hibiMusicOnly&&!db.hibiLess?' active':''),'normal')+B('djFrequency',tr('Hablar menos','Talk less'),'choice'+(db.hibiLess&&!db.hibiMusicOnly?' active':''),'less')+B('djFrequency',tr('Solo música','Music only'),'choice'+(db.hibiMusicOnly?' active':''),'music')}</div>
   ${db.hibiMusicOnly?'<p class="sub">'+tr('Hibi sigue mezclando, sin locuciones.','Hibi keeps mixing without speaking.')+'</p>':db.hibiLess?'<p class="sub">'+tr('Saludo y una presentación cada cuatro canciones, sin interrupciones.','Greeting and one intro every four tracks, no interruptions.')+'</p>':B('djBreaks',tr('Hablar durante la canción','Speak during songs')+'<span></span>','breakSwitch').replace('<button ','<button role="switch" aria-checked="'+(db.hibiBreaks!==false)+'" ')}
@@ -137,7 +139,7 @@ function languagePanel(){
 }
 function leaveHibi(){send('leaveHibi')}
 function hibiContext(t,segue=false){
- const prefs={name:db.name||'',speaker:'pulso',less:!!db.hibiLess,musicOnly:!!db.hibiMusicOnly,breaks:db.hibiBreaks!==false,mood:'up',comment:'radio',djLang:language()};
+ const prefs={name:db.name||'',speaker:'pulso',less:!!db.hibiLess,musicOnly:!!db.hibiMusicOnly,breaks:db.hibiBreaks!==false,mood:db.hibiMood,comment:'radio',djLang:language()};
  if(!t)return prefs;
  const other=t.artist&&db.history.find(h=>h.artist===t.artist&&h.id!==t.id&&h.title!==t.title);
  const recent=db.history.some(h=>h.id===t.id);
@@ -255,6 +257,7 @@ const socialActions={
  skipSpeech(){send("skipSpeech");close()},
  djCancel(){starting=false;send('cancelHibi')},
  radioSave:()=>download([current()]),
+ djMood(mode){if(['soft','natural','up'].includes(mode)&&commitField('hibiMood',mode)){send('hibiSettings',hibiContext());hibiPanel()}},
  djFrequency(mode){const old=[db.hibiLess,db.hibiMusicOnly];db.hibiLess=mode==='less';db.hibiMusicOnly=mode==='music';if(!save()){[db.hibiLess,db.hibiMusicOnly]=old;return}send('hibiSettings',hibiContext());hibiPanel()},
  djBreaks(){db.hibiBreaks=db.hibiBreaks===false;save();$('[data-do=djBreaks]').setAttribute('aria-checked',String(db.hibiBreaks));if(air)send('hibiSettings',hibiContext())},
  djMic:()=>send('listenHibi',{djLang:language(),androidVoice:!!db.androidVoice}),

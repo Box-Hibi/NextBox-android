@@ -772,6 +772,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             prefs.edit().putInt("idx",Math.max(0,idx)).putLong("ms",pos).apply();
         }
         if(tracks.isEmpty()) return;
+        flowQueue=null;
         if(world)endWorldPlayback();
         if(radio.active)radio.stop();
         error="";cancelRecovery();
@@ -967,7 +968,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     JSONObject state(int seen) throws Exception {
         if(world)return new JSONObject().put("offlineWait",liveWaiting).put("live",true).put("station",station).put("stationKey",stationKey).put("rev",rev)
             .put("playing",player.isPlaying()).put("waiting",player.getPlayWhenReady()&&!player.isPlaying()&&error.isEmpty()).put("error",error);
-        JSONObject o=new JSONObject().put("nativeListening",true).put("cacheMB",disk.limit()).put("keepPast",disk.past).put("cacheBytes",disk.used()).put("mix",mix.state()).put("onAir",radio.onAir()).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
+        JSONObject o=new JSONObject().put("nativeListening",true).put("flowRunning",flowQueue!=null&&flowQueue.equals(queueIds())).put("cacheMB",disk.limit()).put("keepPast",disk.past).put("cacheBytes",disk.used()).put("mix",mix.state()).put("onAir",radio.onAir()).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
             .put("ms",player.getCurrentPosition()).put("dur",Math.max(0,player.getDuration()))
             .put("playing",player.isPlaying()).put("waiting",recovering || player.getPlaybackState()==Player.STATE_BUFFERING)
             .put("play",player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)
@@ -993,7 +994,35 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(showing()) try{ui.event("state",state(rev));}catch(Exception ignored){}
         NowWidget.refresh(this,player);bubble.refresh();verses.refresh();
     }
+    private List<String> flowQueue;
+    private List<String> queueIds(){
+        List<String> ids=new ArrayList<>();
+        for(int k=0;k<player.getMediaItemCount();k++)ids.add(player.getMediaItemAt(k).mediaId);
+        return ids;
+    }
+    void continueBackgroundFlow(){
+        if(flowQueue==null)return;
+        if(world||radio.active||player.getShuffleModeEnabled()||player.getRepeatMode()!=Player.REPEAT_MODE_OFF||!flowQueue.equals(queueIds())){
+            flowQueue=null;return;
+        }
+        int i=player.getCurrentMediaItemIndex(),n=flowQueue.size();
+        if(i<0||n<4||n-i>3)return;
+        List<MediaItem> next=new ArrayList<>();
+        Set<String> excluded=new HashSet<>(flowQueue.subList(Math.max(0,i-2),n));
+        for(int k=0;k<i&&next.size()<18;k++){
+            MediaItem track=player.getMediaItemAt(k);
+            if(excluded.add(track.mediaId))next.add(track);
+        }
+        if(next.isEmpty())return;
+        Collections.shuffle(next);
+        player.addMediaItems(next);
+        if(i>5)player.removeMediaItems(0,i-5);
+        flowQueue=queueIds();
+    }
     @Override public void onEvents(Player p,Player.Events events){
+        if(flowQueue!=null&&events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_IS_PLAYING_CHANGED)){
+            main.post(()->{if(!showing()&&player.isPlaying())continueBackgroundFlow();});
+        }
         if(!events.contains(Player.EVENT_IS_PLAYING_CHANGED)&&events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,
                 Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,Player.EVENT_PLAYBACK_STATE_CHANGED))
             trackListening(!player.isPlaying());
@@ -1157,6 +1186,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     void command(String cmd,JSONObject arg) throws Exception {
         if(world&&Arrays.asList("enqueue","remove","move","clear","skip","clip","video","shuffle","repeat","seek").contains(cmd))leaveWorld();
+        if(flowQueue!=null&&Arrays.asList("clear","shuffle","repeat","enqueue","move","remove","live","hibiRadio","endFlow").contains(cmd))flowQueue=null;
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
         switch(cmd){
             case "privateListening" -> setPrivate(arg.optBoolean("enabled"));
@@ -1165,7 +1195,11 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             case "warmCount" -> {warmCount=Math.max(0,Math.min(5,j));prefs.edit().putInt("warmCount",warmCount).apply();scheduleWarm();}
             case "skipSpeech" -> radio.silence();
             case "verseMode" -> verses.mode();
-            case "start" -> set(arg.getJSONArray("queue"),j,Math.max(0,arg.optLong("resume")),true,arg.optBoolean("video"));
+            case "start" -> {
+                set(arg.getJSONArray("queue"),j,Math.max(0,arg.optLong("resume")),true,arg.optBoolean("video"));
+                if(arg.optBoolean("continuous"))flowQueue=queueIds();
+            }
+            case "endFlow" -> flowQueue=null;
             case "toggle" -> {if(player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)player.pause();else play();}
             case "next" -> {if(player.hasNextMediaItem())player.seekToNextMediaItem();else if(n>0)player.seekToDefaultPosition(0);play();}
             case "prev" -> {if(player.getCurrentPosition()>3500 || !player.hasPreviousMediaItem())player.seekTo(0);else player.seekToPreviousMediaItem();play();}
@@ -1181,6 +1215,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 if(!more.isEmpty()){
                     player.addMediaItems(more);
                     if(i>5)player.removeMediaItems(0,i-5);
+                    if(flowQueue!=null)flowQueue=queueIds();
                 }
             }
             case "relatedTail" -> {
@@ -1243,7 +1278,8 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 }
                 if(arg.has("extend")){
                     if(sleepRemaining()>0)armSleep(Math.min(180*60000L,sleepRemaining()+300000L),false);
-                }else if(arg.has("i"))armSleep(Math.min(180,Math.max(0,j))*60000L,j<0);
+                }else if(arg.has("delayMs"))armSleep(Math.max(1000L,Math.min(25*3600000L,arg.getLong("delayMs"))),false);
+                else if(arg.has("i"))armSleep(Math.min(180,Math.max(0,j))*60000L,j<0);
                 else refreshSleep();
             }
             case "eq","eqPreview" -> {

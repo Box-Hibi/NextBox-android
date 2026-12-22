@@ -248,7 +248,13 @@ final class HibiVoice {
             intro=p(LINES[i][0],LINES[i][1]);
         }else{
             Part selection=song.present()?song:by;
-            intro=switch(turn%10){
+            intro=switch(turn%16){
+                case 10->p("Una pausa para respirar. Va ","ˈuna pˈawsa paɾa respɪɾˈaɾ. ba ").then(selection);
+                case 11->p("Me quedo contigo. Seguimos con ","me kˈeðo kontˈiɣo. seɣˈimos kon ").then(selection);
+                case 12->p("Te guardé esta. Se llama ","te ɣwaɾðˈe ˈesta. se ʝˈama ").then(selection);
+                case 13->p("Un giro en la mezcla. Suena ","un xˈiɾo en la mˈeskla. swˈena ").then(selection);
+                case 14->p("Esta va para ti. ","ˈesta βa paɾa tˈi. ").then(selection);
+                case 15->p("Qué gusto seguir aquí. Va ","kˈe ɣˈusto seɣˈiɾ akˈi. βa ").then(selection);
                 case 6->p("A ver si reconoces esta. ","a βˈeɾ si rekonˈoses ˈesta. ").then(selection);
                 case 7->p("Si le subes un poquito, mejor. ","si le sˈuβes un pokˈito, mexˈoɾ. ").then(selection);
                 case 8->p("Quédate conmigo. Se viene ","kˈeðate konmˈiɣo. se βjˈene ").then(selection);
@@ -261,7 +267,7 @@ final class HibiVoice {
                 case 4->p("Escucha cómo empieza ","eskˈutʃa kˈomo empjˈesa ").then(selection);
                 default->p("Va ","bˈa ").then(selection);
             };
-            if(turn%3==0&&turn%10!=1&&song.present()&&by.present()&&!song.text.equalsIgnoreCase(by.text))
+            if(turn%3==0&&turn%16!=1&&song.present()&&by.present()&&!song.text.equalsIgnoreCase(by.text))
                 intro=intro.then(p(", de ",", de ")).then(by);
             intro=intro.then(STOP);
         }

@@ -438,6 +438,17 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 deck.command("flowMore",extend);
                 if(deck.player.getMediaItemCount()!=2)throw new AssertionError("Flow stale queue");
                 android.util.Log.i("NextboxTest","Flow append and stale queue OK");
+                JSONArray mix14=new JSONArray();
+                for(int j14=0;j14<10;j14++)mix14.put(new JSONObject(trackForClock.toString()).put("id","content://test/mix"+j14));
+                deck.command("start",new JSONObject().put("queue",mix14).put("continuous",true).put("i",8));
+                deck.player.pause();
+                deck.continueBackgroundFlow();
+                if(deck.player.getCurrentMediaItemIndex()!=5||deck.player.getMediaItemCount()!=13||!deck.current().equals("content://test/mix8"))throw new AssertionError("Flow background");
+                deck.command("endFlow",new JSONObject());
+                deck.command("sleep",new JSONObject().put("delayMs",36000000L));
+                if(deck.state(-1).getLong("sleep")<System.currentTimeMillis()+35000000L)throw new AssertionError("Clock timer");
+                deck.command("sleep",new JSONObject().put("i",0));
+                android.util.Log.i("NextboxTest","Flow background window and clock OK");
                 // No remote catalog or speech synthesis is needed for this filter test.
                 deck.set(new JSONArray().put(trackForClock),0,0,false);
                 var hidden=new JSONObject(trackForClock.toString()).put("id","content://test/hidden").put("title","Oculta");
