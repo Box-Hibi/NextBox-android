@@ -13,8 +13,8 @@ android {
         manifestPlaceholders = [nyxLabel: 'Nextbox']
         if (preview && !project.hasProperty('nyxProduction')) applicationIdSuffix = '.preview.nextbox'
         buildConfigField 'boolean', 'PRIVATE_CHANNEL', 'true'
-        versionCode 24
-        versionName "2.0.1-beta.12"
+        versionCode 25
+        versionName "2.1.0-beta.13"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')

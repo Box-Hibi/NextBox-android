@@ -795,3 +795,6 @@ body:is(.still,.suspended) :is(.loadingRow i,.loadingRow b,.mockHero b,#cover.tu
  #sheet[data-view=arrange],#sheet[data-view=verseFind]{max-height:96vh;height:96vh;overflow:auto}
  #arrangeRows,#verseHits{flex:1 0 150px}
 }
+.flowEntry{display:flex;align-items:center;gap:14px;margin:16px auto;width:calc(100% - 36px);padding:18px;border:1px solid #ffffff24;border-radius:22px;background:radial-gradient(ellipse at 95% 120%,#087d89,transparent 62%),linear-gradient(115deg,#562ca8,#222151 70%);color:white;text-align:left}
+.flowEntry strong,.flowEntry small{display:block}.flowEntry strong{font-size:18px;letter-spacing:-.5px}.flowEntry small{font-size:12px;color:#eeebff;margin-top:4px}.flowEntry svg{flex-shrink:0}
+.flowPreview .line{padding:6px 0;gap:12px}.flowPreview img{width:44px;height:44px;border-radius:10px;object-fit:cover}.flowPreview{margin-bottom:14px}.flowPreview .grow>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

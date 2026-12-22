@@ -98,6 +98,16 @@ jobs:
         run: |
           gradle -PnyxPreview -PnyxProduction :app:assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned.apk
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from collections import Counter
+          with ZipFile("unsigned.apk") as apk:
+              groups=Counter()
+              for entry in apk.infolist():
+                  groups['/'.join(entry.filename.split('/')[:2]) if entry.filename.startswith(('lib/','assets/')) else entry.filename.split('/')[0]]+=entry.compress_size
+              for name,size in groups.most_common(12):
+                  print("APK_SIZE",name,size)
+          PY
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging unsigned.apk | grep "^package: name='io.github.boxhibi.nyxbox'"
       - uses: actions/upload-artifact@v4
         with:
@@ -170,7 +180,7 @@ jobs:
           name: Nextbox-beta.apk
           skip-decompress: true
           github-token: ${{ github.token }}
-          run-id: 50938658616
+          run-id: 50942290197
           path: previous
       - uses: actions/download-artifact@v4
         with:
@@ -217,7 +227,7 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous/Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.11'
+          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.1-beta.12'
           adb install -r Nextbox-beta.apk
           adb shell dumpsys package "$pkg" | grep -F 'versionName=${{ needs.sign.outputs.version }}'
           adb shell dumpsys package "$pkg" | grep -F 'versionCode=${{ needs.sign.outputs.code }} '

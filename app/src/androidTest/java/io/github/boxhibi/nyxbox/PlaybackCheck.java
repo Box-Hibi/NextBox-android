@@ -430,6 +430,14 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             ui(()->{deck.player.setShuffleModeEnabled(false);return null;});
             android.util.Log.i("NextboxTest","Shuffle insertion, end, Radio handoff and Room order OK");
             ui(()->{
+                deck.set(new JSONArray().put(trackForClock),0,0,false);
+                deck.player.setRepeatMode(0);
+                JSONObject extend=new JSONObject().put("i",0).put("expected",new JSONArray().put(deck.player.getMediaItemAt(0).mediaId))
+                    .put("tracks",new JSONArray().put(new JSONObject(trackForClock.toString()).put("id","content://test/flow")));
+                deck.command("flowMore",extend);
+                deck.command("flowMore",extend);
+                if(deck.player.getMediaItemCount()!=2)throw new AssertionError("Flow stale queue");
+                android.util.Log.i("NextboxTest","Flow append and stale queue OK");
                 // No remote catalog or speech synthesis is needed for this filter test.
                 deck.set(new JSONArray().put(trackForClock),0,0,false);
                 var hidden=new JSONObject(trackForClock.toString()).put("id","content://test/hidden").put("title","Oculta");

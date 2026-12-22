@@ -109,6 +109,18 @@ final class HibiVoice {
             case "jhayco"->"ʝˈaiko";
             case "julio jaramillo"->"xˈuljo xaɾamˈiʝo";
             case "maná"->"manˈa";
+            case "yoasobi"->"ʝoasˈobi";
+            case "lisa"->"lˈisa";
+            case "ado"->"ˈaðo";
+            case "one ok rock"->"wˈan ok ɾˈok";
+            case "kenshi yonezu"->"kˈenʃi ʝonˈesu";
+            case "aimer"->"emˈe";
+            case "radwimps"->"ɾˈadwimps";
+            case "stray kids"->"stɾˈei kˈids";
+            case "fuerza regida"->"fwˈeɾsa rexˈiða";
+            case "morat"->"moɾˈat";
+            case "sin bandera"->"sim bandˈeɾa";
+            case "reik"->"ɾˈeik";
             case "coldplay"->"kˈouldplei";
             case "lady gaga"->"lˈeidi ɡˈaɡa";
             default->"";

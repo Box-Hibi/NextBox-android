@@ -10,6 +10,7 @@ import java.util.Locale;
 final class CoverStore {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private Future<?> task;
+    private final android.util.LruCache<String,Bitmap> recent=new android.util.LruCache<>(8);
     private String active="";
     private long retryAt;
     String tint="";
@@ -29,7 +30,7 @@ final class CoverStore {
         if(url==null)return;
         task=io.submit(()->{
             try{
-                Bitmap image=read(url);
+                Bitmap image=thumbnail(url);
                 if(image==null)return;
                 String shade=accent(image);
                 File cache=new File(deck.getCacheDir(),"widget.jpg");
@@ -42,6 +43,14 @@ final class CoverStore {
                 });
             }catch(Exception ignored){}
         });
+    }
+    private Bitmap thumbnail(Uri uri)throws Exception{
+        String key=uri.toString();
+        Bitmap found=recent.get(key);
+        if(found!=null&&!found.isRecycled())return found;
+        Bitmap result=read(uri);
+        if(result!=null)recent.put(key,result);
+        return result;
     }
     private Bitmap read(Uri uri)throws Exception{
         HttpURLConnection c=null;

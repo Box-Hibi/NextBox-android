@@ -1171,6 +1171,18 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             case "prev" -> {if(player.getCurrentPosition()>3500 || !player.hasPreviousMediaItem())player.seekTo(0);else player.seekToPreviousMediaItem();play();}
             case "seek" -> player.seekTo(Math.max(0,arg.getLong("ms")));
             case "skip" -> {if(j>=0 && j<n){player.seekToDefaultPosition(j);play();}}
+            case "flowMore" -> {
+                JSONArray old=arg.getJSONArray("expected"),tail=arg.getJSONArray("tracks");
+                if(world||radio.active||i!=j||i<0||n-i>3||n!=old.length()||tail.length()>24||
+                    player.getShuffleModeEnabled()||player.getRepeatMode()!=Player.REPEAT_MODE_OFF)return;
+                for(int k=0;k<n;k++)if(!old.getString(k).equals(player.getMediaItemAt(k).mediaId))return;
+                List<MediaItem> more=new ArrayList<>();
+                for(int k=0;k<tail.length();k++)more.add(item(tail.getJSONObject(k),false));
+                if(!more.isEmpty()){
+                    player.addMediaItems(more);
+                    if(i>5)player.removeMediaItems(0,i-5);
+                }
+            }
             case "relatedTail" -> {
                 JSONArray old=arg.getJSONArray("expected"),tail=arg.getJSONArray("tracks");
                 if(world||radio.active||i!=0||old.length()!=n||n==0||player.getShuffleModeEnabled())return;

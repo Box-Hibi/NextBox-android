@@ -952,6 +952,17 @@ const assert = require('node:assert/strict');
     await value(()=>commands.export());
     assert.equal(JSON.parse((await last())[1].data).data.fxMemory[1].bands[0],-2);
     console.log('OKTEST video fine controls, stale track, output, EQ slots, independent copies and backup');
+    assert.deepEqual(await value(()=>{
+      const make=id=>({id:'content://'+id,kind:'song',artist:'Artista '+id,title:id});
+      library=['a','b','c','d'].map(make);db.skips={'content://b':1};db.hiddenTracks=['content://c'];
+      db.history=[];db.likes=[];db.lists=[];stats={'2025-12':{x:{...make('a'),seconds:120}}};
+      flowPanel('offline');
+      const ids=flowDraft.tracks.map(t=>t.title).sort();
+      const older=replayTrend('2026','2026-01',180).includes('+');
+      commands.playFlow();queue=flowDraft.tracks.slice();queue.reverse();state.idx=0;state.play=true;growFlow();
+      return [ids,older,flowSession===null,flowTracks('skipped').some(t=>t.title==='b'),flowTracks('vault')[0]?.title]
+    }),[['a','d'],true,true,true,'a']);
+    console.log('OKTEST Flow offline, skips, history, manual edits and Replay year boundary');
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
   } finally { await browser.close(); }
