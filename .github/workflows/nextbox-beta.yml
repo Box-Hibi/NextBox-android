@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   cleanup-temporary:
-    if: github.repository == 'Box-Hibi/NyxBox' && github.ref == 'refs/heads/nextbox-beta' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.event.head_commit.message == 'test(ui): limpiar 16 temporales de Nextbox'
+    if: >-
+      github.repository == 'Box-Hibi/NyxBox' && github.ref == 'refs/heads/nextbox-beta' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.event.head_commit.message == 'test(ui): limpiar 16 temporales de Nextbox'
     runs-on: ubuntu-latest
     permissions:
       actions: write
