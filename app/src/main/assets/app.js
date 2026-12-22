@@ -363,7 +363,7 @@ function flowTracks(mode,exclude=[]){
  const hidden=new Set(db.hiddenTracks||[]),past=new Set(db.history.map(t=>t.id));
  const known=new Set([...past,...db.likes.map(t=>t.id),...Object.keys(db.finished||{})]);
  const local=mode==='offline'||navigator.onLine===false;
- const pool=uniq(songs(local?library:[...feedTracks(),...db.history,...all(),...popular()]));
+ const pool=uniq(songs(local?library:[...popular(),...db.history,...feedTracks(),...all(),...library]));
  const omit=new Set(exclude.map(tasteId));
  const eligible=pool.filter(t=>real(t)&&!hidden.has(t.id)&&!omit.has(tasteId(t)));
  if(mode==='skipped')return eligible.filter(t=>db.skips?.[t.id]>0).sort((a,b)=>db.skips[b.id]-db.skips[a.id]).slice(0,60);
