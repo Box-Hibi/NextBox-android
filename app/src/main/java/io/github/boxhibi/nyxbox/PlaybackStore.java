@@ -100,7 +100,36 @@ public abstract class PlaybackStore extends RoomDatabase {
         rows().clear(name);
         for(int i=0;i<data.size();i++)rows().put(row(name,Integer.toString(i),i,data.get(i)));
     }
-    void replace(String name,List<String> data){
-        runInTransaction(()->replaceRows(name,data));
+    // Store the permutation separately so tracks, including intentional duplicates,
+    // keep their original indexes. Old queue rows remain readable without migration.
+    int[] readOrder(int size){
+        List<Row> saved=rows().list("queueOrder");
+        if(saved.size()!=1||size==0)return new int[0];
+        try{
+            JSONArray order=new JSONArray(saved.get(0).body);
+            if(order.length()!=size)return new int[0];
+            boolean[] seen=new boolean[size];
+            int[] result=new int[size];
+            for(int i=0;i<size;i++){
+                int n=order.getInt(i);
+                if(n<0||n>=size||seen[n])return new int[0];
+                seen[n]=true;result[i]=n;
+            }
+            return result;
+        }catch(JSONException invalid){return new int[0];}
+    }
+    void replace(String name,List<String> data){replace(name,data,new int[0]);}
+    void replace(String name,List<String> data,int[] order){
+        runInTransaction(()->{
+            replaceRows(name,data);
+            if("queue".equals(name)){
+                rows().clear("queueOrder");
+                if(order.length>0&&order.length==data.size()){
+                    JSONArray encoded=new JSONArray();
+                    for(int pos:order)encoded.put(pos);
+                    rows().put(row("queueOrder","shuffle",0,encoded.toString()));
+                }
+            }
+        });
     }
 }

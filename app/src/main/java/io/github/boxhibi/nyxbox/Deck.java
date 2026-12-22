@@ -181,25 +181,54 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     boolean privateListening;
     private boolean loaded,queueTouched;
     private List<String> savedQueue=Collections.emptyList();
+    private int[] savedOrder=new int[0];
+    private int[] shuffleOrder(){
+        Timeline tl=player.getCurrentTimeline();
+        if(!player.getShuffleModeEnabled()||tl.isEmpty())return new int[0];
+        int[] order=new int[tl.getWindowCount()];
+        int w=tl.getFirstWindowIndex(true);
+        for(int k=0;k<order.length;k++){
+            if(w==C.INDEX_UNSET)return new int[0];
+            order[k]=w;
+            w=tl.getNextWindowIndex(w,Player.REPEAT_MODE_OFF,true);
+        }
+        return order;
+    }
+    private boolean restoringOrder;
+    private void restoreQueue(JSONArray tracks,int[] order)throws Exception{
+        // setMediaItems selects a provisional random order. Never persist that
+        // intermediate timeline while the saved permutation is being applied.
+        restoringOrder=true;
+        try{
+            set(tracks,prefs.getInt("idx",0),prefs.getLong("ms",0),false);
+            if(player.getShuffleModeEnabled()&&order.length>0&&order.length==player.getMediaItemCount()){
+                player.setShuffleOrder(new androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order,System.nanoTime()));
+            }
+        }finally{restoringOrder=false;}
+        saveQueue();
+    }
     private final java.util.concurrent.atomic.AtomicInteger queueWrites=new java.util.concurrent.atomic.AtomicInteger();
     private final java.util.concurrent.atomic.AtomicInteger taskWrites=new java.util.concurrent.atomic.AtomicInteger();
     private void persist(String name,List<String> data,java.util.concurrent.atomic.AtomicInteger revisions){
         int revision=revisions.incrementAndGet();
+        int[] order="queue".equals(name)?savedOrder:new int[0];
         PlaybackStore.worker.execute(()->{
             if(revision!=revisions.get())return;
-            try{PlaybackStore.open(this).replace(name,data);}
+            try{PlaybackStore.open(this).replace(name,data,order);}
             catch(RuntimeException e){main.post(()->notifyUi("No se pudo guardar la cola. Comprueba el espacio."));}
         });
     }
     private void saveQueue(){
+        if(restoringOrder)return;
         List<String> data=new ArrayList<>();
         for(int n=0;n<player.getMediaItemCount();n++){
             MediaItem item=player.getMediaItemAt(n);
             if(item.localConfiguration==null||!(item.localConfiguration.tag instanceof String json))return;
             data.add(json);
         }
-        if(savedQueue.equals(data))return;
-        savedQueue=data;queueTouched=true;
+        int[] order=shuffleOrder();
+        if(savedQueue.equals(data)&&Arrays.equals(savedOrder,order))return;
+        savedQueue=data;savedOrder=order;queueTouched=true;
         if(loaded)persist("queue",data,queueWrites);
     }
     private boolean editingDownloads;
@@ -214,6 +243,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             try{
                 var db=PlaybackStore.open(this);
                 JSONArray list=db.read("queue"),tasks=db.read("downloads");
+                int[] order=db.readOrder(list.length());
                 Map<String,Long> partials=new HashMap<>();
                 for(int n=0;n<tasks.length();n++){
                     String id=tasks.getJSONObject(n).getString("id");
@@ -226,9 +256,9 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                         if(!queueTouched){
                             List<String> raw=new ArrayList<>();
                             for(int n=0;n<list.length();n++)raw.add(list.getJSONObject(n).toString());
-                            savedQueue=raw;
+                            savedQueue=raw;savedOrder=order;
                             if(!world&&list.length()>0&&player.getMediaItemCount()==0){
-                                set(list,prefs.getInt("idx",0),prefs.getLong("ms",0),false);
+                                restoreQueue(list,order);
                             }
                         }
                         for(int n=0;n<tasks.length();n++){
@@ -791,7 +821,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         JSONArray songs=new JSONArray();
         for(String json:savedQueue)songs.put(new JSONObject(json));
         endWorldPlayback();
-        if(songs.length()>0)set(songs,prefs.getInt("idx",0),prefs.getLong("ms",0),false);
+        if(songs.length()>0)restoreQueue(songs,savedOrder);
         else player.clearMediaItems();
         rev++;if(showing())ui.event("state",state(-1));changed();
     }
@@ -913,14 +943,8 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         o.put("unmeteredDownloads",unmeteredDownloads).put("metered",meteredRoute).put("dataRestricted",dataRestricted).put("offlineWait",waitingNetwork).put("bufferMs",player.getTotalBufferedDuration()).put("bufferEnd",Math.max(0,player.getBufferedPosition())).put("warmCount",warmCount).put("stalls",stalls).put("retries",retries).put("pending",pending.size());
         if(seen!=rev){
             o.put("queue",queue());
-            Timeline tl=player.getCurrentTimeline();
             JSONArray order=new JSONArray();
-            if(player.getShuffleModeEnabled()){
-                int w=tl.getFirstWindowIndex(true);
-                while(w!=C.INDEX_UNSET&&order.length()<tl.getWindowCount()){
-                    order.put(w);w=tl.getNextWindowIndex(w,Player.REPEAT_MODE_OFF,true);
-                }
-            }
+            for(int index:shuffleOrder())order.put(index);
             o.put("order",order);
         }
         return o;
@@ -945,7 +969,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_TIMELINE_CHANGED,
                 Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_PLAY_WHEN_READY_CHANGED,Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                 Player.EVENT_REPEAT_MODE_CHANGED,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)){
-            save(events.contains(Player.EVENT_TIMELINE_CHANGED));changed();
+            save(events.containsAny(Player.EVENT_TIMELINE_CHANGED,Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED));changed();
         }
     }
     @Override public void onMediaItemTransition(MediaItem i,int reason){

@@ -414,10 +414,21 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                     if(index!=1&&beforeOrder.getInt(kept++)!=(index>1?index-1:index))throw new AssertionError("Orden alterado");
                 }
                 if(kept!=3)throw new AssertionError("Faltan canciones");
-                deck.player.setShuffleModeEnabled(false);
+                deck.beginWorldPlayback();
+                deck.player.setMediaItem(new androidx.media3.common.MediaItem.Builder()
+                    .setMediaId("live:0").setUri(Uri.fromFile(fixture)).build());
+                deck.leaveWorld();
+                if(!deck.state(-1).getJSONArray("order").toString().equals(order.toString())||!deck.current().equals(SECOND))
+                    throw new AssertionError("Se perdió el orden aleatorio al volver de Radio");
                 return null;
             });
-            android.util.Log.i("NextboxTest","Shuffle insertion, end and original order OK");
+            PlaybackStore.worker.submit(()->{}).get(8,TimeUnit.SECONDS);
+            int[] onDisk=media.readOrder(5);
+            JSONArray display=ui(()->deck.state(-1).getJSONArray("order"));
+            if(onDisk.length!=5||media.readOrder(4).length!=0)throw new AssertionError("Orden guardado");
+            for(int k=0;k<5;k++)if(display.getInt(k)!=onDisk[k])throw new AssertionError("Orden en Room");
+            ui(()->{deck.player.setShuffleModeEnabled(false);return null;});
+            android.util.Log.i("NextboxTest","Shuffle insertion, end, Radio handoff and Room order OK");
             ui(()->{
                 // No remote catalog or speech synthesis is needed for this filter test.
                 deck.set(new JSONArray().put(trackForClock),0,0,false);

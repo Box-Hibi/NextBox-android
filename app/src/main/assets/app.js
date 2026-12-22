@@ -2489,7 +2489,6 @@ function receive(name,v){
  if(name==='toast')return toast(v);
  if(name==='stats'){stats=v;if(tab==='user'&&!page())draw();if(dialog==='stats')statistics();if(dialog==='replay')replay(replayYear,replayMonth);return}
  if(name==='library'){library=v;
-  if(dialog==='queue'){renderWarm([]);refreshWarm(true)}
   if(dialog==='queue'&&!drag){renderWarm([]);refreshWarm(true)}
   offlineCovers.clear();for(const item of library)if(item.localCover)offlineCovers.set(item.id,item.localCover);
   if(dialog==='largeDownloads')largeDownloads();else if(dialog==='data')readUsage();
