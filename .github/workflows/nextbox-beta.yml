@@ -10,6 +10,25 @@ concurrency:
   # Only the newest commit per private beta or interface run needs a build.
   cancel-in-progress: true
 jobs:
+  cleanup-temporary:
+    if: github.repository == 'Box-Hibi/NyxBox' && github.ref == 'refs/heads/nextbox-beta' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.event.head_commit.message == 'test(ui): limpiar 16 temporales de Nextbox'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Eliminar exclusivamente los temporales anteriores identificados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for id in 17501930434 17501506574 17499480031 17498638748 17497660491 17497272786 17495449409 17495261207 17494994510 17494830783 17494621130 17494194558 17493184877 17493007651 17492797203 17491508683; do
+            route="repos/Box-Hibi/NyxBox/actions/artifacts/$id"
+            meta=$(gh api "$route")
+            jq -e --arg id "$id" '(.id|tostring)==$id and (.name=="unsigned" or .name=="device-check") and .workflow_run.head_branch=="nextbox-beta"' <<<"$meta" >/dev/null
+            gh api -X DELETE "$route"
+            echo "Eliminado $id"
+          done
   build:
     if: "!startsWith(github.event.head_commit.message, 'test(ui):') && github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'"
     runs-on: ubuntu-latest
