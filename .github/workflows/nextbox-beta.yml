@@ -76,12 +76,6 @@ jobs:
           gradle -PnyxPreview :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
           mkdir device-check
           cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk device-check/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: device-check
-          path: device-check/*.apk
-          retention-days: 1
-          compression-level: 0
       - name: Configurar Android para la publicación
         env:
           CONFIG: ${{ secrets.NEXTBOX_GOOGLE_SERVICES }}
@@ -109,6 +103,59 @@ jobs:
                   print("APK_SIZE",name,size)
           PY
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging unsigned.apk | grep "^package: name='io.github.boxhibi.nyxbox'"
+      - name: Validar almacenamiento y reproducción en Android 15
+        timeout-minutes: 10
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          adb start-server
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n nyx -p "$ANDROID_AVD_HOME/nyx.avd" -k "system-images;android-35;google_apis;x86_64"
+          if [ ! -f "$ANDROID_AVD_HOME/nyx.ini" ]; then
+            test -f "$ANDROID_AVD_HOME/nyx.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/nyx.avd" > "$ANDROID_AVD_HOME/nyx.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x nyx
+          sudo chown "$USER" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd nyx -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emulator.log 2>&1 &
+          trap 'tail -40 /tmp/emulator.log; timeout 5 adb logcat -d | grep -Ei "ExoPlayer|MediaSession|AudioFocus|AndroidRuntime|PlaybackException|FATAL EXCEPTION|CONSOLE|chromium|WebView" | tail -80' ERR
+          sleep 3
+          kill -0 $!
+          timeout 100 adb wait-for-device
+          for n in {1..65}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell wm size 720x1520
+          adb shell wm density 320
+          pkg=io.github.boxhibi.nyxbox
+          unzip -t device-check/app-debug-androidTest.apk assets/check-sync.mp4
+          adb install device-check/app-debug.apk
+          adb install device-check/app-debug-androidTest.apk
+          # Two independent runs on the disposable preview package. Leave the signed install intact.
+          for trial in 1 2; do
+            echo "Storage and playback test $trial"
+            if [[ "$trial" == 2 ]]; then
+              adb shell pm clear "$pkg.preview.nextbox" | grep -F Success
+            fi
+            adb shell wm dismiss-keyguard
+            adb shell cmd statusbar collapse
+            adb shell am instrument -w -e storage true "$pkg.preview.nextbox.test/$pkg.PlaybackCheck" | tee storage-check.txt
+            adb logcat -d -s NextboxTest | tail -60 || true
+            if ! grep -F 'OKTEST Room transactions' storage-check.txt; then
+              adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+              adb logcat -d -s NextboxTest ExoPlayerImpl ExoPlayerImplInternal MediaSessionService MediaFocusControl | tail -100 || true
+              adb logcat -d | grep -E 'NextboxTest|ANR in|CONSOLE|DENIED|System UI|chromium.*ERROR|AndroidRuntime|WindowManager.*nyxbox|ActivityTaskManager.*nyxbox' | tail -50 || true
+              exit 1
+            fi
+          done
+          adb emu kill
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned
@@ -182,15 +229,10 @@ jobs:
           github-token: ${{ github.token }}
           run-id: 50948472618
           path: previous
-      - uses: actions/download-artifact@v4
-        with:
-          name: device-check
-          path: device-check
       - name: Verify previous package
         run: |
           test -s previous/Nextbox-beta.apk
           test -s Nextbox-beta.apk
-          unzip -t device-check/app-debug-androidTest.apk assets/check-sync.mp4
           if unzip -Z1 Nextbox-beta.apk | grep -Fx 'assets/check-sync.mp4'; then exit 1; fi
           unzip -p Nextbox-beta.apk assets/LICENSE | grep 'Version 3, 29 June 2007'
           unzip -t Nextbox-beta.apk assets/storage.js assets/world.html assets/catalog.json assets/LICENSE assets/CREDITOS.md
@@ -236,25 +278,6 @@ jobs:
           sleep 8
           adb shell pidof "$pkg"
           adb shell am force-stop "$pkg"
-          adb install device-check/app-debug.apk
-          adb install device-check/app-debug-androidTest.apk
-          # Two independent runs on the disposable preview package. Leave the signed install intact.
-          for trial in 1 2; do
-            echo "Storage and playback test $trial"
-            if [[ "$trial" == 2 ]]; then
-              adb shell pm clear "$pkg.preview.nextbox" | grep -F Success
-            fi
-            adb shell wm dismiss-keyguard
-            adb shell cmd statusbar collapse
-            adb shell am instrument -w -e storage true "$pkg.preview.nextbox.test/$pkg.PlaybackCheck" | tee storage-check.txt
-            adb logcat -d -s NextboxTest | tail -60 || true
-            if ! grep -F 'OKTEST Room transactions' storage-check.txt; then
-              adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
-              adb logcat -d -s NextboxTest ExoPlayerImpl ExoPlayerImplInternal MediaSessionService MediaFocusControl | tail -100 || true
-              adb logcat -d | grep -E 'NextboxTest|ANR in|CONSOLE|DENIED|System UI|chromium.*ERROR|AndroidRuntime|WindowManager.*nyxbox|ActivityTaskManager.*nyxbox' | tail -50 || true
-              exit 1
-            fi
-          done
           adb emu kill
   interface:
     runs-on: ubuntu-latest
