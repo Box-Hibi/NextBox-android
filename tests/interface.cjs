@@ -243,6 +243,41 @@ const assert = require('node:assert/strict');
     assert.equal((await last())[0],'relatedTail');
     assert.equal(cmd,'start');
     assert.equal(data.queue.length,3);
+    await page.evaluate(sample=>{
+      const seed={...sample[0],title:'Cali',artist:'Grupo Niche',genre:'Salsa'};
+      const familiar={...sample[1],title:'Fiesta',artist:'Otra banda',genre:'Vallenato'};
+      const match={...sample[2],title:'Idilio',artist:'Willie Colón',genre:'Salsa'};
+      const same={...sample[1],title:'Gotas de lluvia',artist:'Grupo Niche',genre:''};
+      const spare={...sample[0],id:'https://www.youtube.com/watch?v=NyxTest0008',title:'Pedro Navaja',artist:'Rubén Blades'};
+      const saved={...db},old=state,oldQueue=queue;
+      const check=(ok,why)=>{if(!ok)throw Error(why)};
+      try{
+        Object.assign(db,{likes:[familiar],history:[seed,familiar],bookmarks:{[seed.id]:13000},skips:{},hiddenTracks:[],artistMix:false,src:'yt'});
+        state={idx:0,shuffle:true};queue=[seed];
+        commands.recent(seed.id);
+        const start=commandsSent.findLast(([k])=>k==='start')[1];
+        check(start.resume===13000&&!start.queue.some(t=>t.id===familiar.id),'resume and genre');
+        const first=autoTail.token;
+        playSuggestion(seed);
+        const pending=autoTail.token;
+        receive('station',{token:first,data:[match]});
+        check(autoTail.token===pending,'stale response');
+        receive('station',{token:pending,data:[seed,familiar,match,{...match,id:'alt',title:'Idilio (Official Video)'}]});
+        const tail=commandsSent.findLast(([k])=>k==='relatedTail')[1].tracks;
+        check(tail.length===1&&tail[0].id===match.id,'shuffle mix');
+        db.hiddenTracks=[match.id];db.skips[spare.id]=3;
+        check(!rankMix(seed,[match,spare],true).length,'hidden and skipped');
+        db.artistMix=true;db.hiddenTracks=[];
+        check(rankMix(seed,[same,match],true).length===1,'same artist only');
+        db.artistMix=false;
+        suggestNext();receive('station',{token:suggestTicket,data:[match,familiar,seed]});
+        check(proposals[0].id===match.id&&!proposals.some(t=>t.id===familiar.id),'queue suggestions');
+        close()
+      }finally{
+        db=saved;state=old;queue=oldQueue;autoTail=null;suggestTicket=0
+      }
+    },sample);
+    console.log('OKTEST salsa mix, shuffled playback, resume, stale results, manual suggestions');
     const base={format:'OPUS',idx:0,dur:40000,ms:10000,play:true,playing:true,speed:1,repeat:0};
     await call('state',{...base,queue:data.queue});
     await click('player');

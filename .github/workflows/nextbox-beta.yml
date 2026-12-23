@@ -13,6 +13,8 @@ jobs:
   build:
     if: "!startsWith(github.event.head_commit.message, 'test(ui):') && github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'"
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.unsigned.outputs.digest }}
     timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
@@ -166,12 +168,12 @@ jobs:
             fi
           done
           adb emu kill
-      - uses: actions/upload-artifact@v4
+      - id: unsigned
+        run: echo "digest=$(sha256sum unsigned.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v4
         with:
-          name: unsigned
           path: unsigned.apk
-          retention-days: 1
-          compression-level: 0
+          key: nextbox-unsigned-${{ github.run_id }}-${{ steps.unsigned.outputs.digest }}
   sign:
     if: github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'
     needs: build
@@ -184,9 +186,12 @@ jobs:
       version: ${{ steps.sign.outputs.version }}
       digest: ${{ steps.sign.outputs.digest }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v4
         with:
-          name: unsigned
+          path: unsigned.apk
+          key: nextbox-unsigned-${{ github.run_id }}-${{ needs.build.outputs.digest }}
+          fail-on-cache-miss: true
+      - run: echo "${{ needs.build.outputs.digest }}  unsigned.apk" | sha256sum -c -
       - name: Instalar utilidades de Android
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
       - name: Firmar con el certificado permanente
@@ -219,19 +224,20 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           mv Nextbox.apk Nextbox-beta.apk
-      - uses: actions/upload-artifact@v7
+      - uses: actions/cache/save@v4
         with:
           path: Nextbox-beta.apk
-          archive: false
-          retention-days: 30
+          key: nextbox-signed-${{ github.run_id }}-${{ steps.sign.outputs.digest }}
   upgrade:
     needs: sign
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/cache/restore@v4
         with:
-          name: Nextbox-beta.apk
-          skip-decompress: true
+          path: Nextbox-beta.apk
+          key: nextbox-signed-${{ github.run_id }}-${{ needs.sign.outputs.digest }}
+          fail-on-cache-miss: true
+      - run: echo "${{ needs.sign.outputs.digest }}  Nextbox-beta.apk" | sha256sum -c -
       - uses: actions/download-artifact@v8
         with:
           name: Nextbox-beta.apk
@@ -289,6 +295,37 @@ jobs:
           adb shell pidof "$pkg"
           adb shell am force-stop "$pkg"
           adb emu kill
+  deliver:
+    needs: [sign, upgrade, interface]
+    if: github.event.repository.private && github.ref == 'refs/heads/nextbox-beta' && github.actor == 'Box-Hibi'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: Nextbox-beta.apk
+          key: nextbox-signed-${{ github.run_id }}-${{ needs.sign.outputs.digest }}
+          fail-on-cache-miss: true
+      - run: echo "${{ needs.sign.outputs.digest }}  Nextbox-beta.apk" | sha256sum -c -
+      - id: artifact
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          path: Nextbox-beta.apk
+          archive: false
+          retention-days: 2
+      - name: Conservar la beta en un borrador privado si falla el almacenamiento
+        if: steps.artifact.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.sign.outputs.version }}
+          DIGEST: ${{ needs.sign.outputs.digest }}
+        run: |
+          set -euo pipefail
+          gh release create "beta-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" Nextbox-beta.apk \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Nextbox $VERSION · Prueba privada" --notes "SHA-256: $DIGEST" >> "$GITHUB_STEP_SUMMARY"
   interface:
     runs-on: ubuntu-latest
     timeout-minutes: 8

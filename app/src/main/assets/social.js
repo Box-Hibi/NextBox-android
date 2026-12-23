@@ -25,20 +25,21 @@ function ranking(change=false){
  const frequent=popular(),local=new Set(library.map(t=>t.id)),liked=new Set(db.likes.map(t=>t.id));
  const online=navigator.onLine!==false&&db.src!=='local';
  const excluded=new Set(db.hiddenTracks||[]);
- const pool=uniq([...library,...db.history,...all(),...frequent,...queue,...feedTracks()]).filter(t=>!excluded.has(t.id)&&t.kind==='song'&&/^(content|https):\/\//.test(t.id)&&(online||local.has(t.id)));
- const who=performer,key=tasteId;
+ const pool=uniq([...library,...db.history,...all(),...frequent,...queue,...feedTracks()]).filter(t=>!excluded.has(t.id)&&(db.skips?.[t.id]||0)<3&&t.kind==='song'&&/^(content|https):\/\//.test(t.id)&&(online||local.has(t.id)));
+ const who=performer,key=mixKey;
  const artists=new Map(),counts=new Map(),recent=new Map(),now=current();
  const weight=(t,w)=>{if(who(t))artists.set(who(t),(artists.get(who(t))||0)+w)};
  frequent.forEach(t=>{const w=Math.log1p((+t.seconds||0)/80);weight(t,w);counts.set(t.id,w)});
  (db.followed||[]).forEach(artist=>weight({artist},1.5));
  db.likes.forEach(t=>weight(t,.6));
  db.history.slice(0,16).forEach((t,i)=>{weight(t,.3);recent.set(key(t),i)});
- const fresh=new Set(),ranked=[];
+ const fresh=new Set(),ranked=[],style=now&&mixStyle(now);
  for(const t of pool){
   const k=key(t),a=who(t);
   if(fresh.has(k))continue;fresh.add(k);
   const gap=recent.get(k);
-  const points=Math.random()*3+varietyBoost(artists.has(a))+Math.min(1.5,db.finished?.[t.id]||0)+(db.preferred?.includes(a)?2:0)-Math.min(6,(db.skips?.[t.id]||0)*2)+(liked.has(t.id)?1.25:0)+(local.has(t.id)?.8:0)+
+  const affinity=style&&style===mixStyle(t)?4:0;
+  const points=affinity+Math.random()*3+varietyBoost(artists.has(a))+Math.min(1.5,db.finished?.[t.id]||0)+(db.preferred?.includes(a)?2:0)-Math.min(6,(db.skips?.[t.id]||0)*2)+(liked.has(t.id)?1.25:0)+(local.has(t.id)?.8:0)+
     Math.min(1.9,artists.get(a)||0)+Math.min(1,counts.get(t.id)||0)-
     (gap==null?0:22-gap)-(t.id===now?.id||now&&k===key(now)?70:0)-(change&&a===who(now)?5:0);
   ranked.push({t,a,points})

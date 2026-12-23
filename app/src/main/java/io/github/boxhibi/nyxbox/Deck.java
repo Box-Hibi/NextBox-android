@@ -1220,7 +1220,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             }
             case "relatedTail" -> {
                 JSONArray old=arg.getJSONArray("expected"),tail=arg.getJSONArray("tracks");
-                if(world||radio.active||i!=0||old.length()!=n||n==0||player.getShuffleModeEnabled())return;
+                if(world||radio.active||i!=0||old.length()!=n||n==0)return;
                 for(int k=0;k<n;k++)if(!old.getString(k).equals(player.getMediaItemAt(k).mediaId))return;
                 List<MediaItem> items=new ArrayList<>();
                 for(int k=0;k<tail.length();k++)items.add(item(tail.getJSONObject(k),false));

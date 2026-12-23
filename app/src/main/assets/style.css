@@ -814,3 +814,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .flowPreview small{margin-top:3px;color:var(--sub)}
 @media(min-width:650px){.flowPreview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}}
 @media(prefers-reduced-motion:reduce){.flowEntry,.flowPreview *{animation:none!important;transition:none!important}}
+
+.mixOrigin{display:flex;gap:14px;align-items:center;background:color-mix(in srgb,var(--accent) 12%,transparent);padding:12px;border-radius:18px;margin:14px 0}
+.mixOrigin img{width:54px;height:54px;object-fit:cover;border-radius:12px;flex:none}
+.mixOrigin .grow{min-width:0;overflow:hidden}
+.mixOrigin small{color:var(--sub)}
+#sheet[data-view="suggestions"] .choice{min-height:44px;gap:8px}
+.nbQueueHead .choice{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
+@media(prefers-reduced-motion:reduce){.ticker span{transform:none!important}}
