@@ -75,6 +75,14 @@ jobs:
           mkdir -p app/src/androidTest/assets
           ffmpeg=$(python3 -c 'import imageio_ffmpeg as f; print(f.get_ffmpeg_exe())')
           "$ffmpeg" -v error -f lavfi -i 'testsrc2=size=160x96:rate=15:duration=16' -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 15 -movflags +faststart -y app/src/androidTest/assets/check-sync.mp4
+          # Only optimize the build copy. Keep the original when WebP is unavailable.
+          assets=app/src/main/assets
+          if "$ffmpeg" -v error -i "$assets/hibi-covers.png" -frames:v 1 -c:v libwebp -quality 93 -compression_level 6 -y "$RUNNER_TEMP/hibi.webp" &&
+             test -s "$RUNNER_TEMP/hibi.webp" && test "$(stat -c%s "$RUNNER_TEMP/hibi.webp")" -lt "$(stat -c%s "$assets/hibi-covers.png")"; then
+            mv "$RUNNER_TEMP/hibi.webp" "$assets/hibi-covers.webp"
+            sed -i 's/hibi-covers\.png/hibi-covers.webp/g' "$assets/community.css"
+            mv "$assets/hibi-covers.png" "$RUNNER_TEMP/hibi-original.png"
+          fi
           gradle -PnyxPreview :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
           mkdir device-check
           cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk device-check/

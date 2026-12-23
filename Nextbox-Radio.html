@@ -61,7 +61,7 @@ button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 <button id="profile" aria-label="Redes y web de la emisora">Redes</button><button id="more" class="hideDesktop" aria-label="Emisoras" data-icon="search"></button></footer>
 <dialog id="profileCard"><div class="row"><div class="mono grow">Conecta con la radio</div><button id="closeProfile" data-icon="close" aria-label="Cerrar"></button></div><h2 id="profileName"></h2><small id="profileLocation"></small><a id="homepage" target="_blank" rel="noopener noreferrer"></a><div id="networkLinks"></div><small id="profileNote"></small><div id="liveExtras"><button class="pill" id="shareStation">Compartir emisora</button><button class="pill" id="reportStation">Informar de un fallo</button></div></dialog>
 <dialog id="about"><div class="row"><h2 class="grow">Nextbox Radio · Beta</h2><button data-icon="close" id="closeInfo" aria-label="Cerrar"></button></div>
-<p>Explora la Tierra o pulsa <b>Sorpréndeme</b>. Toca <b>Puntos / Tierra</b> para cambiar de mapa. Los anillos reúnen varias señales. Usa dos dedos o los botones de zoom para ver cantidades o toca un grupo para elegir.</p>
+<p>Explora la Tierra o pulsa <b>Sorpréndeme</b>. Toca <b>Puntos / Tierra / Noche / Aurora</b> para cambiar de mapa. Los anillos reúnen varias señales. Usa dos dedos o los botones de zoom para ver cantidades o toca un grupo para elegir.</p>
 <p>El audio en vivo usa internet y puede consumir datos móviles. Algunas emisoras pueden estar fuera de servicio, cambiar de enlace, usar un formato incompatible o tener restricciones regionales. Si una falla, prueba la siguiente.</p>
 <p>Las ubicaciones son aproximadas. El azul indica emisoras sin ciudad confirmada. Los servidores de las emisoras y los sitios externos reciben tu conexión. Los favoritos y las últimas sintonías se guardan en este dispositivo.</p>
 <div id="directoryTools" hidden><button id="updateDirectory" class="pill">Actualizar directorio</button><p id="directoryState" role="status">Descarga opcional de datos desde GitHub. Se recomienda wifi.</p></div>
@@ -108,14 +108,16 @@ let W,H,X,Y,R,lon=-69,lat=8,zoom=1,tween=0,markers=[],active=0,pointer=null,mode
 
 // Natural Earth 1:110m. Build the equirectangular texture only on request.
 let natural=false,atlas,tilt=document.createElement('canvas'),lastMove=0;
-try{natural=worldStorage.getItem('nb-world-skin')==='earth'}catch{}
+const maps={dots:'Puntos',earth:'Tierra',night:'Noche',aurora:'Aurora'};
+let skinMode='dots';
+try{const saved=worldStorage.getItem('nb-world-skin');if(Object.prototype.hasOwnProperty.call(maps,saved))skinMode=saved}catch{}
 function chooseSkin(){
- $('skin').textContent=natural?'Tierra':'Puntos';
- $('skin').setAttribute('aria-label',natural?'Vista Tierra. Cambiar a puntos':'Vista de puntos. Cambiar a Tierra');
- $('skin').setAttribute('aria-pressed',String(natural));
+ natural=skinMode==='earth';
+ $('skin').textContent=maps[skinMode];
+ $('skin').setAttribute('aria-label','Mapa '+maps[skinMode]+'. Cambiar estilo')
 }
 chooseSkin();
-$('skin').onclick=()=>{natural=!natural;chooseSkin();try{worldStorage.setItem('nb-world-skin',natural?'earth':'dots')}catch{}render()};
+$('skin').onclick=()=>{const keys=Object.keys(maps);skinMode=keys[(keys.indexOf(skinMode)+1)%keys.length];chooseSkin();try{worldStorage.setItem('nb-world-skin',skinMode)}catch{}render()};
 function makeAtlas(){
  const map=document.createElement('canvas');map.width=1800;map.height=900;
  const c=map.getContext('2d');
@@ -168,17 +170,18 @@ function draw(){
  ctx.globalAlpha=1;
  let aura=ctx.createRadialGradient(X,Y,r*.9,X,Y,r*1.28);aura.addColorStop(0,'#3b9cff80');aura.addColorStop(.4,'#317dd122');aura.addColorStop(1,'#3573cd00');disk(X,Y,r*1.28,aura);
  const sea=ctx.createRadialGradient(X-r*.38,Y-r*.47,r*.03,X,Y,r);
- [[0,'#204669'],[.55,'#122c4c'],[.92,'#0a1c37'],[.99,'#183857'],[1,'#5487a8']].forEach(x=>sea.addColorStop(...x));disk(X,Y,r,sea);
+ const night=skinMode==='night',polar=skinMode==='aurora';
+ (night?[[0,'#232036'],[.9,'#090c1c'],[1,'#6e5681']]:polar?[[0,'#245763'],[.8,'#082537'],[1,'#59979b']]:[[0,'#204669'],[.55,'#122c4c'],[.92,'#0a1c37'],[.99,'#183857'],[1,'#5487a8']]).forEach(x=>sea.addColorStop(...x));disk(X,Y,r,sea);
  const fast=flying&&flight<.8;
  ctx.save();ctx.clip();
  if(natural)surface(r,u,v,fast||pointer||pinch||performance.now()<lastMove);else{
  ctx.strokeStyle='#b3def521';ctx.lineWidth=.75;ctx.beginPath();
  function curve(a,b){let last=false;for(let t=0;t<=180;t+=3){let [x,y,z]=project(sphere(a===null?t-90:a,b===null?t*2:b));if(z>=0){if(last)ctx.lineTo(x,y);else ctx.moveTo(x,y)}last=z>=0}}
  for(let t=-75;t<=75;t+=15)curve(t,null);for(let t=-180;t<180;t+=15)curve(null,t);ctx.stroke();
- const landColor=ctx.createLinearGradient(X-.65*r,Y-r,X+r*.55,Y+r);landColor.addColorStop(0,'#c5f2ff');landColor.addColorStop(.48,'#7cb7ed');landColor.addColorStop(1,'#4370ae');ctx.fillStyle=landColor;
+ const landColor=ctx.createLinearGradient(X-.65*r,Y-r,X+r*.55,Y+r);landColor.addColorStop(0,'#c5f2ff');landColor.addColorStop(.48,'#7cb7ed');landColor.addColorStop(1,'#4370ae');ctx.fillStyle=night?'#765d88':polar?'#54c7b5':landColor;ctx.globalAlpha=.58;
  const size=lim(r*.0062,.78,3.6);ctx.beginPath();
  for(let i=0;i<dots.length;i+=fast?2:1){const [x,y,z]=project(dots[i]);if(z<.015||x<0||x>W||y<0||y>H)continue;let d=size*(.57+.43*z);if(fast){ctx.rect(x-d,y-d,d*2,d*2);continue}ctx.moveTo(x+d,y);ctx.arc(x,y,d,0,6.284);}ctx.fill();}ctx.restore();
- const buckets=new Map(),detailed=zoom>=1.65&&!fast,cell=fast?18:detailed?39:24;
+ const buckets=new Map(),detailed=zoom>=1.65&&!fast,cell=fast?30:detailed?47:Math.max(32,Math.min(46,W/11));
  markers=[];let current=null;
  function place(g,chosen){
    let [x,y,z]=project(g.vec);if(z<.04||x<0||x>W||y<0||y>H)return;
@@ -211,8 +214,8 @@ function draw(){
     disk(x,y,16,'#061321dd');disk(x,y,14,g.national?'#85daff':'#edfbff');
     ctx.fillStyle='#102642';ctx.fillText(count>99?'99+':count,x,y+4)
   }else{
-    let a=fast?2:multi?5:3;
-    disk(x,y,a+1.8,'#051326cc');disk(x,y,a,g.national?'#61caff':'#fff');
+    let a=fast?3:multi?6.8:4.5;
+    disk(x,y,a+1.8,'#051326cc');disk(x,y,a,night?'#ffce87':polar?'#dbff81':g.national?'#7fdcff':'#fff');
     if(multi&&!fast)disk(x,y,2.3,'#112e46')
   }
  }
@@ -235,13 +238,20 @@ function render(){if(!drawId)drawId=requestAnimationFrame(()=>{drawId=0;draw()})
 function abortFlight(){
  ++tween;flying=false;flight=0;document.body.classList.remove('spin');$('destination').textContent='';render()
 }
+const surpriseHistory=[];
 function surprise(){
- const countries=[...byCountry.keys()].filter(k=>k!==groups[active].cc);
+ let countries=[...byCountry.keys()].filter(k=>k!==groups[active].cc);
+ const lately=new Set(surpriseHistory.slice(-8).map(i=>groups[i].cc));
+ const unseen=countries.filter(k=>!lately.has(k));
+ if(unseen.length)countries=unseen;
+ if(!countries.length)return;
  const pool=byCountry.get(countries[Math.floor(Math.random()*countries.length)]).ids;
  const precise=pool.filter(i=>!groups[i].national);
- const choices=precise.length?precise:pool;
+ const fresh=precise.filter(i=>!historyIds.includes(i)&&!surpriseHistory.includes(i));
+ const choices=fresh.length?fresh:precise.length?precise:pool;
  let i=choices[Math.floor(Math.random()*choices.length)];
- if(reduce){select(i);return}
+ surpriseHistory.push(i);if(surpriseHistory.length>30)surpriseHistory.shift();
+ if(reduce){queue=null;select(i);return}
  closeList();abortFlight();const id=tween;
  const {a,b,city,country}=groups[i],x0=lon,y0=lat,z0=zoom;
  // Two full rotations plus the forward arc. Integrated acceleration, cruise and smooth braking.

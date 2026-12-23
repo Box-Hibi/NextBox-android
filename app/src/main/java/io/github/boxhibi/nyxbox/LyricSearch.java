@@ -13,7 +13,7 @@ final class LyricSearch {
     private static JSONObject read(String url)throws Exception{
         var conn=Catalog.open(url);
         conn.setConnectTimeout(2800);conn.setReadTimeout(3500);
-        conn.setRequestProperty("User-Agent","NyxBox/1.9.1 (https://github.com/Box-Hibi/NyxBox)");
+        conn.setRequestProperty("User-Agent","Nextbox/2.1.0 (https://github.com/Box-Hibi/NyxBox)");
         try{return new JSONObject(Catalog.text(conn.getInputStream(),1500000));}
         finally{conn.disconnect();}
     }
@@ -70,6 +70,45 @@ final class LyricSearch {
     private static JSONObject result(String text,String source)throws Exception {
         return new JSONObject().put("text",text).put("provider",source);
     }
+    static String timedLines(JSONArray lines,long duration){
+        if(lines==null||lines.length()>4000)return "";
+        StringBuilder out=new StringBuilder();
+        long last=-1;
+        for(int i=0;i<lines.length();i++){
+            var line=lines.optJSONObject(i);if(line==null)continue;
+            long start=line.optLong("time",-1);
+            String plain=line.optString("text","").replace('\n',' ').replace('\r',' ');
+            if(start<last||start<0||plain.trim().isEmpty())continue;
+            if(start>35999999||(duration>0&&start>duration*1000+2000))return "";
+            last=start;
+            out.append('[').append(stamp(start)).append(']');
+            JSONArray units=line.optJSONArray("syllabus");
+            if(units==null)units=line.optJSONArray("syllables");
+            StringBuilder timed=new StringBuilder(),check=new StringBuilder();
+            long prev=start;
+            if(units!=null&&units.length()<=400)for(int k=0;k<units.length();k++){
+                var unit=units.optJSONObject(k);if(unit==null)break;
+                long at=unit.optLong("time",-1);String part=unit.optString("text","");
+                if(at<prev||at>start+120000||part.isEmpty())break;
+                timed.append('<').append(stamp(at)).append('>').append(part);
+                check.append(part);prev=at;
+            }
+            out.append(plain.equals(check.toString())?timed.toString():plain).append('\n');
+            if(out.length()>240000)return "";
+        }
+        return out.toString().trim();
+    }
+    private static JSONObject extra(String engine,String title,String artist,String album,long duration)throws Exception{
+        if(engine.equals("Better Lyrics")){
+            var doc=read("https://api.betterlyrics.org/getLyrics?s="+Uri.encode(title)+"&a="+Uri.encode(artist)+"&al="+Uri.encode(album)+"&d="+duration);
+            String body=doc.getString("ttml");
+            return body.length()>700000?null:result(ttml(body,duration),engine);
+        }
+        var data=read("https://lyricsplus.binimum.org/v2/lyrics/get?title="+Uri.encode(title)+"&artist="+Uri.encode(artist)+"&album="+Uri.encode(album)+"&duration="+duration+"&source=lyricsplus,apple,musixmatch,spotify");
+        JSONArray lines=data.optJSONArray("lyrics");
+        if(lines==null)lines=data.optJSONArray("lines");
+        return result(timedLines(lines,duration),engine);
+    }
     static JSONObject find(JSONObject t)throws Exception{
         if(FeaturePolicy.blocked("lyrics"))throw new java.io.IOException("Letras en línea en pausa");
         String id=t.optString("id"),artist=t.optString("artist").trim(),title=Titles.compact(t.optString("title"),artist);
@@ -79,9 +118,16 @@ final class LyricSearch {
         var batch=new ExecutorCompletionService<JSONObject>(workers);
         List<Future<JSONObject>> pending=new ArrayList<>();
         boolean tags=!title.isEmpty()&&!artist.isEmpty();
-        if(tags)pending.add(batch.submit(()->result(Catalog.lyrics(title,artist,duration),"LRCLIB")));
-        if(tags||!video.isEmpty())pending.add(batch.submit(()->unison(video,title,artist,duration)));
-        if(!video.isEmpty())pending.add(batch.submit(()->result(MusicFeed.words(t),"YouTube Music")));
+        String source=t.optString("lyricEngine","auto");
+        boolean auto=source.equals("auto");
+        if(tags&&(auto||source.equals("LRCLIB")))pending.add(batch.submit(()->result(Catalog.lyrics(title,artist,duration),"LRCLIB")));
+        if((auto||source.equals("Unison"))&&(tags||!video.isEmpty()))pending.add(batch.submit(()->unison(video,title,artist,duration)));
+        if((auto||source.equals("YouTube Music"))&&!video.isEmpty())pending.add(batch.submit(()->result(MusicFeed.words(t),"YouTube Music")));
+        if(tags)for(String engine:Arrays.asList("Better Lyrics","LyricsPlus")){
+            if(source.equals(engine)||(auto&&!t.optBoolean("economy")&&duration>0)){
+                pending.add(batch.submit(()->extra(engine,title,artist,t.optString("album"),duration)));
+            }
+        }
         JSONObject plain=null,synced=null;int best=0;
         long end=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(6800);
         try{
@@ -108,7 +154,7 @@ final class LyricSearch {
         }finally{for(var f:pending)f.cancel(true);}
         if(synced!=null)return synced;
         if(plain!=null)return plain;
-        if(tags)try{
+        if(tags&&(auto||source.equals("lyrics.ovh")))try{
             String body=read("https://api.lyrics.ovh/v1/"+Uri.encode(artist)+"/"+Uri.encode(title)).getString("lyrics");
             if(body.length()<=240000)return result(body,"lyrics.ovh");
         }catch(Exception ignored){}

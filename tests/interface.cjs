@@ -196,6 +196,9 @@ const assert = require('node:assert/strict');
     }));console.log('OKTEST pinch');
     await radio.locator('#closeList').click();
     await radio.locator('#skin').click();
+    assert.equal(await globe.evaluate(()=>skinMode),'night');
+    await radio.locator('#skin').click();
+    assert.equal(await globe.evaluate(()=>skinMode),'aurora');
     await radio.locator('#random').click();
     await globe.waitForFunction(()=>!flying,null,{timeout:11000});
     const tune=await globe.evaluate(()=>commandsSent.findLast(([k])=>k==='liveTune')[1]);
@@ -228,6 +231,8 @@ const assert = require('node:assert/strict');
     await page.mouse.up();
     assert.equal(await value(()=>tab),'user');
     await click('tab','home');
+    assert.equal(await page.locator('main .flowEntry').count(),0);
+    assert.ok(await value(()=>user().includes('flowEntry')&&searchResults().includes('surpriseSong')));
     const requests=await value(()=>commandsSent.filter(([cmd])=>cmd==='feed'));
     assert.equal(requests.length,2);
     await call('feed',{token:requests[0][1].token,data:[{title:'Selección',items:sample}]});
@@ -293,9 +298,10 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#cover.ripple').count(),1);
     await page.waitForFunction(()=>document.querySelector('#cover img').naturalWidth===1200);
     assert.doesNotMatch(await page.locator('#player').innerText(),/YouTube|OPUS|kbps|Reproduciendo/i);
-    await page.evaluate(()=>window.previousCover=document.querySelector('#cover'));
+    await value(()=>{window.previousCover=document.querySelector('#cover');window.miniArtwork=$('#mini img')});
     await call('state',{...base,playing:false,waiting:true});
-    assert.ok(await value(()=>window.previousCover===document.querySelector('#cover')));
+    assert.ok(await value(()=>window.previousCover===document.querySelector('#cover')&&miniArtwork===$('#mini img')));
+    assert.ok(await value(()=>!!$('#player .dock [data-do=queue]')&&!$('#player .trackBar [data-do=queue]')));
     await call('state',base);
     await click('videoOnly',null,'#player');
     assert.equal((await last())[0],'video');
@@ -731,7 +737,7 @@ const assert = require('node:assert/strict');
     for(const mode of ['ripple','turntable']){
       await value(()=>looks());await click('style',mode);await click('close');
       assert.equal(await page.locator('#cover.'+mode+' svg').count(),1);
-      for(const [width,height] of [[320,568],[390,844],[844,390]]){
+      for(const [width,height] of [[320,568],[390,844],[844,390],[800,1280],[1280,800]]){
         await page.setViewportSize({width,height});
         await page.waitForTimeout(150);
         const bounds=await value(()=>[...document.querySelectorAll('#player .transport button,#player .top button,#player .dock button,#seek')].every(b=>{

@@ -561,6 +561,14 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         boolean attached=false;
         try{
             if(storage){
+                var sampleLines=new JSONArray().put(new JSONObject().put("time",1500).put("text","Hola")
+                    .put("syllabus",new JSONArray().put(new JSONObject().put("time",1510).put("text","Hola"))));
+                if(!LyricSearch.timedLines(sampleLines,10).equals("[00:01.500]<00:01.510>Hola"))
+                    throw new AssertionError("LyricsPlus timestamps");
+                if(!LyricSearch.timedLines(new JSONArray().put(new JSONObject().put("time",30000).put("text","X")),10).isEmpty())
+                    throw new AssertionError("LyricsPlus duration");
+                if(!LyricSearch.ttml("<tt><body><p begin='00:01.50'>Hola</p></body></tt>",5).contains("[00:01.500]"))
+                    throw new AssertionError("Better Lyrics timestamps");
                 checkStorage(app);
                 report.putString("storage","OKTEST Room transactions, video sync, EQ, LRC widget, backup preview and library import, shuffled insertion, sleep fade, queue and download migration, Replay, cleanup, offline playback, cached audio, AAC, batch pause, unmetered hold, manual pause, network resume, radio queue restore, framework stop, one-tap resume, background playback, private listening, history acknowledgement");
                 result=Activity.RESULT_OK;return;
