@@ -1224,7 +1224,19 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 for(int k=0;k<n;k++)if(!old.getString(k).equals(player.getMediaItemAt(k).mediaId))return;
                 List<MediaItem> items=new ArrayList<>();
                 for(int k=0;k<tail.length();k++)items.add(item(tail.getJSONObject(k),false));
-                if(!items.isEmpty())player.replaceMediaItems(1,n,items);
+                if(!items.isEmpty()){
+                    player.replaceMediaItems(1,n,items);
+                    // Keep the seed first so the random order cannot end on the seed.
+                    if(player.getShuffleModeEnabled()){
+                        int[] order=shuffleOrder();
+                        for(int k=1;k<order.length;k++){
+                            if(order[k]!=0)continue;
+                            order[k]=order[0];order[0]=0;
+                            player.setShuffleOrder(new androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order,System.nanoTime()));
+                            break;
+                        }
+                    }
+                }
             }
             case "enqueue" -> enqueue(item(arg.getJSONObject("song"),false),arg.optBoolean("next"));
             case "remove" -> {if(j>=0 && j<n)player.removeMediaItem(j);}

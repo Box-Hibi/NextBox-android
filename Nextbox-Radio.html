@@ -338,13 +338,25 @@ function heard(i){
 }
 function showFav(){let on=fav.includes(active);$('heart').innerHTML=svg('heart');$('heart').className=on?'liked':'';$('heart').setAttribute('aria-pressed',on)}
 function like(i){fav=fav.includes(i)?fav.filter(x=>x!==i):[i,...fav];keep('fav',fav);showFav();list()}
+const hasProfile=[];
 let socialOnly=false;
 function setSocial(on){socialOnly=on;$('withSocial').setAttribute('aria-pressed',String(on))}
 $('withSocial').onclick=()=>{setSocial(!socialOnly);tab(mode)};
 function list(){
  const q=fold($('query').value.trim()),cc=$('country').value;
- const source=mode==='all'?(cityFilter?.ids||byCountry.get(cc)?.ids||stations.map((_,i)=>i)):mode==='favs'?fav:historyIds;
- filtered=source.filter(i=>(!cc||groups[i].cc===cc)&&(!q||terms[i].includes(q))&&(!socialOnly||profiles(stations[i][8]).length||socialLink(stations[i][8])));
+ const parts=q.split(/\s+/).filter(Boolean);
+ const source=mode==='all'?(cityFilter?.ids||byCountry.get(cc)?.ids||terms.keys()):mode==='favs'?fav:historyIds;
+ filtered=[];
+ for(const i of source){
+   if(cc&&groups[i].cc!==cc)continue;
+   if(q&&!parts.every(part=>terms[i].includes(part)))continue;
+   if(socialOnly){
+     const home=stations[i][8]||'';
+     if(hasProfile[i]===undefined)hasProfile[i]=Boolean(profiles(home).length||socialLink(home));
+     if(!hasProfile[i])continue
+   }
+   filtered.push(i)
+ }
  $('matches').textContent=filtered.length.toLocaleString('es-EC')+' radios';
  const rows=filtered.slice(0,shown);
  $('list').innerHTML=rows.map(i=>{
@@ -363,7 +375,7 @@ $('list').onclick=e=>{
  let el=e.target.closest('button');if(!el)return;
  if(el.id==='loadmore'){shown+=40;list();return}
  if(el.hasAttribute('data-like'))like(+el.dataset.like);
- else{const i=+el.dataset.station;queue=filtered.slice();select(i)}
+ else{const i=+el.dataset.station;queue=filtered;select(i)}
 };
 function openList(g=null){setSocial(false);$('query').value=g&&!g.national?g.city:'';$('country').value=g?.cc||'';cityFilter=g?.national?null:g;tab('all');document.body.classList.add('open');if(!g)$('query').focus()}
 function closeList(){document.body.classList.remove('open');$('query').blur()}

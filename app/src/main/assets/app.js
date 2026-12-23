@@ -386,6 +386,24 @@ function rankMix(seed,items,station=false,exclude=[],limit=30){
  }
  return out
 }
+// Keep only a few station responses in memory. Always re-rank against current preferences.
+const mixCache=new Map();
+function requestMix(t,ticket){
+ const videoId=videoKey(t),hit=mixCache.get(videoId);
+ if(!db.privateMode&&hit&&performance.now()-hit.time<180000){
+  queueMicrotask(()=>receive('station',{token:ticket,data:hit.data.map(x=>({...x}))}));return
+ }
+ send('station',{videoId,token:ticket})
+}
+function rememberMix(t,data){
+ const key=videoKey(t);
+ if(!key||!data.length||db.privateMode)return;
+ const old=mixCache.get(key);
+ if(old&&performance.now()-old.time<180000)return;
+ mixCache.delete(key);
+ if(mixCache.size>=4)mixCache.delete(mixCache.keys().next().value);
+ mixCache.set(key,{time:performance.now(),data:data.slice(0,60).map(x=>({...x}))})
+}
 const canMixOnline=t=>videoKey(t)&&navigator.onLine!==false&&!isPaused('streaming');
 function nearbyMix(t,exclude=[],limit=12){
  const items=navigator.onLine===false||isPaused('streaming')?library:
@@ -398,12 +416,13 @@ function playSuggestion(t,resume=0){
  start(initial,0,false,resume);
  if(!canMixOnline(t))return;
  autoTail={token:++token,t,expected:initial.map(s=>s.id)};
- send('station',{videoId:videoKey(t),token:autoTail.token})
+ requestMix(t,autoTail.token)
 }
 function mixResponse(v){
  const {t,expected}=autoTail;autoTail=null;
  if(!canMixOnline(t))return;
  const data=Array.isArray(v.data)?v.data:[];polish(data);
+ rememberMix(t,data);
  const tracks=rankMix(t,data,true);
  if(tracks.length){
   if(tracks.length<8)tracks.push(...nearbyMix(t,tracks,8-tracks.length));
@@ -1658,7 +1677,7 @@ function suggestNext(){
  if(state.offlineWait||!canMixOnline(t)||db.src==='local')return renderSuggestions(t,[],false,true);
  suggestTicket=++token;
  renderSuggestions(t,[],true,false);
- send('station',{videoId:videoKey(t),token:suggestTicket})
+ requestMix(t,suggestTicket)
 }
 function renderSuggestions(t,data,loading,offline){
  const saved=new Set(library.map(s=>s.id));
@@ -2001,7 +2020,7 @@ function transferLabel(f){
   f.status==='waiting'?(f.problem==='metered'?tr('Esperando una red sin límite','Waiting for unmetered network'):
    f.problem==='saver'?tr('Ahorro de datos de Android','Android Data Saver'):tr('Esperando conexión','Waiting for connection')):
   f.status==='retry'?tr('Reintentando…','Retrying…'):tr('Descargando','Downloading');
- return label+(f.bytes>0?' · '+byteSize(f.bytes):'')
+ return label+(f.bytes>0?' · '+byteSize(f.bytes)+(f.total>0?' / '+byteSize(f.total):''):'')
 }
 function transferPanel(){
  const active=[...transfers.values()].filter(t=>t.status!=='failed');
@@ -3059,6 +3078,7 @@ function receive(name,v){
    suggestTicket=0;
    if(dialog==='suggestions'&&current()?.id===suggestSeed){
     const data=Array.isArray(v.data)?v.data:[];polish(data);
+    rememberMix(current(),data);
     renderSuggestions(current(),data,false,false)
    }
    return

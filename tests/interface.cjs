@@ -164,6 +164,12 @@ const assert = require('node:assert/strict');
     await globe.waitForFunction(()=>document.querySelector('#catalog').textContent.startsWith('Catálogo')||document.querySelector('#catalog').textContent.includes('sin conexión'),null,{timeout:16000}).catch(()=>{});
     console.log('MAP',await globe.evaluate(()=>[inApp,stations.length,!!atlas,natural,location.href,document.querySelector('#catalog').textContent,document.querySelector('#error').textContent]));
     await globe.waitForFunction(()=>stations.length>5000&&!!atlas,null,{timeout:8000});
+    assert.ok(await globe.evaluate(()=>{
+      const field=document.getElementById('query');
+      field.value='Ecuador Canela';list();
+      const ok=filtered.includes(0);
+      field.value='';list();return ok
+    }));
     console.log('OKTEST coverage',await globe.evaluate(()=>[stations.length,byCountry.size,byCountry.get('EC').ids.length]));
     const good=await globe.evaluate(()=>{
       for(const z of [1,2,4,8,12]){
@@ -252,6 +258,7 @@ const assert = require('node:assert/strict');
       const saved={...db},old=state,oldQueue=queue;
       const check=(ok,why)=>{if(!ok)throw Error(why)};
       try{
+        mixCache.clear();
         Object.assign(db,{likes:[familiar],history:[seed,familiar],bookmarks:{[seed.id]:13000},skips:{},hiddenTracks:[],artistMix:false,src:'yt'});
         state={idx:0,shuffle:true};queue=[seed];
         commands.recent(seed.id);
@@ -270,11 +277,12 @@ const assert = require('node:assert/strict');
         db.artistMix=true;db.hiddenTracks=[];
         check(rankMix(seed,[same,match],true).length===1,'same artist only');
         db.artistMix=false;
-        suggestNext();receive('station',{token:suggestTicket,data:[match,familiar,seed]});
+        check(mixCache.has(videoKey(seed)),'station cached');
+        mixCache.clear();suggestNext();receive('station',{token:suggestTicket,data:[match,familiar,seed]});
         check(proposals[0].id===match.id&&!proposals.some(t=>t.id===familiar.id),'queue suggestions');
         close()
       }finally{
-        db=saved;state=old;queue=oldQueue;autoTail=null;suggestTicket=0
+        mixCache.clear();db=saved;state=old;queue=oldQueue;autoTail=null;suggestTicket=0
       }
     },sample);
     console.log('OKTEST salsa mix, shuffled playback, resume, stale results, manual suggestions');
