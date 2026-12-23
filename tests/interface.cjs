@@ -238,7 +238,12 @@ const assert = require('node:assert/strict');
     await call('feed',{token:requests[0][1].token,data:[{title:'Selección',items:sample}]});
     await call('feed',{token:requests[1][1].token,data:[]});
     assert.equal(await page.locator('.hero').count(),4);
+    assert.equal(await page.locator('.movie').count(),0);
+    await click('homeSection','discover');
     assert.equal(await page.locator('.movie').count(),1);
+    assert.equal(await page.locator('main .surpriseSong').count(),1);
+    await click('homeSection','today');
+    assert.equal(await page.locator('.hero').count(),4);
     await page.waitForFunction(()=>document.querySelector('.hero img').naturalWidth===1200);
     await value(()=>{const rail=$('.heroes');rail.scrollLeft=rail.clientWidth*2;rail.dispatchEvent(new Event('scroll'))});
     await page.waitForFunction(()=>document.querySelectorAll('.hero img')[1].naturalWidth===96 &&
