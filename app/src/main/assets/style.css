@@ -826,11 +826,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 /* Beta 16 • shared surfaces and responsive layout */
 :root{--gap:clamp(16px,5vw,32px);--base:#0d0d12;--card:#202028;--sub:#b9b9c7}
 body{--edge:inset 0 1px #ffffff17,inset 0 0 0 1px #ffffff08;--tint:color-mix(in srgb,var(--accent) 10%,#16161e)}
-body:not(.amoled):not(.lightMode):not([data-finish=solid]) main{background:radial-gradient(ellipse 90% 400px at 0 0,var(--tint),transparent)}
-body[data-finish=mist]{--tint:color-mix(in srgb,var(--accent) 24%,#14131c)}
-body[data-finish=mist]:not(.amoled) main{background:radial-gradient(ellipse at 100% 18%,#6de0de18,transparent 55%),linear-gradient(155deg,var(--tint),#11131a 60%)}
-body[data-finish=solid],body.lightMode{--edge:none;--glass:none}
-body[data-finish=solid] :is(nav,#mini,.field,.worldEntry),body.lightMode :is(nav,#mini){background:#202026!important;backdrop-filter:none}
+body:not(.amoled):not(.lightMode) main{background:radial-gradient(ellipse 90% 400px at 0 0,var(--tint),transparent)}
+body.lightMode{--edge:none;--glass:none}
+body.lightMode :is(nav,#mini){background:#202026!important;backdrop-filter:none}
 main[data-page] .section{align-items:center;margin-block:25px 13px;gap:8px}
 main .section h2{font-size:clamp(20px,5.2vw,24px);line-height:1.2;letter-spacing:-.65px;min-width:0}
 main .section button{background:#ffffff0d;border-radius:50%;padding:7px;flex:none}
@@ -960,3 +958,110 @@ main[data-page=library]>.choices{flex-wrap:wrap;row-gap:7px}
 main[data-page=library]>.choices button{min-height:40px}
 #sheet[data-view=eq] .choices{flex-wrap:wrap;gap:6px}
 #sheet[data-view=eq] .choice{min-height:40px}
+
+/* Navigation and listening surfaces */
+main[data-page=home]>header{margin:0 auto 12px}
+main[data-page=home]>header .line{gap:6px}
+main[data-page=home]>header .avatar{width:36px;height:36px}
+.homeNav,.homeTools,.profileLinks{display:flex;align-items:center;gap:8px}
+.homeNav{margin-bottom:16px}
+.homeNav button{min-height:40px;padding:0 14px;font-size:14px;font-weight:650;white-space:nowrap;border-radius:30px;color:var(--sub)}
+.homeNav .chosen{background:white;color:#121218}
+.homeNav .openFm{margin-left:auto;display:flex;gap:6px;align-items:center;background:var(--tint);color:var(--accent)}
+main[data-page=home] .billboard{margin:0 auto;width:100%;border-radius:28px;overflow:hidden}
+main[data-page=home] .billboard .hero{height:clamp(190px,26vh,278px);align-items:center;isolation:isolate}
+main[data-page=home] .hero .stationHeroArt{left:77%;top:48%;width:min(48%,255px)}
+main[data-page=home] .hero .story{position:relative;padding:0 0 8px clamp(16px,4vw,32px);width:63%;z-index:1}
+main[data-page=home] .hero .story h1{font-size:clamp(22px,6vw,34px);letter-spacing:-.045em;line-height:1.09;margin-block:7px 8px;overflow-wrap:anywhere}
+main[data-page=home] .hero .story p{font-size:14px}
+main[data-page=home] .hero .kicker{font-size:9px;letter-spacing:.09em;flex-wrap:wrap}
+main[data-page=home] .hero .line{margin-top:12px;gap:5px}
+main[data-page=home] .hero .line .primary{padding:0 14px;font-size:13px;min-height:36px;height:38px}
+main[data-page=home] .hero:not(.stationHero) .line .primary{font-size:0;gap:0;width:40px;justify-content:center;border-radius:50%}
+main[data-page=home] .hero:not(.stationHero)>img{inset:50% 5% auto auto;translate:0 -50%;width:min(39%,220px);height:auto;aspect-ratio:1;transform:none!important;border-radius:18px;box-shadow:0 12px 24px #0006}
+main[data-page=home] .hero:not(.stationHero) .story{width:54%}
+main[data-page=home] .hero:not(.stationHero):after{background:linear-gradient(115deg,var(--tint),transparent 82%);z-index:-3}
+main[data-page=home] .dots{bottom:9px;right:20px}
+.homeTools,.profileLinks{margin-block:13px 4px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.shortcut,.prefTile{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;box-shadow:var(--edge);background:#ffffff09;border-radius:16px;font-size:13px;font-weight:550;text-align:center}
+.shortcut svg,.prefTile svg{color:var(--accent)}
+.recentGrid,.recordWall,.sleeves,.prefGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.recentTile{min-width:0;display:flex;align-items:center;gap:10px;background:#ffffff09;box-shadow:var(--edge);border-radius:15px;overflow:hidden;padding-right:7px}
+.recentTile img{width:54px;height:58px;border-radius:13px;flex:none}
+.recentTile strong{font-size:13px}.recentTile small{font-size:11px}
+main .recordWall{margin-block:14px;gap:18px 13px}
+main .recordWall .card{width:100%!important;min-width:0}
+main .recordWall img{border-radius:20px}
+main .sleeves{gap:18px 14px}
+.sleeves .action{display:flex;flex-direction:column;align-items:stretch;min-width:0;padding:0;gap:10px}
+.sleeves .action>.mosaic{display:grid;width:100%;height:auto;aspect-ratio:1;border-radius:20px}
+.sleeves .action>svg:last-child{display:none}
+.sleeves .action strong{font-size:16px}
+main .libQuick{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:14px}
+main .libQuick .quick{flex-direction:column;justify-content:center;padding:10px 1px;font-size:11px;gap:8px;min-height:85px;text-align:center;border-radius:18px}
+.libQuick .quick svg,.libQuick .quick .mosaic{width:29px;height:29px}
+main .profileHub{isolation:isolate;position:relative;overflow:hidden;border-radius:30px;padding:12px 18px 18px;background:linear-gradient(146deg,var(--tint),#191920);box-shadow:var(--edge)}
+main .profileHub .profile{gap:14px}
+.profileHub .profile .avatar{width:64px;height:64px}
+.profileHub .profile .grow strong{font-size:24px;letter-spacing:-.8px}
+.profileNumbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0 20px}
+.profileNumbers div{text-align:center;display:grid;gap:3px}.profileNumbers div+div{border-left:1px solid #ffffff1c}
+.profileNumbers b{font-size:21px;font-variant-numeric:tabular-nums}.profileNumbers small{font-size:12px}
+.profileLinks{grid-template-columns:1fr 1fr;margin:0}
+.prefGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.prefTile{min-width:0;min-height:92px;flex-direction:column;padding:12px 3px;gap:12px;overflow-wrap:anywhere;font-size:12px}
+.prefTile span{max-width:100%}
+main[data-page=user] .profileActions .flowEntry{margin-block:16px 12px;max-width:none}
+main[data-page=user] .profileGroups .action{background:none;box-shadow:none;border-bottom:1px solid #ffffff12;border-radius:0;padding:10px 2px}
+.deckPeek{display:none}
+.nextPreview{display:flex;align-items:center;gap:12px;width:100%;min-width:0;text-align:left;padding:9px 14px 9px 9px;border-radius:20px;background:#ffffff11;box-shadow:var(--edge)}
+.nextPreview img{width:42px;height:42px;border-radius:11px}
+.nextPreview strong{font-size:14px}.nextPreview small{font-size:12px;color:inherit;opacity:.74}
+.paper .nextPreview{background:#1414210a;box-shadow:inset 0 0 0 1px #00000008;color:#19191d}
+@media(max-width:450px){
+ .homeTools .shortcut{flex-direction:column;font-size:11px;gap:5px;min-height:59px}
+ .recentTile img{width:43px;height:56px}.recentTile{gap:7px}
+ .prefGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .prefTile{flex-direction:row;gap:9px;justify-content:flex-start;text-align:left;padding:11px;min-height:64px}
+ .prefTile svg{width:20px}
+}
+@media(max-width:365px){
+ .homeNav button{padding-inline:10px;font-size:13px}
+ main[data-page=home]>header .brand{font-size:20px}
+ main[data-page=home]>header .line{gap:3px}
+ .prefTile{padding:8px;gap:5px;font-size:11px}
+ main .libQuick .quick{font-size:10px}
+}
+@media(orientation:portrait) and (min-height:700px){
+ body[data-deck=panel] #player:not([data-style=radio],[data-style=video],[data-style=immersive]) .deckPeek{display:flex;flex:none;padding:0 5% max(12px,2.3vh)}
+ body[data-deck=panel] #player:not([data-style=radio],[data-style=video],[data-style=immersive]) #cover{max-width:min(79vw,39vh);margin-block:auto}
+ body[data-deck=panel] #player:not([data-style=radio],[data-style=video],[data-style=immersive]) .playerInfo{min-height:190px;max-height:265px;flex:1;gap:3px}
+ body[data-deck=panel] #player:not([data-style=radio],[data-style=video],[data-style=immersive]) .dock{height:65px;min-height:65px;padding-block:4px 8px}
+}
+@media(min-width:700px){
+ .recentGrid,.sleeves{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .recordWall{grid-template-columns:repeat(4,minmax(0,1fr))}
+ main[data-page=user]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 24px;align-items:start;grid-template-areas:"profile actions" "groups actions"}
+ main[data-page=user] .profileHub{grid-area:profile}
+ main[data-page=user] .profileActions{grid-area:actions}
+ main[data-page=user] .profileGroups{grid-area:groups}
+ main[data-page=user] .profileActions .flowEntry{margin-top:0}
+ .prefTile{min-height:122px}
+ main[data-page=home] .billboard .hero .stationHeroArt{left:74%;width:min(40%,250px)}
+ main[data-page=home] .hero .story h1{font-size:36px}
+}
+@media(min-width:900px) and (min-height:580px){
+ body:not(.flat) footer,body.flat footer{position:fixed;inset:0 auto 0 0;width:112px;padding:18px 10px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;background:#ffffff04;border-right:1px solid #ffffff10}
+ footer nav,body.flat footer nav{display:flex;flex-direction:column;gap:12px;width:100%;flex:none;height:auto;border:0;background:none;box-shadow:none;padding:0;overflow:visible}
+ footer nav .liquid{display:none}
+ footer nav .navitem{flex:none;height:80px;border-radius:23px;gap:8px}
+ footer nav .navitem.active{background:var(--tint);box-shadow:var(--edge)}
+ footer nav .navitem svg{width:26px;height:26px}
+ footer nav .navitem span{font-size:12px}
+ body footer #mini:not(:empty){position:fixed;bottom:18px;left:calc(50% + 56px);transform:translateX(-50%);width:min(610px,70vw);height:68px;margin:0}
+ body footer #mini:empty{display:none}
+ body:has(footer:not([hidden])) main[data-page]{left:112px;--gap:max(28px,calc((100vw - 1192px)/2));padding-bottom:115px}
+ .sleeves{grid-template-columns:repeat(4,minmax(0,1fr))}
+ body[data-deck=panel] #player:not([data-style=radio],[data-style=video],[data-style=immersive]) .playerBody{grid-template-areas:"art info" "art dock" "art peek";grid-template-rows:1fr auto auto}
+ body[data-deck=panel] #player .deckPeek{display:flex;grid-area:peek;margin-top:16px}
+}

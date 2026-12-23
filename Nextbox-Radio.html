@@ -46,6 +46,13 @@ footer.row{grid-template-columns:42px minmax(0,1fr) 42px 60px auto}.controls{gri
 @media(max-height:440px){.embedded #dockWorld{position:fixed;right:64px;top:8px;z-index:5}}
 @media(max-width:365px){.embedded #random{font-size:0;gap:0;padding:0 10px}}
 button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+body.guide main .space{display:none}
+body.guide main .panel{display:flex;flex-direction:column;position:fixed;inset:74px 12px 112px;z-index:4;transform:none;visibility:visible;pointer-events:auto;opacity:1;width:auto;height:auto;max-height:none;margin:auto;max-width:1100px;border-radius:22px;padding:14px}
+body.guide #list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:6px;align-content:start;flex:1;overflow:auto}
+body.guide .station{min-width:0;background:#ffffff08;padding-inline:8px;border-radius:14px}
+body.guide #closeList{display:flex}
+body.guide .panel h2:after{content:' · Guía';color:var(--lime)}
+body.guide main .panel>.row{position:static;display:flex;flex:none}body.guide main .panel h2{display:block;font-size:19px}body.guide main .panel #closeList{display:flex;align-items:center;justify-content:center;min-height:40px;min-width:40px}
 </style>
 <header><button id="exitWorld" aria-label="Volver a mi música"><svg viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7"/></svg></button><button id="dockWorld" hidden aria-label="Minimizar radio"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button><div class="brand" data-icon="cat"></div><b>Nextbox</b><span class="grow"></span><button id="random" class="pill" aria-label="Escuchar al azar"><span data-icon="shuffle"></span>Sorpréndeme</button><button id="finder" class="hideDesktop" data-icon="search" aria-label="Buscar emisoras"></button><button id="info" data-icon="info" aria-label="Acerca de Nextbox Radio Beta"></button></header>
 <main><section class="space"><canvas id="earth" tabindex="0" aria-label="Mapa mundial de radios. Gira con las flechas, usa más y menos para acercarte o elige una emisora de la lista."></canvas>
@@ -61,7 +68,7 @@ button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 <button id="profile" aria-label="Redes y web de la emisora">Redes</button><button id="more" class="hideDesktop" aria-label="Emisoras" data-icon="search"></button></footer>
 <dialog id="profileCard"><div class="row"><div class="mono grow">Conecta con la radio</div><button id="closeProfile" data-icon="close" aria-label="Cerrar"></button></div><h2 id="profileName"></h2><small id="profileLocation"></small><a id="homepage" target="_blank" rel="noopener noreferrer"></a><div id="networkLinks"></div><small id="profileNote"></small><div id="liveExtras"><button class="pill" id="shareStation">Compartir emisora</button><button class="pill" id="reportStation">Informar de un fallo</button></div></dialog>
 <dialog id="about"><div class="row"><h2 class="grow">Nextbox Radio · Beta</h2><button data-icon="close" id="closeInfo" aria-label="Cerrar"></button></div>
-<p>Explora la Tierra o pulsa <b>Sorpréndeme</b>. Toca <b>Puntos / Tierra / Noche / Aurora</b> para cambiar de mapa. Los anillos reúnen varias señales. Usa dos dedos o los botones de zoom para ver cantidades o toca un grupo para elegir.</p>
+<p>Explora la Tierra o pulsa <b>Sorpréndeme</b>. Toca <b>Puntos / Tierra / Guía</b> para cambiar de mapa. Los anillos reúnen varias señales. Usa dos dedos o los botones de zoom para ver cantidades o toca un grupo para elegir.</p>
 <p>El audio en vivo usa internet y puede consumir datos móviles. Algunas emisoras pueden estar fuera de servicio, cambiar de enlace, usar un formato incompatible o tener restricciones regionales. Si una falla, prueba la siguiente.</p>
 <p>Las ubicaciones son aproximadas. El azul indica emisoras sin ciudad confirmada. Los servidores de las emisoras y los sitios externos reciben tu conexión. Los favoritos y las últimas sintonías se guardan en este dispositivo.</p>
 <div id="directoryTools" hidden><button id="updateDirectory" class="pill">Actualizar directorio</button><p id="directoryState" role="status">Descarga opcional de datos desde GitHub. Se recomienda wifi.</p></div>
@@ -108,11 +115,12 @@ let W,H,X,Y,R,lon=-69,lat=8,zoom=1,tween=0,markers=[],active=0,pointer=null,mode
 
 // Natural Earth 1:110m. Build the equirectangular texture only on request.
 let natural=false,atlas,tilt=document.createElement('canvas'),lastMove=0;
-const maps={dots:'Puntos',earth:'Tierra',night:'Noche',aurora:'Aurora'};
+const maps={dots:'Puntos',earth:'Tierra',guide:'Guía'};
 let skinMode='dots';
 try{const saved=worldStorage.getItem('nb-world-skin');if(Object.prototype.hasOwnProperty.call(maps,saved))skinMode=saved}catch{}
 function chooseSkin(){
  natural=skinMode==='earth';
+ document.body.classList.toggle('guide',skinMode==='guide');
  $('skin').textContent=maps[skinMode];
  $('skin').setAttribute('aria-label','Mapa '+maps[skinMode]+'. Cambiar estilo')
 }
@@ -162,6 +170,7 @@ function resize(){
  X=W*.5;Y=H*.515;R=Math.min(W*.434,H*(H<450?.365:.394));draw()
 }
 function draw(){
+ if(skinMode==='guide'||!W||!H)return;
  const s=sin(lon*D),c=cos(lon*D),u=sin(lat*D),v=cos(lat*D),r=R*zoom;
  function project([x,y,z]){let k=x*s+z*c;return [X+r*(x*c-z*s),Y-r*(y*v-k*u),y*u+k*v]}
  ctx.clearRect(0,0,W,H);
@@ -170,15 +179,15 @@ function draw(){
  ctx.globalAlpha=1;
  let aura=ctx.createRadialGradient(X,Y,r*.9,X,Y,r*1.28);aura.addColorStop(0,'#3b9cff80');aura.addColorStop(.4,'#317dd122');aura.addColorStop(1,'#3573cd00');disk(X,Y,r*1.28,aura);
  const sea=ctx.createRadialGradient(X-r*.38,Y-r*.47,r*.03,X,Y,r);
- const night=skinMode==='night',polar=skinMode==='aurora';
- (night?[[0,'#232036'],[.9,'#090c1c'],[1,'#6e5681']]:polar?[[0,'#245763'],[.8,'#082537'],[1,'#59979b']]:[[0,'#204669'],[.55,'#122c4c'],[.92,'#0a1c37'],[.99,'#183857'],[1,'#5487a8']]).forEach(x=>sea.addColorStop(...x));disk(X,Y,r,sea);
+
+ ([[0,'#204669'],[.55,'#122c4c'],[.92,'#0a1c37'],[.99,'#183857'],[1,'#5487a8']]).forEach(x=>sea.addColorStop(...x));disk(X,Y,r,sea);
  const fast=flying&&flight<.8;
  ctx.save();ctx.clip();
  if(natural)surface(r,u,v,fast||pointer||pinch||performance.now()<lastMove);else{
  ctx.strokeStyle='#b3def521';ctx.lineWidth=.75;ctx.beginPath();
  function curve(a,b){let last=false;for(let t=0;t<=180;t+=3){let [x,y,z]=project(sphere(a===null?t-90:a,b===null?t*2:b));if(z>=0){if(last)ctx.lineTo(x,y);else ctx.moveTo(x,y)}last=z>=0}}
  for(let t=-75;t<=75;t+=15)curve(t,null);for(let t=-180;t<180;t+=15)curve(null,t);ctx.stroke();
- const landColor=ctx.createLinearGradient(X-.65*r,Y-r,X+r*.55,Y+r);landColor.addColorStop(0,'#c5f2ff');landColor.addColorStop(.48,'#7cb7ed');landColor.addColorStop(1,'#4370ae');ctx.fillStyle=night?'#765d88':polar?'#54c7b5':landColor;ctx.globalAlpha=.58;
+ const landColor=ctx.createLinearGradient(X-.65*r,Y-r,X+r*.55,Y+r);landColor.addColorStop(0,'#c5f2ff');landColor.addColorStop(.48,'#7cb7ed');landColor.addColorStop(1,'#4370ae');ctx.fillStyle=landColor;ctx.globalAlpha=.58;
  const size=lim(r*.0062,.78,3.6);ctx.beginPath();
  for(let i=0;i<dots.length;i+=fast?2:1){const [x,y,z]=project(dots[i]);if(z<.015||x<0||x>W||y<0||y>H)continue;let d=size*(.57+.43*z);if(fast){ctx.rect(x-d,y-d,d*2,d*2);continue}ctx.moveTo(x+d,y);ctx.arc(x,y,d,0,6.284);}ctx.fill();}ctx.restore();
  const buckets=new Map(),detailed=zoom>=1.65&&!fast,cell=fast?30:detailed?47:Math.max(32,Math.min(46,W/11));
@@ -215,7 +224,7 @@ function draw(){
     ctx.fillStyle='#102642';ctx.fillText(count>99?'99+':count,x,y+4)
   }else{
     let a=fast?3:multi?6.8:4.5;
-    disk(x,y,a+1.8,'#051326cc');disk(x,y,a,night?'#ffce87':polar?'#dbff81':g.national?'#7fdcff':'#fff');
+    disk(x,y,a+1.8,'#051326cc');disk(x,y,a,g.national?'#7fdcff':'#fff');
     if(multi&&!fast)disk(x,y,2.3,'#112e46')
   }
  }
@@ -388,7 +397,7 @@ $('list').onclick=e=>{
  else{const i=+el.dataset.station;queue=filtered;select(i)}
 };
 function openList(g=null){setSocial(false);$('query').value=g&&!g.national?g.city:'';$('country').value=g?.cc||'';cityFilter=g?.national?null:g;tab('all');document.body.classList.add('open');if(!g)$('query').focus()}
-function closeList(){document.body.classList.remove('open');$('query').blur()}
+function closeList(){if(skinMode==='guide'){skinMode='dots';chooseSkin();try{worldStorage.setItem('nb-world-skin','dots')}catch{}requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')))}document.body.classList.remove('open');$('query').blur()}
 $('finder').onclick=$('more').onclick=()=>openList();$('closeList').onclick=closeList;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeList()});
 $('heart').onclick=()=>like(active);$('info').onclick=()=>$('about').showModal();$('closeInfo').onclick=()=>$('about').close();
@@ -551,7 +560,7 @@ if(inApp){
  });
  window.radioBack=()=>{
   const dlg=document.querySelector('dialog[open]');if(dlg){dlg.close();return true}
-  if(document.body.classList.contains('open')){closeList();return true}
+  if(skinMode==='guide'||document.body.classList.contains('open')){closeList();return true}
   return false
  };
  $('about').onclose=()=>{try{worldStorage.setItem('nb-world-beta','1')}catch{}};
