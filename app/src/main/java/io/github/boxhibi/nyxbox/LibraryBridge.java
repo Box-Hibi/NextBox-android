@@ -1,6 +1,7 @@
 package io.github.boxhibi.nyxbox;
 
 import android.os.Process;
+import android.os.Bundle;
 import androidx.media3.common.*;
 import androidx.media3.session.*;
 import androidx.media3.session.MediaSession.ControllerInfo;
@@ -30,14 +31,95 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
             deck.player.pause();
         }
     }
+    static final SessionCommand HEART=new SessionCommand("nextbox.favorite",Bundle.EMPTY);
+    static final SessionCommand REPEAT=new SessionCommand("nextbox.repeat",Bundle.EMPTY);
+    private int lastHeart=-1,lastRepeat=-1;
+    private Set<String> liked=new HashSet<>();
+    private JSONObject pendingLikes=new JSONObject();
+    private int serial;
+
+    void loadFavorites(){
+        liked=new HashSet<>(deck.prefs.getStringSet("favoriteIds",Collections.emptySet()));
+        serial=deck.prefs.getInt("favoriteSerial",0);
+        try{pendingLikes=new JSONObject(deck.prefs.getString("favoriteChanges","{}"));}catch(JSONException ignored){}
+        if(!deck.prefs.contains("favoriteIds")){
+            JSONArray list=favorites();
+            for(int i=0;i<list.length();i++)liked.add(list.optJSONObject(i).optString("id"));
+        }
+    }
+    void buttons(){
+        String id=deck.current();
+        boolean song=!deck.liveRadio()&&!id.isEmpty()&&!id.startsWith("live:");
+        int heart=song?(liked.contains(id)?1:0):-1,repeat=song?deck.player.getRepeatMode():-1;
+        if(heart==lastHeart&&repeat==lastRepeat)return;
+        lastHeart=heart;lastRepeat=repeat;
+        if(!song){deck.session.setMediaButtonPreferences(Collections.emptyList());return;}
+        int icon=repeat==1?CommandButton.ICON_REPEAT_ONE:repeat==2?CommandButton.ICON_REPEAT_ALL:CommandButton.ICON_REPEAT_OFF;
+        deck.session.setMediaButtonPreferences(ImmutableList.of(
+            new CommandButton.Builder(heart==1?CommandButton.ICON_HEART_FILLED:CommandButton.ICON_HEART_UNFILLED)
+                .setSlots(CommandButton.SLOT_OVERFLOW).setSessionCommand(HEART)
+                .setDisplayName(heart==1?"Quitar de favoritos":"Añadir a favoritos").build(),
+            new CommandButton.Builder(icon).setSlots(CommandButton.SLOT_OVERFLOW).setSessionCommand(REPEAT)
+                .setDisplayName(repeat==1?"Repetir todas":repeat==2?"Desactivar repetición":"Repetir una").build()));
+    }
+    // Retain desired states until the WebView confirms its Room transaction. A toggle
+    // replayed after process death must never invert the favorite a second time.
+    void replayFavorites(){
+        if(pendingLikes.length()==0||!deck.showing())return;
+        try{
+            JSONArray changes=new JSONArray();
+            for(Iterator<String> it=pendingLikes.keys();it.hasNext();)changes.put(pendingLikes.get(it.next()));
+            deck.ui.event("favoriteChanges",new JSONObject().put("ticket",serial).put("changes",changes));
+        }catch(JSONException ignored){}
+    }
+    void syncFavorites(JSONObject arg)throws JSONException{
+        if(pendingLikes.length()>0&&arg.optInt("ticket")!=serial)return;
+        JSONArray list=arg.getJSONArray("likes"),ids=arg.optJSONArray("ids");
+        liked.clear();
+        if(ids!=null){for(int i=0;i<ids.length();i++)liked.add(ids.getString(i));}
+        else for(int i=0;i<list.length();i++)liked.add(list.getJSONObject(i).getString("id"));
+        pendingLikes=new JSONObject();
+        deck.prefs.edit().putStringSet("favoriteIds",new HashSet<>(liked)).putString("voiceLikes",list.toString())
+            .remove("favoriteChanges").apply();
+        buttons();
+    }
+    void toggleFavorite()throws Exception{
+        JSONObject t=deck.at(deck.player.getCurrentMediaItemIndex());
+        String id=t.getString("id");
+        boolean add=!liked.contains(id);
+        if(add)liked.add(id);else liked.remove(id);
+        pendingLikes.put(id,new JSONObject().put("track",t).put("liked",add));
+        JSONArray before=favorites(),after=new JSONArray();
+        if(add)after.put(t);
+        for(int i=0;i<before.length()&&after.length()<300;i++){
+            JSONObject old=before.optJSONObject(i);
+            if(old!=null&&!id.equals(old.optString("id")))after.put(old);
+        }
+        deck.prefs.edit().putStringSet("favoriteIds",new HashSet<>(liked)).putString("voiceLikes",after.toString())
+            .putInt("favoriteSerial",++serial).putString("favoriteChanges",pendingLikes.toString()).apply();
+        buttons();replayFavorites();
+    }
+    @Override public ListenableFuture<SessionResult> onCustomCommand(MediaSession s,ControllerInfo c,SessionCommand cmd,Bundle args){
+        if(!allowed(c))return Futures.immediateFuture(new SessionResult(SessionError.ERROR_PERMISSION_DENIED));
+        try{
+            if(deck.liveRadio()||deck.current().isEmpty())return Futures.immediateFuture(new SessionResult(SessionError.ERROR_INVALID_STATE));
+            if(HEART.equals(cmd))toggleFavorite();
+            else if(REPEAT.equals(cmd))deck.command("repeat",new JSONObject());
+            else return MediaLibrarySession.Callback.super.onCustomCommand(s,c,cmd,args);
+            return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
+        }catch(Exception e){return Futures.immediateFuture(new SessionResult(SessionError.ERROR_UNKNOWN));}
+    }
     @Override public MediaSession.ConnectionResult onConnect(MediaSession s,ControllerInfo c){
-        if(c.getUid()==Process.myUid())return MediaLibrarySession.Callback.super.onConnect(s,c);
+        var extra=MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon();
+        if(allowed(c))extra.add(HEART).add(REPEAT);
+        if(c.getUid()==Process.myUid())return new MediaSession.ConnectionResult.AcceptedResultBuilder(s)
+            .setAvailableSessionCommands(extra.build()).build();
         var commands=MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
             .remove(Player.COMMAND_SET_VIDEO_SURFACE).remove(Player.COMMAND_SET_DEVICE_VOLUME)
             .remove(Player.COMMAND_ADJUST_DEVICE_VOLUME).remove(Player.COMMAND_SET_VOLUME);
         if(!allowed(c))commands.remove(Player.COMMAND_SET_MEDIA_ITEM).remove(Player.COMMAND_CHANGE_MEDIA_ITEMS);
         return new MediaSession.ConnectionResult.AcceptedResultBuilder(s)
-            .setAvailablePlayerCommands(commands.build()).build();
+            .setAvailableSessionCommands(extra.build()).setAvailablePlayerCommands(commands.build()).build();
     }
     private MediaItem folder(String id,String name){
         return new MediaItem.Builder().setMediaId(id).setMediaMetadata(new MediaMetadata.Builder()

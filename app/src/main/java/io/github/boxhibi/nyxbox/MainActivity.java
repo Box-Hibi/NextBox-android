@@ -177,7 +177,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
+            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.browser.replayFavorites();deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -259,7 +259,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(web!=null)web.onResume();
         seen=-1;
         if(deck!=null&&ready){
-            deck.trackListening(true);deck.requestSignals();
+            deck.trackListening(true);deck.requestSignals();deck.browser.replayFavorites();
             if(wasStopped)deck.requestStats(false);
         }
         event("foreground",true);

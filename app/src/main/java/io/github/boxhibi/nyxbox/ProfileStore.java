@@ -20,6 +20,7 @@ public abstract class ProfileStore extends RoomDatabase {
     }
     @Dao public interface Sections {
         @Query("SELECT * FROM sections ORDER BY name,part") List<Piece> all();
+        @Query("SELECT * FROM sections WHERE name IN ('preferred','followed','history','skips','finished','artistMix','discovery','hiddenTracks','hideClips') ORDER BY name,part") List<Piece> taste();
         @Query("SELECT data FROM sections WHERE name='@revision' AND part=0") String version();
         @Query("DELETE FROM sections WHERE name=:name") void drop(String name);
         @Insert void insert(Piece piece);
@@ -41,6 +42,13 @@ public abstract class ProfileStore extends RoomDatabase {
             piece.name=name;piece.part=part++;piece.data=data.substring(i,end);
             sections().insert(piece);i=end;
         }
+    }
+    JSONObject taste()throws JSONException{
+        Map<String,StringBuilder> fields=new HashMap<>();
+        for(Piece piece:sections().taste())fields.computeIfAbsent(piece.name,k->new StringBuilder()).append(piece.data);
+        JSONObject result=new JSONObject();
+        for(var entry:fields.entrySet())result.put(entry.getKey(),new JSONTokener(entry.getValue().toString()).nextValue());
+        return result;
     }
     String snapshot(){
         return runInTransaction(()->{

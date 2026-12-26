@@ -327,6 +327,23 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             });
             until(()->deck.player.isPlaying()&&deck.player.getCurrentPosition()>=1600,"Sin reproducción privada");
             var transport=ui(()->new android.media.session.MediaController(app,deck.session.getPlatformToken()).getTransportControls());
+            var system=new android.media.session.MediaController(app,deck.session.getPlatformToken());
+            until(()->system.getPlaybackState()!=null&&system.getPlaybackState().getCustomActions().stream()
+                .map(x->x.getAction()).collect(java.util.stream.Collectors.toList())
+                .containsAll(Arrays.asList("nextbox.favorite","nextbox.repeat")),"Faltan controles de Android");
+            transport.sendCustomAction("nextbox.favorite",Bundle.EMPTY);
+            until(()->oldSession.getStringSet("favoriteIds",java.util.Collections.emptySet()).contains(SECOND)
+                &&!oldSession.contains("favoriteChanges"),"Favorito sin confirmar");
+            if(!new JSONObject(store.snapshot()).getJSONObject("values").getString("likes").contains("NyxTestFil2"))
+                throw new AssertionError("Favorito ausente en el perfil");
+            transport.sendCustomAction("nextbox.favorite",Bundle.EMPTY);
+            until(()->!oldSession.getStringSet("favoriteIds",java.util.Collections.emptySet()).contains(SECOND)
+                &&!oldSession.contains("favoriteChanges"),"No se quitó el favorito");
+            for(int mode:new int[]{1,2,0}){
+                transport.sendCustomAction("nextbox.repeat",Bundle.EMPTY);
+                until(()->deck.player.getRepeatMode()==mode,"Repetir "+mode);
+            }
+            android.util.Log.i("NextboxTest","Notification favorite, Room and repeat OK");
             transport.stop();
             until(()->deck.player.getPlaybackState()==androidx.media3.common.Player.STATE_IDLE&&!deck.player.getPlayWhenReady(),
                 "Una orden de detener dejó el botón de pausa activo");
@@ -392,6 +409,30 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             });
             until(()->!deck.player.getPlayWhenReady()&&Math.abs(deck.player.getVolume()-.64f)<.01f,"No se restauró el nivel de audio");
             android.util.Log.i("NextboxTest","Timer fade, extension, cancellation, expiry and volume restore OK");
+            var extraLocal=new JSONObject(cached.toString()).put("title","Otra prueba");
+            java.nio.file.Files.copy(fixture.toPath(),localTest.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            deck.vault.saveDownload(extraLocal,localTest);
+            ui(()->{
+                deck.prefs.edit().putString("voiceSource","local").apply();
+                deck.command("endless",new JSONObject().put("enabled",true));
+                deck.player.seekTo(0);deck.play();
+                return null;
+            });
+            until(()->deck.player.getMediaItemCount()>1,"Música sin fin en segundo plano");
+            ui(()->{
+                if(!deck.current().equals(SECOND)||!deck.player.getMediaItemAt(1).mediaId.equals(source))
+                    throw new AssertionError("Se cambió la canción en curso");
+                deck.command("endless",new JSONObject().put("enabled",false));
+                deck.prefs.edit().putString("voiceSource","yt").apply();
+                deck.player.pause();
+                deck.command("remove",new JSONObject().put("i",1));
+                deck.command("undoRemove",new JSONObject().put("ticket",deck.undoTicket));
+                if(deck.player.getMediaItemCount()<2||!deck.player.getMediaItemAt(1).mediaId.equals(source))
+                    throw new AssertionError("Deshacer en cola");
+                return null;
+            });
+            deck.vault.forget(source);
+            android.util.Log.i("NextboxTest","Endless offline, background and undo OK");
             ui(()->{
                 deck.player.stop();
                 var songA=new JSONObject(trackForClock.toString()).put("id",ID);
