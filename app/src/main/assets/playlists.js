@@ -1,10 +1,10 @@
 'use strict';
 // The stored track order is independent of the current view. Positions identify
 // individual occurrences even when a playlist contains the same song twice.
-const reactions=['🔥','❤️','🎧','⚡','🌙','💎'];
+const reactions=['❤️','👍','😂','🔥','🥹','🎧'];
 function listPositions(pl){
  return pl.tracks.map((track,i)=>({track,i,added:Number.isSafeInteger(pl.added?.[i])?pl.added[i]:i,
-  reaction:reactions.includes(pl.reactions?.[i])?pl.reactions[i]:''}))
+  reaction:[...reactions,"⚡","🌙","💎"].includes(pl.reactions?.[i])?pl.reactions[i]:''}))
 }
 function positionPatch(rows){
  return {tracks:rows.map(r=>r.track),added:rows.map(r=>r.added),reactions:rows.map(r=>r.reaction)}
@@ -36,8 +36,8 @@ function listResults(p,pl){
  visibleTracks=view.map(r=>r.track);
  const count=q?'<p class="sub plCount" role="status">'+view.length+' '+tr('de','of')+' '+pl.tracks.length+'</p>':'';
  return count+(view.length?view.slice(0,take).map((r,i)=>{
-  const react=pl.allowReactions===false?'':B('reactList',r.reaction||icon('plus',false,15),'plReaction',r.i,tr('Reaccionar a ','React to ')+r.track.title);
-  return row(r.track,i,'row',react)
+  const react=pl.allowReactions===false?'':B('reactList',r.reaction?'<span>'+r.reaction+'</span>':icon('plSmile',false,21),'plReaction',r.i,tr('Reaccionar a ','React to ')+r.track.title);
+  return '<div class="plSwipe"><div class="plReveal" aria-hidden="true">'+icon('plQueue')+'</div>'+row(r.track,i,'row',react)+'</div>'
  }).join('')+(view.length>take?B('more',tr('Mostrar más','Show more'),'choice'):''):
   empty('music',q?tr('Sin coincidencias','No matches'):tr('Añade tu primera canción','Add your first song')))
 }
@@ -147,7 +147,10 @@ const playlistActions={
  plSelect(){arrangeTracks(true)},
  reactList(i){
   const pl=db.lists[page().pl];
-  show('plReact',pl.tracks[i].title,'<div class="plEmoji">'+reactions.map((e,j)=>B('plReact',e,'choice'+(pl.reactions?.[i]===e?' active':''),i+'-'+j)).join('')+'</div>'+
+  const t=pl.tracks[i];
+  const label=tr('Elemento agregado por ','Added by ')+trimmedName();
+  show('plReact',tr('Reaccionar','React'),'<div class="plSong"><div>'+artwork(t,true)+avatar()+'</div>'+
+   title(t.title,t.artist||'')+'<small>'+esc(label)+'</small></div><div class="plEmoji">'+reactions.map((e,j)=>B('plReact',e,'choice'+(pl.reactions?.[i]===e?' active':''),i+'-'+j)).join('')+'</div>'+
    (pl.reactions?.[i]?action('plReact','minus',tr('Quitar reacción','Remove reaction'),i+'-clear'):''))
  },
  plReact(key){
@@ -305,6 +308,7 @@ function guardList(){
 // Keep the captured handle attached until pointerup. Translate its neighbors to
 // preview the destination without rewriting the model for every pointer move.
 function setupPlaylist(){
+ setupQueueSwipe();
  main.addEventListener('scroll',foldList,{passive:true});
  main.addEventListener('input',e=>{if(e.target.id==='plFind')searchList(e.target.value)});
  sheet.addEventListener('input',e=>{if(e.target.id==='plName'&&metadata?.style)paintInfo()});
@@ -360,4 +364,44 @@ function setupPlaylist(){
   grip.onpointermove=move;grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=finish;
   el.classList.add('plLift')
  })
+}
+
+// Commit on release only, so scrolling and reversing a drag are harmless.
+function setupQueueSwipe(){
+ let drag=null,suppress=null;
+ main.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  suppress=null;
+  const line=e.target.closest('.plSwipe [data-do=row]');
+  if(!line||db.disableSwipe)return;
+  const row=line.closest('.row'),box=row.parentElement;
+  drag={line,row,box,id:e.pointerId,x:e.clientX,y:e.clientY,track:visibleTracks[+line.dataset.a],
+   threshold:Math.min(105,Math.max(60,box.clientWidth*.24)),active:false}
+ });
+ main.addEventListener('pointermove',e=>{
+  const d=drag;if(!d||d.id!==e.pointerId)return;
+  const x=e.clientX-d.x,y=e.clientY-d.y;
+  if(!d.active){
+   if(Math.hypot(x,y)<9)return;
+   if(x<=Math.abs(y)||!d.line.isConnected){drag=null;return}
+   d.active=true;d.box.setPointerCapture(d.id);d.box.classList.add('pulling')
+  }
+  d.box.style.setProperty('--pull',Math.max(0,Math.min(x,d.threshold*1.85))+'px');
+  d.box.classList.toggle('armed',x>=d.threshold)
+ });
+ function finish(e){
+  const d=drag;if(!d||d.id!==e.pointerId)return;
+  drag=null;if(!d.active)return;
+  d.box.classList.remove('pulling','armed');d.box.style.removeProperty('--pull');
+  if(e.type!=='pointerup'||!d.box.isConnected)return;
+  suppress=d.box;
+  if(e.clientX-d.x<d.threshold||!d.track||d.track.kind!=='song')return;
+  autoTail=null;send('enqueue',{song:d.track,next:false});
+  toast(tr('Añadida a la cola','Added to queue'))
+ }
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])main.addEventListener(event,finish);
+ main.addEventListener('click',e=>{
+  if(e.detail&&suppress?.contains(e.target)){e.stopPropagation();e.preventDefault()}
+  suppress=null
+ },true)
 }

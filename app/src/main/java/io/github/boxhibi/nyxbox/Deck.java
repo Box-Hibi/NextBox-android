@@ -779,6 +779,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             prefs.edit().putInt("idx",Math.max(0,idx)).putLong("ms",pos).apply();
         }
         if(tracks.isEmpty()) return;
+        leaveExplore();
         flowQueue=null;endless.reset(false);undoTrack=null;
         if(world)endWorldPlayback();
         if(radio.active)radio.stop();
@@ -828,7 +829,18 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(liveFailures>=3){player.pause();player.stop();error="Sin señal";changed();return;}
         player.stop();main.postDelayed(reconnectLive,1200L<<liveFailures++);changed();
     }
+    // Explore uses the normal player. Suspend queue modes only while paging.
+    private boolean exploring,previousShuffle;
+    private int previousRepeat;
+    void leaveExplore(){
+        if(!exploring)return;
+        exploring=false;
+        player.setShuffleModeEnabled(previousShuffle);
+        player.setRepeatMode(previousRepeat);
+        endless.flow=false;
+    }
     void beginWorldPlayback(){
+        leaveExplore();
         if(!world){
             if(radio.active)radio.stop();
             trackListening(true);resetClock();
@@ -876,7 +888,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(world)return;
         if(!loaded&&player.getMediaItemCount()==0&&!queueTouched)return;
         var edit=prefs.edit().putInt("idx",player.getCurrentMediaItemIndex()).putLong("ms",player.getCurrentPosition())
-            .putBoolean("shuffle",player.getShuffleModeEnabled()).putInt("repeat",player.getRepeatMode())
+            .putBoolean("shuffle",exploring?previousShuffle:player.getShuffleModeEnabled()).putInt("repeat",exploring?previousRepeat:player.getRepeatMode())
             .putFloat("speed",player.getPlaybackParameters().speed).putBoolean("low",low).putBoolean("automatic",automatic).putBoolean("mobileWarm",mobileWarm);
         if(list)saveQueue();
         edit.apply();
@@ -976,7 +988,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     JSONObject state(int seen) throws Exception {
         if(world)return new JSONObject().put("offlineWait",liveWaiting).put("live",true).put("station",station).put("stationKey",stationKey).put("rev",rev)
             .put("playing",player.isPlaying()).put("waiting",player.getPlayWhenReady()&&!player.isPlaying()&&error.isEmpty()).put("error",error);
-        JSONObject o=new JSONObject().put("endless",endless.enabled).put("endlessPaused",endless.paused())
+        JSONObject o=new JSONObject().put("exploring",exploring).put("endless",endless.enabled).put("endlessPaused",endless.paused())
             .put("endlessEmpty",endless.empty).put("nativeListening",true).put("flowRunning",flowQueue!=null&&flowQueue.equals(queueIds())).put("cacheMB",disk.limit()).put("keepPast",disk.past).put("cacheBytes",disk.used()).put("mix",mix.state()).put("onAir",radio.onAir()).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
             .put("ms",player.getCurrentPosition()).put("dur",Math.max(0,player.getDuration()))
             .put("playing",player.isPlaying()).put("waiting",recovering || player.getPlaybackState()==Player.STATE_BUFFERING)
@@ -1200,6 +1212,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     }
     void command(String cmd,JSONObject arg) throws Exception {
         if(world&&Arrays.asList("enqueue","remove","move","clear","skip","clip","video","shuffle","repeat","seek").contains(cmd))leaveWorld();
+        if(exploring&&Arrays.asList("endFlow","clear","shuffle","repeat","enqueue","move","remove","live","hibiRadio").contains(cmd))leaveExplore();
         if(flowQueue!=null&&Arrays.asList("clear","shuffle","repeat","enqueue","move","remove","live","hibiRadio","endFlow").contains(cmd))flowQueue=null;
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
         switch(cmd){
@@ -1211,6 +1224,13 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             case "verseMode" -> verses.mode();
             case "start" -> {
                 set(arg.getJSONArray("queue"),j,Math.max(0,arg.optLong("resume")),true,arg.optBoolean("video"));
+                if(arg.optBoolean("explore")){
+                    previousShuffle=player.getShuffleModeEnabled();
+                    previousRepeat=player.getRepeatMode();
+                    exploring=true;
+                    player.setShuffleModeEnabled(false);
+                    player.setRepeatMode(Player.REPEAT_MODE_OFF);
+                }
                 if(arg.optBoolean("continuous"))flowQueue=queueIds();
                 endless.flow=arg.optBoolean("flow")||flowQueue!=null;
                 endless.schedule();
@@ -1225,7 +1245,17 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             case "next" -> {if(player.hasNextMediaItem())player.seekToNextMediaItem();else if(n>0)player.seekToDefaultPosition(0);play();}
             case "prev" -> {if(player.getCurrentPosition()>3500 || !player.hasPreviousMediaItem())player.seekTo(0);else player.seekToPreviousMediaItem();play();}
             case "seek" -> player.seekTo(Math.max(0,arg.getLong("ms")));
-            case "skip" -> {if(j>=0 && j<n){player.seekToDefaultPosition(j);play();}}
+            case "skip" -> {
+                if(arg.has("exploreId")){
+                    if(!exploring)return;
+                    String target=arg.getString("exploreId");
+                    // A window may have shifted while the finger was down.
+                    if(j<0||j>=n||!target.equals(player.getMediaItemAt(j).mediaId)){
+                        for(j=0;j<n&&!target.equals(player.getMediaItemAt(j).mediaId);j++){}
+                    }
+                }
+                if(j>=0 && j<n){player.seekToDefaultPosition(j);play();}
+            }
             case "flowMore" -> {
                 JSONArray old=arg.getJSONArray("expected"),tail=arg.getJSONArray("tracks");
                 if(world||radio.active||i!=j||i<0||n-i>3||n!=old.length()||tail.length()>24||

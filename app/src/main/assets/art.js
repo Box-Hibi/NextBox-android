@@ -1,5 +1,8 @@
 'use strict';
 const icons={
+ plSmile:'M14 3a9 9 0 1 0 7 7M18 2v6M15 5h6M8.5 10h.1M14 10h.1M8 14q4 5 8 0',
+ plQueue:'M3 7h7M6.5 3.5v7M14 7h7M5 14h16M5 19h12',
+ explore:'M7 2h10q3 0 3 3v14q0 3-3 3H7q-3 0-3-3V5q0-3 3-3ZM10 8l5.5 4-5.5 4Z',
  plMinus:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12h8',plUndo:'M9 4 4 9l5 5M4 9h10a5.5 5.5 0 1 1 0 11H9',plRedo:'m15 4 5 5-5 5m5-5H10a5.5 5.5 0 1 0 0 11h5',
  grip:'M5 8.5h14M5 15.5h14',
  minus:'M5 12h14',

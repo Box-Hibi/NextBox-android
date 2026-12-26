@@ -502,7 +502,7 @@ function growFlow(){
  f.pending=true;send('flowMore',{i,expected,tracks})
 }
 function home(){
- const tabs='<div class="homeNav"><h1>'+tr('Para ti','For you')+'</h1>'+B('openWorld',icon('disc',false,17)+'Radio','openFm')+'</div>';
+ const tabs='<div class="homeNav"><h1>'+tr('Para ti','For you')+'</h1>'+B('explore',icon('explore',false,17)+tr('Explora','Explore'),'openExplore')+B('openWorld',icon('disc',false,17)+'Radio','openFm')+'</div>';
  const mast=topBar()+tabs;
  const allTracks=personalized(feedTracks()),videos=allTracks.filter(t=>t.clip),collections=feedItems().filter(t=>t.kind!=='song');
  const featured=(allTracks.length?allTracks:collections.map(playlistArt).filter(t=>!t.unopened&&t.cover)).filter(t=>(!db.hideClips||!t.clip)&&(!db.hideAlbums||t.kind==='song')).slice(0,6);
@@ -958,6 +958,7 @@ function goBack(){
  if(tasteDraft){tasteDraft=null;artistMatches=[];artistTicket=0;draw(true);return true}
  if(worldFrame){if(!worldFrame.contentWindow.radioBack?.())closeWorld();return true}
  if(dialog){close();return true}
+ if(exploration){leaveExplore();return true}
  if(!player.hidden){hidePlayer();return true}
  if(stack.length){direction=-1;const p=stack.pop();draw(true);main.scrollTop=p.scroll;return true}
  if(tab!=='home'){navigate('home');return true}
@@ -2738,7 +2739,7 @@ const commands={
  keepFlow(){if(dialog==='flow'&&flowDraft?.tracks.length)createPlaylist(flowDraft.tracks,'Flow · '+flowModes()[flowDraft.mode])},
  saveFlow(){if(dialog==='flow'&&flowDraft?.tracks.length)download(flowDraft.tracks)},
  endFlow(){send('endFlow');flowSession=null;close();toast('Se conservará la cola actual')},
- ...arrangeActions,...verseActions,...eqActions,
+ ...discoveryActions,...arrangeActions,...verseActions,...eqActions,
  readUsage,largeDownloads,checkRemove,eraseDownload,checkPartials,
  erasePartials(){if(dialog==='checkPartials'){send('discardPartials');dataView()}},
  legalCenter,policy,rightsReview,draftReview,services(){services();send('availability')},appSettings(){send('appSettings')},gpl(){legalFile('gpl')},
@@ -3100,6 +3101,7 @@ function receive(name,v){
    if(items.length){feed.taste=[{title:'De tus artistas',items}];if(tab==='home'&&!page()&&!tasteDraft)draw()}
    return
  }
+ if(name==='station'&&exploreResponse(v))return;
  if(name==='station'&&autoTail&&v.token===autoTail.token){
    mixResponse(v);return
  }
@@ -3167,6 +3169,7 @@ function receive(name,v){
   if(flowSession&&v.queue&&v.flowRunning===false&&flowSession.mode!=='discover')flowSession=null;
   if(flowSession&&(v.queue||changed||!old.play&&v.play)){if(v.queue)flowSession.pending=false;if(!flowSession.pending)growFlow()}
   if(changed||v.queue)warmCovers();
+  if(exploration)syncExplore(v);
   if(changed){bins=[];if(t?.id!==before)externalClock=null;shareWords()}
   if(v.video&&(old.videoReady!==v.videoReady||old.aspect!==v.aspect)){
    player.classList.toggle('ready',!!v.videoReady);player.style.setProperty('--ratio',Math.max(1.4,v.aspect||16/9));requestAnimationFrame(videoBox)

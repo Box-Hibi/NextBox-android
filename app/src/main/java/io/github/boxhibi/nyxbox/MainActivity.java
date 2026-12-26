@@ -281,7 +281,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     @Override public void onDestroy(){
         dropCurtain();importing.cancel();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
-        if(deck!=null&&deck.ui==this){deck.ui=null;deck.screen.clearVideoTextureView(texture);}
+        if(deck!=null&&deck.ui==this){deck.ui=null;deck.leaveExplore();deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
         io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
     }
