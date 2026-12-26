@@ -946,6 +946,7 @@ const assert = require('node:assert/strict');
     await click('close',null,'#sheet');
     assert.equal(await page.locator('.plWarning').count(),1);
     await click('plContinue');await value(()=>window.backNyx());await click('plDiscard');
+    assert.ok(await value(()=>!dialog&&!arrangement));
     assert.deepEqual(await value(()=>db.lists.at(-1).tracks.map(t=>t.title)),['Luz','Lluvia','Cielo','Lluvia']);
     await click('arrangeTracks',null,'main');await click('arrangeUp','2');
     await click('arrangeDedupe');

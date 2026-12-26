@@ -287,7 +287,7 @@ const arrangeActions={
   a.p.find='';arrangement=null;close();draw();toast(tr('Playlist guardada','Playlist saved'))
  },
  plContinue(){sheet.querySelector('.plWarning')?.remove();for(const el of sheet.children)el.inert=false},
- plDiscard(){metadata=null;arrangement=null;close()}
+ plDiscard(){commands.plContinue();metadata=null;arrangement=null;close()}
 };
 function guardList(){
  if($('.plWarning')){commands.plContinue();return true}
