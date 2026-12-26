@@ -7,7 +7,7 @@ const real=t=>t&&typeof t.id==='string'&&!t.id.startsWith('demo:');
 const videoKey=t=>t?.id?.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/)?.[1]||'';
 const videoCapable=t=>!!videoKey(t)&&t?.source==='YouTube';
 let appVersion='2.1.0-beta.18';
-let db={name:'',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
+let db={name:'',discovery:'new',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
 const profileStore=nextboxProfile(window.Nyx,localStorage,message=>setTimeout(()=>toast(message),0));
 profileStore.load(db);
 window.radioStorage=radioPreferences(profileStore,()=>db,localStorage,window.Nyx);
@@ -1863,7 +1863,7 @@ function replayTrend(year,month,total){
  return '<p class="sub">'+esc(replayDate(String(y),prev))+' · '+replayTime(baseline)+' · '+(diff>0?'+':diff<0?'−':'')+replayTime(Math.abs(diff))+' '+tr('en el periodo elegido','in selected period')+'</p>'
 }
 function playback(){
- show('playback','Reproducción',endlessControl()+action('tasteSettings','spark',tr('Mixes y recomendaciones','Mixes and recommendations'),'',db.artistMix?tr('Solo el mismo artista','Same artist only'):discoveryNames()[db.discovery||'balanced'])+action('gaming','headphones',localStorage.getItem('nb-game')?'Restaurar ajustes previos':'Modo juego','','Modo ligero y precarga desactivada')+action('volumePanel','tune','Volumen de Nextbox','',volumeLabel())+section('Velocidad')+`<div class="buttons">${[.75,1,1.25,1.5,2].map(v=>choice('speed',v+'×',v,state.speed===v)).join('')}</div>`+
+ show('playback','Reproducción',endlessControl()+action('tasteSettings','spark',tr('Mixes y recomendaciones','Mixes and recommendations'),'',db.artistMix?tr('Solo el mismo artista','Same artist only'):discoveryNames()[db.discovery||'new'])+action('gaming','headphones',localStorage.getItem('nb-game')?'Restaurar ajustes previos':'Modo juego','','Modo ligero y precarga desactivada')+action('volumePanel','tune','Volumen de Nextbox','',volumeLabel())+section('Velocidad')+`<div class="buttons">${[.75,1,1.25,1.5,2].map(v=>choice('speed',v+'×',v,state.speed===v)).join('')}</div>`+
  action('cachePanel','library','Caché de reproducción','',cacheSummary())+section('Calidad de audio')+'<div class="choices">'+choice('quality','Automática','auto',!state.low&&state.automatic!==false)+choice('quality','Máxima','high',!state.low&&state.automatic===false)+choice('quality','Ahorro','low',!!state.low)+'</div><p class="sub">Se aplica al abrir una pista. Automática reduce la calidad si la conexión es lenta o se atasca.</p>'+action('mobileWarm','headphones','Precarga con datos móviles','',mobileWarmLabel())+action('silence','eq','Omitir silencios','',state.skipSilence?'Activado':'Desactivado')+
  section('Resolución de vídeo')+`<div class="choices">${[360,720,1080].map(h=>choice('height',h+'p',h,(state.height||720)===h)).join('')}</div><p class="sub">Se usa la resolución disponible más cercana. El ahorro de datos da prioridad a 360p.</p>`+action('sleep','moon','Temporizador')+action('output','tune','Ajustes de sonido de Android'));
 }
@@ -2749,7 +2749,7 @@ const commands={
  market(){show('market',tr('Región de Inicio','Home region'),'<p class="sub">'+tr('Ajusta las tendencias y sugerencias de Inicio. La disponibilidad depende del catálogo.','Choose the region for Home recommendations. Availability varies.')+'</p><div class="choices">'+Object.entries(markets).map(([id,label])=>choice('selectMarket',label,id,(db.market||'EC')===id)).join('')+'</div>')},
  selectMarket(id){if(!Object.prototype.hasOwnProperty.call(markets,id))return;db.market=id;save();requests.clear();feed={};artistFeed=0;localStorage.removeItem('nyx-feed-v1');close();draw();getFeed(true);freshArtists()},
  tasteSettings(){
-  const options=discoveryNames(),chosen=db.discovery||'balanced';
+  const options=discoveryNames(),chosen=db.discovery||'new';
   show('tasteSettings',tr('Recomendaciones','Recommendations'),'<p class="sub">'+tr('Ajusta Inicio, A continuación y DJ Hibi. Se tienen en cuenta tus artistas, las canciones que terminas y las que saltas.','Tune Home, Up next and DJ Hibi using your artists, finished tracks and skips.')+'</p>'+
    action('artistMix',db.artistMix?'check':'disc',tr('Solo el mismo artista','Same artist only'),'',db.artistMix?tr('Activo en mixes y sugerencias','On for mixes and suggestions'):tr('También incluye artistas similares','Includes similar artists'))+
    section(tr('Variedad','Variety'))+
@@ -2768,7 +2768,7 @@ const commands={
   if(changeHidden(modalSong,false,{preferred})){close();draw();toast('Preferencia guardada')}
  },
  dislike(){if(changeHidden(modalSong,true)){close();draw();toast('Se ocultará de futuras recomendaciones')}},
- resetTaste(){if(!updateTaste({preferred:[],hiddenTracks:[],hiddenNames:{},skips:{},artistMix:false,discovery:'balanced',finished:{}}))return;playObservation=null;close();draw();toast('Preferencias de recomendación restablecidas')},
+ resetTaste(){if(!updateTaste({preferred:[],hiddenTracks:[],hiddenNames:{},skips:{},artistMix:false,discovery:'new',finished:{}}))return;playObservation=null;close();draw();toast('Preferencias de recomendación restablecidas')},
  warmCount(n){state.warmCount=+n;send('warmCount',{i:+n});cachePanel()},
  repairArt(){send('repairArt')},
  diagnostics(){

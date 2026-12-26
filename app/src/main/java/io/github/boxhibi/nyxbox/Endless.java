@@ -124,7 +124,7 @@ final class Endless {
         return out;
     }
     static List<JSONObject> rank(JSONObject seed,JSONArray items,Set<String> avoid,JSONObject taste,boolean station){
-        String base=artist(seed),genre=style(seed),mode=taste.optString("discovery");
+        String base=artist(seed),genre=style(seed),mode=taste.optString("discovery","new");
         Set<String> preferred=artists(taste,"preferred"),known=artists(taste,"followed");
         known.addAll(preferred);
         JSONArray hidden=taste.optJSONArray("hiddenTracks"),history=taste.optJSONArray("history");

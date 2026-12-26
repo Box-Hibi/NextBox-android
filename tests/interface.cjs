@@ -65,6 +65,7 @@ const assert = require('node:assert/strict');
     });
     assert.deepEqual(migration,[true,true,true,true,'Mi perfil',5500,2]);
     console.log('OKTEST profile migration, failure, incremental writes, revisions');
+    assert.equal(await value(()=>db.discovery),'new');
     const beta7=await value(()=>{
       const original=db,saveProfile=profileStore.save;
       const a={id:'content://audio/1',title:'Una',artist:'Sol'},b={id:'content://audio/2',title:'Dos',artist:'Luz'};
