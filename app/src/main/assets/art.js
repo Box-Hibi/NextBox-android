@@ -1,5 +1,6 @@
 'use strict';
 const icons={
+ plMinus:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12h8',plUndo:'M9 4 4 9l5 5M4 9h10a5.5 5.5 0 1 1 0 11H9',plRedo:'m15 4 5 5-5 5m5-5H10a5.5 5.5 0 1 0 0 11h5',
  grip:'M5 8.5h14M5 15.5h14',
  minus:'M5 12h14',
  sync:'M4 10a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-2-3m0 6v-6h6',
