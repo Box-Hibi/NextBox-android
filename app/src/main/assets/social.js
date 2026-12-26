@@ -80,6 +80,7 @@ function stationControls(){
  B('next',icon('skip',true,34),'icon','',tr('Siguiente','Next'))+
  B('repeat',icon('repeat',false,21)+(state.repeat===1?'<sup>1</sup>':''),'icon'+(state.repeat?' active':''),'',tr('Repetir','Repeat'))
 }
+const surpriseButton=()=>B('surpriseSong',icon('spark',true,16)+tr('Sorpréndeme','Surprise me'),'djSurprise');
 function stationPlayer(t,open){
  if(!open&&$('#cover')&&player.dataset.style==='radio')return switchPoster(t);
  posterTicket++;flip?.cancel();flight?.remove();player.style.transform='';
@@ -93,7 +94,7 @@ function stationPlayer(t,open){
    <div id="djStatus" aria-live="polite">${esc(airCaption||stationStatus())}</div>
   </div>
   <div class="playerInfo">
-   <div class="line trackBar"><div class="grow"><div class="trackTitle cut">${esc(t.title)}</div>${B('artist',esc(t.artist),'artist cut')}</div></div>
+   <div class="line trackBar"><div class="grow"><div class="trackTitle cut">${esc(t.title)}</div>${B('artist',esc(t.artist),'artist cut')}</div>${surpriseButton()}</div>
    <div class="timeline"><canvas id="barSeek" aria-hidden="true"></canvas><input id="seek" aria-label="${tr('Posición','Position')}" type="range" min="0" max="1000" step="1" value="0">
     <div class="meta"><span id="pos"></span>${volumeButton()}<button id="retry" data-do="toggle" ${state.error?'':'hidden'}>${tr('Reintentar','Retry')}</button><span id="duration"></span></div></div>
    <div class="transport">${stationControls()}</div>
@@ -124,7 +125,7 @@ function hibiPanel(){
  show('dj','DJ Hibi',`<div class="djCard"><div class="djLead"><div class="djAvatar">${pulseCat()}</div><div>
   <small class="air">PULSO</small><h2>${db.hibiMood==='soft'?tr('Tranquila','Calm'):db.hibiMood==='natural'?tr('Natural','Natural'):tr('Enérgica','Energetic')}</h2>
   <p id="previewStatus">${tr('32 locuciones listas por idioma','32 ready-to-play clips per language')}</p></div></div>
-  <div class="buttons">${primary('dj','play',tr('Ir a la radio','Open radio'))+B('djPreview',tr('Probar voz','Preview'),'djPreview')}</div></div>
+  <div class="buttons">${primary('dj','play',tr('Ir a la radio','Open radio'))+B('djPreview',tr('Probar voz','Preview'),'djPreview')}</div>${surpriseButton()}</div>
   <h3>${tr('Idioma de Hibi y del dictado','Hibi and dictation language')}</h3>${languageOptions('djLanguage',language())}
   <div class="buttons">${B('volumePanel',tr('Mezcla de voz','Voice mix'),'choice')+(air?B('skipSpeech',tr('Omitir locución','Skip speech'),'choice'):'')}</div>
  <h3>${tr('Ritmo de la voz','Voice pace')}</h3>
@@ -150,8 +151,8 @@ function hibiContext(t,segue=false){
  const reason=old?'return':fav(t)?'like':other?'artist':!segue&&recent?'repeat':'discover';
  return {...prefs,reason,previous:other?.title||''}
 }
-function requestHibi(query='',preview=false){
- const songs=preview&&current()?[current()]:ranking(air);
+function requestHibi(query='',preview=false,selection=null){
+ const songs=selection||(preview&&current()?[current()]:ranking(air));
  const cues=preview?[]:songs.slice(0,55).map(t=>{const {reason,previous}=hibiContext(t);return {id:t.id,reason,previous}});
  const prefs=hibiContext(songs[0]);
  const status=$(preview?'#previewStatus':'#djStatus');
@@ -293,8 +294,8 @@ const socialActions={
   db.colorMode='manual';db.dynamic=db.backdrop==='art';save();apply();close();draw();if(!player.hidden)full();toast('Tema guardado')}
 };
 
-function syncVoiceIndex(){
- send('voiceIndex',{src:db.src,likes:db.likes.slice(0,300).map(({id,title,artist,cover,kind})=>({id,title,artist,cover,kind}))})
+function syncVoiceIndex(ticket=0){
+ send('voiceIndex',{src:db.src,ticket,ids:db.likes.map(t=>t.id),likes:db.likes.slice(0,300).map(({id,title,artist,cover,kind})=>({id,title,artist,cover,kind}))})
 }
 function volumeLabel(){return (state.mix?.game?tr('Juego · ','Game · '):'')+(state.mix?.level??100)+' %'}
 function volumeButton(){return B('volumePanel',icon('headphones',false,15)+'<span>'+volumeLabel()+'</span>','appVolume','',tr('Volumen de Nextbox','Nextbox volume'))}

@@ -963,10 +963,9 @@ main[data-page=library]>.choices button{min-height:40px}
 main[data-page=home]>header{margin:0 auto 12px}
 main[data-page=home]>header .line{gap:6px}
 main[data-page=home]>header .avatar{width:36px;height:36px}
-.homeNav,.homeTools,.profileLinks{display:flex;align-items:center;gap:8px}
+.homeNav,.profileLinks{display:flex;align-items:center;gap:8px}
 .homeNav{margin-bottom:16px}
 .homeNav button{min-height:40px;padding:0 14px;font-size:14px;font-weight:650;white-space:nowrap;border-radius:30px;color:var(--sub)}
-.homeNav .chosen{background:white;color:#121218}
 .homeNav .openFm{margin-left:auto;display:flex;gap:6px;align-items:center;background:var(--tint);color:var(--accent)}
 main[data-page=home] .billboard{margin:0 auto;width:100%;border-radius:28px;overflow:hidden}
 main[data-page=home] .billboard .hero{height:clamp(190px,26vh,278px);align-items:center;isolation:isolate}
@@ -982,7 +981,7 @@ main[data-page=home] .hero:not(.stationHero)>img{inset:50% 5% auto auto;translat
 main[data-page=home] .hero:not(.stationHero) .story{width:54%}
 main[data-page=home] .hero:not(.stationHero):after{background:linear-gradient(115deg,var(--tint),transparent 82%);z-index:-3}
 main[data-page=home] .dots{bottom:9px;right:20px}
-.homeTools,.profileLinks{margin-block:13px 4px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.profileLinks{margin-block:13px 4px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .shortcut,.prefTile{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;box-shadow:var(--edge);background:#ffffff09;border-radius:16px;font-size:13px;font-weight:550;text-align:center}
 .shortcut svg,.prefTile svg{color:var(--accent)}
 .recentGrid,.recordWall,.sleeves,.prefGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -1019,7 +1018,6 @@ main[data-page=user] .profileGroups .action{background:none;box-shadow:none;bord
 .nextPreview strong{font-size:14px}.nextPreview small{font-size:12px;color:inherit;opacity:.74}
 .paper .nextPreview{background:#1414210a;box-shadow:inset 0 0 0 1px #00000008;color:#19191d}
 @media(max-width:450px){
- .homeTools .shortcut{flex-direction:column;font-size:11px;gap:5px;min-height:59px}
  .recentTile img{width:43px;height:56px}.recentTile{gap:7px}
  .prefGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .prefTile{flex-direction:row;gap:9px;justify-content:flex-start;text-align:left;padding:11px;min-height:64px}
@@ -1065,3 +1063,30 @@ main[data-page=user] .profileGroups .action{background:none;box-shadow:none;bord
  body[data-deck=panel] #player:not([data-style=radio],[data-style=video],[data-style=immersive]) .playerBody{grid-template-areas:"art info" "art dock" "art peek";grid-template-rows:1fr auto auto}
  body[data-deck=panel] #player .deckPeek{display:flex;grid-area:peek;margin-top:16px}
 }
+
+/* Artwork and controls share a single, clipped carousel panel. */
+.homeNav h1{font-size:26px;letter-spacing:-.9px}
+main[data-page=home] .billboard{border-radius:26px;box-shadow:0 10px 25px #0002}
+main[data-page=home] .hero:not(.stationHero){background:linear-gradient(130deg,#191820,#332f45);box-shadow:inset 0 0 0 1px #ffffff14}
+.hero:not(.stationHero)::before{content:"";position:absolute;inset:-15%;z-index:-4;background:var(--sleeve,none) center/cover;filter:blur(24px) saturate(1.4);opacity:.86}
+main[data-page=home] .hero:not(.stationHero):after{background:linear-gradient(100deg,#0c0c16ec 0%,#0e0d19ad 46%,#0d0c1822),linear-gradient(0deg,#0006,transparent 26%)}
+main[data-page=home] .billboard .hero{height:clamp(216px,29dvh,298px)}
+main[data-page=home] .hero:not(.stationHero) .story{padding-left:clamp(16px,5vw,38px);width:53%}
+main[data-page=home] .hero:not(.stationHero) .story h1{font-size:clamp(21px,6vw,36px);line-height:1.08;margin:10px 0 5px}
+main[data-page=home] .hero:not(.stationHero) .story p{font-size:13px;color:#ffffffcf}
+main[data-page=home] .hero:not(.stationHero) .kicker{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:white}
+main[data-page=home] .hero:not(.stationHero) .line{gap:10px;margin-top:14px}
+main[data-page=home] .hero:not(.stationHero) .line button{height:44px;width:44px;min-height:44px;min-width:44px}
+main[data-page=home] .hero:not(.stationHero)>img{width:min(40%,24dvh,228px);border-radius:16px;box-shadow:0 16px 28px #0007,0 0 0 1px #ffffff25}
+main[data-page=home] .dots{right:50%;transform:translateX(50%);bottom:11px;align-items:center}
+main[data-page=home] .dots span.on{width:16px}
+body.lightMode .hero:not(.stationHero)::before{display:none}
+.nbEndless{display:flex;align-items:center;width:100%;gap:11px;padding:12px 14px;border:1px solid #9691b02b;background:#9f85eb15;border-radius:19px;margin:6px 0 12px}
+.nbEndless>span:first-child{color:var(--accent);font-size:32px;line-height:1}
+.nbEndless strong,.nbEndless small{display:block;white-space:normal;line-height:1.25}
+.nbEndless small{margin-top:3px;font-size:12px}
+.nbEndless .switch{flex:none}
+.nbEndless[aria-checked=false] .switch{background:#85849180}
+#sheet[data-view=queue] .nbEndless .switch.on:before{background:#fff}
+#toast:has(.undoRemove){padding:3px 5px 3px 15px;display:flex;gap:8px;align-items:center}
+#toast .undoRemove{pointer-events:auto;padding:12px;color:#483493;font-weight:700}

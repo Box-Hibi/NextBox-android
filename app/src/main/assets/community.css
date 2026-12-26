@@ -261,3 +261,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .nbOfflineTip p{font-size:14px;line-height:1.4;margin:0}
 .nbOfflineTip button{margin-top:10px;max-width:100%;height:auto;min-height:44px;white-space:normal}
 #retry[data-do=queue]{font-size:12px;white-space:nowrap;max-width:46vw;min-height:36px}
+.djSurprise{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:650;min-height:42px;font-size:13px;padding:0 12px;border-radius:28px;background:#ffe0cf;color:#812908}
+.djCard .djSurprise{margin-top:10px;width:100%}
+#player[data-style=radio] .trackBar{gap:8px}
+@media(max-width:360px){.djSurprise{font-size:12px;padding:0 8px}}
