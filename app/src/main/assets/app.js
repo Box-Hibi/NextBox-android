@@ -438,7 +438,7 @@ function playSuggestion(t,resume=0){
 }
 function mixResponse(v){
  const {t,expected}=autoTail;autoTail=null;
- if(endless||!canMixOnline(t)||db.src==='local')return;
+ if(!canMixOnline(t)||db.src==='local')return;
  const data=Array.isArray(v.data)?v.data:[];polish(data);
  rememberMix(t,data);
  const tracks=rankMix(t,data,true);
