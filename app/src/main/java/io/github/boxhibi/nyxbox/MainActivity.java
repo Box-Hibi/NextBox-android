@@ -30,7 +30,17 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     };
     void sendNews(){try{event("news",News.snapshot(this));}catch(Exception ignored){}}
     private boolean showInbox;
+    private String openingShare;
+    private void deliverShare(){
+        if(ready&&deck!=null&&openingShare!=null){
+            event("openShare",openingShare);openingShare=null;
+        }
+    }
     private void acceptIntent(Intent i){
+        if(i!=null&&Intent.ACTION_VIEW.equals(i.getAction())){
+            openingShare=ShareLinks.parse(i.getData());
+            if(openingShare!=null){i.setData(null);deliverShare();}
+        }
         if(i!=null&&"io.github.boxhibi.OPEN_INBOX".equals(i.getAction())){
             showInbox=true;
             if(ready){showInbox=false;event("openInbox",true);}
@@ -152,6 +162,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 String url=r.getUrl().toString();
                 if(!url.startsWith(ORIGIN))return null;
                 String path=url.substring(ORIGIN.length());
+                if(path.startsWith("card/"))return ShareLinks.cover(path.substring(5));
                 if(path.startsWith("art/"))path=path.replaceFirst("[?]v=[0-9]+$","");
                 try{
                     if(path.matches("pic/[0-9a-f-]{36}\\.jpg"))return new WebResourceResponse("image/jpeg",null,new FileInputStream(new File(getFilesDir(),"pictures/"+path.substring(4))));
@@ -177,7 +188,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deck.browser.replayFavorites();deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
+            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deliverShare();deck.browser.replayFavorites();deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -384,6 +395,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         }
                         case "pauseUpdate" -> Updates.pause(MainActivity.this);
                         case "updateNow" -> Updates.open(MainActivity.this);
+                        case "createLink","readLink" -> ShareLinks.exchange(MainActivity.this,a,cmd.equals("createLink"));
+                        case "sendCard" -> ShareLinks.send(MainActivity.this,a);
                         case "jsonShare" -> ShareExport.share(MainActivity.this,a);
                         case "meter" -> monitor(a.optBoolean("on"));
                         case "translate" -> translate(a);

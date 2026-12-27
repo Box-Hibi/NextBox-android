@@ -6,15 +6,15 @@ import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import java.io.*;
 
-/** Only one generated JSON per URI. No paths from outside the private share directory. */
+/** Only one generated file per URI. No paths from outside the private share directory. */
 public final class ShareFile extends ContentProvider {
     @Override public boolean onCreate(){return true;}
     private File resolve(Uri uri){
         String name=uri.getLastPathSegment();
-        if(name==null||!name.matches("NyxBox-[0-9]+[.]json")||uri.getPathSegments().size()!=1)throw new IllegalArgumentException();
+        if(name==null||!name.matches("NyxBox-[0-9]+[.](json|jpg)")||uri.getPathSegments().size()!=1)throw new IllegalArgumentException();
         return new File(new File(getContext().getCacheDir(),"shared"),name);
     }
-    @Override public String getType(Uri uri){return "application/json";}
+    @Override public String getType(Uri uri){return resolve(uri).getName().endsWith(".jpg")?"image/jpeg":"application/json";}
     @Override public ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{
         if(!"r".equals(mode))throw new FileNotFoundException();
         return ParcelFileDescriptor.open(resolve(uri),ParcelFileDescriptor.MODE_READ_ONLY);

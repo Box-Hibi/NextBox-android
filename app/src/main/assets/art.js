@@ -47,9 +47,15 @@ const icons={
  headphones:'M3 17v-5a9 9 0 1 1 18 0v5M3 14h4v7H5q-2 0-2-2zM21 14h-4v7h2q2 0 2-2z',
  up:'m5 15 7-7 7 7',moon:'M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z'
 };
-function icon(key,filled=false,size=23){
- const solid=filled||['play','pause','next','prev','star'].includes(key);
- return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${solid?'currentColor':'none'}" stroke="currentColor" stroke-width="${key==='more'?3.6:solid?1:1.8}" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[key]||icons.music}"/></svg>`;
+const boldIcons={
+ home:'M2.5 9.5 12 2l9.5 7.5V21H15v-7H9v7H2.5Z',
+ library:'M3 3h3v18H3zM9 3h3v18H9zM15 4l3-1 4 17-3 1z',
+ user:'M12 2a5 5 0 1 1-.1 0ZM3 21a9 7 0 0 1 18 0Z'
+};
+function icon(key,filled=false,size=23,pack=document.body.dataset.icons){
+ const heavy=pack==='bold'&&Object.hasOwn(boldIcons,key);
+ const solid=heavy||filled||['play','pause','next','prev','star'].includes(key);
+ return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${solid?'currentColor':'none'}" stroke="currentColor" stroke-width="${key==='more'?3.6:solid?1:pack==='fine'?1.3:pack==='bold'?2.4:1.8}" stroke-linejoin="round" stroke-linecap="round"><path d="${heavy?boldIcons[key]:icons[key]||icons.music}"/></svg>`;
 }
 // Geometry adapted from the five cat vectors provided with NyxBox.
 function mascot(mood='curious'){
