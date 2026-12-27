@@ -288,7 +288,6 @@ body[data-line=thin] #seek::-webkit-slider-thumb{height:13px;width:13px;backgrou
 body[data-line=bars] #seek::-webkit-slider-runnable-track{height:17px;-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px)}
 /* Cola */
 #sheet[data-view=queue]{max-height:93%;padding-inline:16px}
-.queueActions{margin:6px 0 14px}.queueActions .primary{font-size:13px}
 .queueRows .row{position:relative;gap:2px;height:68px;border-radius:16px;padding:4px 6px;transition:transform .18s ease,background .2s}
 .queueRows .row.current{background:#ffffff09}
 .queueRows .grip{touch-action:none;cursor:grab;width:42px;color:#cbcbcf}
@@ -310,7 +309,7 @@ body[data-line=bars] #seek::-webkit-slider-runnable-track{height:17px;-webkit-ma
 
 #lyricPane .plain{font-size:var(--lyricSize);line-height:1.55}
 .lyricFoot{display:flex;gap:18px;align-items:center;justify-content:center;padding:7px 0}
-.lyricFoot .icon:nth-child(2){background:#fff;color:#17171b;width:48px;height:48px}
+.lyricFoot [data-do=toggle]{background:#fff;color:#17171b;width:48px;height:48px}
 @media(orientation:landscape) and (min-width:550px){
  #player[data-style=video] .playerBody{padding-top:0}
  #cover.video{max-height:64vh;width:100%}
@@ -494,7 +493,7 @@ body[data-line=wave].isPlaying:not(.still) #seek::-webkit-slider-runnable-track{
 #sheet[data-view=lyrics]{isolation:isolate;position:relative;border:none;border-radius:0;background:#101015;max-width:100%;width:100%}
 #sheet[data-view=lyrics]:before{content:"";position:absolute;inset:0;width:auto;height:auto;border-radius:0;margin:0;z-index:-1;background:linear-gradient(160deg,#09081270,#0607138f 60%,#060711d9)}
 #sheet[data-view=lyrics] header,#sheet[data-view=lyrics] .songHead,.lyricFoot{background:transparent;transition:opacity .35s,transform .42s}
-#sheet.quiet header,#sheet.quiet .songHead,#sheet.quiet .lyricFoot{opacity:0;pointer-events:none;transform:translateY(-12px)}
+#sheet.quiet header,#sheet.quiet .lyricFoot{opacity:0;pointer-events:none;transform:translateY(-12px)}
 #sheet.quiet .lyricFoot{transform:translateY(15px)}
 .credits{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:24px 0}.credit{font-size:14px;padding:10px 0;text-decoration:underline;color:white}
 #lyricPane .lyric{color:#ffffffa6}
@@ -681,21 +680,11 @@ body[data-shape=halo] #player.paper .playBtn{outline:2px solid #595092;outline-o
  #player.paper .dock{margin:0;min-height:50px;padding:0}
  #player.paper .trackTitle{font-size:21px}
 }
-#sheet[data-view=queue]{background:#fafaf9;color:#17181c;--sub:#5c6068;--accent:#5146a5;padding:0 14px max(28px,env(safe-area-inset-bottom));height:91%;max-height:calc(100% - var(--safe) - 14px);border-radius:28px 28px 0 0}
-#sheet[data-view=queue] header{position:sticky;top:0;z-index:5;background:#fafaf9;padding:13px 4px 7px;margin:0}
-#sheet[data-view=queue] header h2{font-size:25px;font-weight:720}
-#sheet[data-view=queue] header .icon{background:#eeeef0;width:46px;height:46px}
-#sheet[data-view=queue] .queueActions{margin:8px 3px 16px;gap:8px}
-#sheet[data-view=queue] .queueActions button{border-radius:25px;background:#ececef;color:#35363b;min-height:45px;padding:0 15px;font-size:13px}
-#sheet[data-view=queue] .queueActions .primary{background:#191a1f;color:white}
+#sheet[data-view=queue]{background:#18181d;color:white;padding:0 14px max(28px,env(safe-area-inset-bottom));height:91%;max-height:calc(100% - var(--safe) - 14px);border-radius:28px 28px 0 0}
 #sheet[data-view=queue] .queueRows .row{height:77px;gap:0;padding:4px 0 4px 8px}
 #sheet[data-view=queue] .queueRows img{width:52px;height:52px;border-radius:50%}
 #sheet[data-view=queue] .queueRows .line{height:100%}
-#sheet[data-view=queue] .queueRows .row.current{background:#eae9f6}
-#sheet[data-view=queue] .queueRows .row.lift{background:#fff;box-shadow:0 10px 28px #25233826}
-#sheet[data-view=queue] .queueRows .grip{color:#50535b}
 #sheet[data-view=queue] .row strong{font-size:16px;letter-spacing:-.025em}
-#sheet[data-view=queue] .row small{font-size:14px;color:#5b5c64;margin-top:4px}
 .loadingRow i,.loadingRow b,.mockHero b{background-image:linear-gradient(110deg,#ffffff12 32%,#ffffff39 47%,#ffffff12 62%)}
 .offlineRows .loadingRow :is(i,b){animation-iteration-count:2}
 body:is(.still,.suspended) :is(.loadingRow i,.loadingRow b,.mockHero b,#cover.turntable img){animation-play-state:paused!important}
@@ -708,9 +697,7 @@ body:is(.still,.suspended) :is(.loadingRow i,.loadingRow b,.mockHero b,#cover.tu
 .notice{border-top:1px solid #ffffff21;padding:22px 0;overflow-wrap:anywhere}.notice small{color:var(--sub)}.notice h3{margin:7px 0;font-size:19px}.notice p{line-height:1.5;white-space:pre-wrap;color:#ddd}
 .unread{position:relative}.unread:after{content:"";position:absolute;top:7px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid var(--base)}
 /* Playback utilities follow the current accent and respect the sheet width. */
-.nbQueueHead,.nbProposal,.nbDuration,.nbSoft{display:flex;align-items:center;gap:10px}
-.nbQueueHead{justify-content:space-between;flex-wrap:wrap;color:var(--sub);font-weight:600;font-size:13px;margin:0 4px 8px 7px}
-.nbQueueHead .choice{background:#eae9f6;color:#433998;gap:7px;padding:11px 14px;min-height:44px;font-size:13px}
+.nbProposal,.nbDuration,.nbSoft{display:flex;align-items:center;gap:10px}
 .nbProposal{padding:9px 0;gap:4px;min-height:68px}
 .nbProposal img{width:46px;height:46px;flex:none;border-radius:13px;object-fit:cover;margin-right:7px}
 .nbProposal .icon{width:44px;min-width:44px;height:46px;color:var(--accent)}
@@ -820,7 +807,6 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .mixOrigin .grow{min-width:0;overflow:hidden}
 .mixOrigin small{color:var(--sub)}
 #sheet[data-view="suggestions"] .choice{min-height:44px;gap:8px}
-.nbQueueHead .choice{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
 @media(prefers-reduced-motion:reduce){.ticker span{transform:none!important}}
 
 /* Beta 16 • shared surfaces and responsive layout */
@@ -1081,7 +1067,7 @@ main[data-page=home] .hero:not(.stationHero)>img{width:min(40%,24dvh,228px);bord
 main[data-page=home] .dots{right:50%;transform:translateX(50%);bottom:11px;align-items:center}
 main[data-page=home] .dots span.on{width:16px}
 body.lightMode .hero:not(.stationHero)::before{display:none}
-.nbEndless{display:flex;align-items:center;width:100%;gap:11px;padding:12px 14px;border:1px solid #9691b02b;background:#9f85eb15;border-radius:19px;margin:6px 0 12px}
+.nbEndless{display:flex;align-items:center;gap:10px;padding:0 8px 0 1px;min-height:44px}
 .nbEndless>span:first-child{color:var(--accent);font-size:32px;line-height:1}
 .nbEndless strong,.nbEndless small{display:block;white-space:normal;line-height:1.25}
 .nbEndless small{margin-top:3px;font-size:12px}

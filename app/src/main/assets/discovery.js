@@ -101,6 +101,58 @@ function exploreVideo(d,el,active){
 function exploreLabel(){
  return tr('Explora','Explore')
 }
+// Count only short, stationary taps on the current card. Keep keyboard
+// activation and dedicated action buttons immediate.
+function exploreTaps(d){
+ const sc=d.sc;
+ let down,count=0,timer;
+ const reset=d.resetTaps=()=>{clearTimeout(timer);count=0;down=null};
+ sc.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||e.target.closest('button:not(.expArt)'))return reset();
+  down={x:e.clientX,y:e.clientY,time:e.timeStamp}
+ });
+ sc.addEventListener('pointercancel',reset);
+ sc.addEventListener('pointermove',e=>{
+  if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>14)reset()
+ });
+ sc.addEventListener('click',e=>{
+  if(!e.detail||e.target.closest('button:not(.expArt)'))return reset();
+  e.stopPropagation();
+  const card=e.target.closest('.expCard'),t=d.tracks[d.idx];
+  const currentCard=()=>exploration===d&&card===d.focused&&d.ready&&!d.pending&&
+   !d.scrolling&&!dialog&&!document.hidden&&t.id===current()?.id;
+  if(!down||e.timeStamp-down.time>380||!currentCard())return reset();
+  down=null;
+  clearTimeout(timer);
+  if(++count===3){
+   reset();
+   if(!fav(t))discoveryActions.expLike(d.idx,false);
+   if(!fav(t))return;
+   const like=card.querySelector('[data-do=expLike]');
+   animate(like,[{transform:'scale(.85)'},{transform:'scale(1.32)'},{transform:'none'}],400);
+   // The native video surface covers the artwork. Show feedback beside
+   // the like button in that case, outside the video rectangle.
+   const heart=document.createElement('span');
+   heart.className='expBurst';heart.setAttribute('aria-hidden','true');
+   heart.innerHTML=icon('heart',true,86);
+   const b=card.getBoundingClientRect(),a=like.getBoundingClientRect();
+   const clip=card.classList.contains('withClip');
+   heart.style.left=(clip?a.left-b.left-50:Math.max(50,Math.min(b.width-50,e.clientX-b.left)))+'px';
+   heart.style.top=(clip?a.top-b.top+23:Math.max(96,Math.min(b.height-94,e.clientY-b.top)))+'px';
+   card.append(heart);
+   const fx=animate(heart,[{transform:'scale(.38) rotate(-12deg)',opacity:0},
+    {transform:'scale(1.14)',opacity:1,offset:.28},{transform:'scale(1)',opacity:1,offset:.72},
+    {transform:'translateY(-22px) scale(.85)',opacity:0}],760);
+   if(fx)fx.onfinish=()=>heart.remove();else setTimeout(()=>heart.remove(),600);
+   return
+  }
+  const toggle=e.target.closest('.expArt');
+  timer=setTimeout(()=>{
+   if(count===1&&toggle&&currentCard())discoveryActions.expToggle(d.idx);
+   reset()
+  },320)
+ },true)
+}
 function beginExplore(){
  if(exploration)leaveExplore();
  const root=$('#discovery'),tracks=exploreBatch([]);
@@ -113,7 +165,9 @@ function beginExplore(){
  root.querySelector('button').focus({preventScroll:true});
  if(!tracks.length)return;
  const sc=d.sc=$('.expScroll');
+ exploreTaps(d);
  sc.addEventListener('scroll',()=>{
+  d.resetTaps();
   if(!d.scrolling){d.scrolling=true;if(state.video)videoBox()}
   clearTimeout(d.timer);
   d.timer=setTimeout(()=>{
@@ -132,6 +186,7 @@ function beginExplore(){
 }
 function leaveExplore(keepVideo=false,ended=false){
  const d=exploration;if(!d)return;
+ d.resetTaps?.();
  exploration=null;clearTimeout(d.autoplay);clearTimeout(d.timer);clearTimeout(d.timeout);d.resize?.disconnect();
  $('#discovery').hidden=true;$('#discovery').replaceChildren();
  main.inert=false;$('footer').inert=false;
@@ -170,6 +225,7 @@ function updateExplore(d){
  const i=d.idx,el=d.sc.children[i];if(!el)return;
  const active=d.ready&&!d.pending&&current()?.id===d.tracks[i].id;
  if(d.focused!==el){
+  d.resetTaps();
   d.focused?.classList.remove('isCurrent','withClip');
   d.focused=el;el.classList.add('isCurrent');
   clearTimeout(d.autoplay);d.autoplay=null;
@@ -278,8 +334,8 @@ const discoveryActions={
   if(!d.ready||d.pending)return;
   if(state.error)send('skip',{i:+i,exploreId:d.tracks[i].id});else send('toggle')
  },
- expLike(i){
-  const d=exploration,t=d.tracks[i];toggleLike(t);
+ expLike(i,feedback=true){
+  const d=exploration,t=d.tracks[i];toggleLike(t,feedback);
   for(const el of d.sc.children){
    const index=+el.dataset.index;if(d.tracks[index].id!==t.id)continue;
    const b=el.querySelector('[data-do=expLike]');

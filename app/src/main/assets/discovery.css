@@ -42,7 +42,8 @@
 .expNav{bottom:var(--foot);left:50%;transform:translateX(-50%);gap:14px}
 .expNav button:disabled{opacity:.38}
 #discovery .expFull{white-space:nowrap;font-size:14px;font-weight:650;padding:0 17px;gap:8px}
-.expScroll{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:none;overflow-anchor:none}
+.expBurst{position:absolute;pointer-events:none;z-index:2;margin:-43px;width:86px;height:86px;display:grid;place-items:center;color:#ff486f;filter:drop-shadow(0 3px 12px #5d021d88)}
+.expScroll{touch-action:pan-y pinch-zoom;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:none;overflow-anchor:none}
 .expCard{
  height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;isolation:isolate;
  overflow:hidden;display:grid;justify-items:center;align-items:center;
