@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       // Local dimension-only fixtures exercise real image decoding. Never access the network.
-      if (url.pathname.startsWith('/art/')||url.pathname.startsWith('/pic/')||url.hostname === 'lh3.googleusercontent.com') {
+      if (url.pathname.startsWith('/card/')||url.pathname.startsWith('/art/')||url.pathname.startsWith('/pic/')||url.hostname === 'lh3.googleusercontent.com') {
         const size=url.pathname.startsWith('/art/')||url.pathname.includes('1200')?1200:96;
         if(size===1200&&url.pathname.startsWith('/fallback'))return route.abort();
         return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3b2251"/><circle cx="55" cy="41" r="35" fill="#ff855e"/><path d="M0 42 L50 71 L100 22 V100 H0Z" fill="#a4496a"/></svg>'});
