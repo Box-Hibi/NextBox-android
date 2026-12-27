@@ -431,6 +431,19 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                     throw new AssertionError("Deshacer en cola");
                 return null;
             });
+            ui(()->{
+                deck.player.setRepeatMode(androidx.media3.common.Player.REPEAT_MODE_OFF);
+                deck.player.setShuffleModeEnabled(false);
+                deck.player.setPlaybackSpeed(1f);
+                deck.player.setSkipSilenceEnabled(false);
+                deck.command("mix",new JSONObject().put("fade",2));
+                deck.player.seekTo(0,7600);deck.play();return null;
+            });
+            until(()->deck.crossfade.mixing()&&deck.player.getVolume()>0,"Falta mezcla entre dos canciones locales");
+            ui(()->{
+                deck.player.pause();deck.command("mix",new JSONObject().put("fade",0));return null;
+            });
+            android.util.Log.i("NextboxTest","Two local tracks overlap OK");
             deck.vault.forget(source);
             android.util.Log.i("NextboxTest","Endless offline, background and undo OK");
             ui(()->{
@@ -458,6 +471,9 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 deck.beginWorldPlayback();
                 deck.player.setMediaItem(new androidx.media3.common.MediaItem.Builder()
                     .setMediaId("live:0").setUri(Uri.fromFile(fixture)).build());
+                deck.command("sleep",new JSONObject().put("i",10));
+                if(deck.state(-1).getLong("sleep")<System.currentTimeMillis()+590000)throw new AssertionError("Timer radio");
+                deck.command("sleep",new JSONObject().put("i",0));
                 deck.leaveWorld();
                 if(!deck.state(-1).getJSONArray("order").toString().equals(order.toString())||!deck.current().equals(SECOND))
                     throw new AssertionError("Se perdió el orden aleatorio al volver de Radio");

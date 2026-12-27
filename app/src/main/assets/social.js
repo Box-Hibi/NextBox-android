@@ -240,7 +240,7 @@ function socialEvent(name,v){
  return false
 }
 const socialActions={
- volumePanel,cachePanel,fadeSeconds(n){state.mix={...state.mix,fade:+n};send('mix',{fade:+n});volumePanel()},warmReport(){send('warmReport')},
+ volumePanel,cachePanel,fadeSeconds(n){state.mix={...state.mix,fade:+n};send('mix',{fade:+n});playback()},warmReport(){send('warmReport')},
  mixGame(){send('mix',{game:!state.mix?.game})},
  mixKeys(){send('mix',{keys:!state.mix?.keys})},
  cacheSize(v){state.cacheMB=+v;send('cacheSettings',{size:+v});cachePanel()},
@@ -308,16 +308,27 @@ function refreshMixer(){
   if(hint&&hint.textContent!==mobileWarmLabel())hint.textContent=mobileWarmLabel()
  }
 }
+function fadePanel(){
+ const sec=state.mix?.fade||0;
+ const note=state.video?'El fundido se reanuda al volver al audio.':state.repeat===1?'Desactiva la repetición de una canción para mezclar.':
+  state.sleep===-1?'En pausa hasta que termine la canción.':state.skipSilence?'Desactiva Omitir silencios para mezclar.':state.speed&&state.speed!==1?'Disponible a velocidad normal.':
+  state.low?'En Ahorro se mezclan las descargas y archivos locales.':state.dataRestricted?'Android limita la precarga con datos.':
+  !state.mobileWarm?'Con datos móviles, activa la precarga para mezclar canciones en línea.':'La siguiente canción debe estar lista antes del final.';
+ return '<section class="soundTile fadePanel"><h3>'+tr('Fundido entre canciones','Crossfade')+'</h3><p>'+tr('Una canción baja mientras entra la siguiente.','One song fades out as the next fades in.')+'</p>'+
+ '<svg class="fadeChart" viewBox="0 0 300 48" preserveAspectRatio="none" aria-hidden="true"><path stroke="var(--accent)" d="M2 4C160 4 140 44 298 44"/><path stroke="#75eadc" d="M2 44C160 44 140 4 298 4"/></svg>'+
+ '<div class="fadeOptions">'+[0,2,4,6,8].map(n=>choice('fadeSeconds',n?n+' s':tr('Apagado','Off'),n,sec===n)).join('')+'</div>'+
+ (sec?'<small>'+note+'</small>':'')+'</section>'
+}
 function volumePanel(){
  const m={level:100,bed:11,voice:100,...state.mix};
  const range=(k,name,max)=>`<label class="gain"><span class="meta"><b>${name}</b><output>${m[k]} %</output></span><input type="range" aria-label="${name}" data-gain="${k}" min="0" max="${max}" value="${m[k]}" style="--progress:${m[k]*100/max}%"></label>`;
- show('volume',tr('Volumen de Nextbox','Nextbox volume'),range('level',m.game?tr('Juego','Game'):tr('Música','Music'),100)+
- '<p class="sub">'+tr('Ajusta la música sin cambiar el volumen del juego. Cada modo recuerda su nivel.','Adjust music separately from your game. Each mode remembers its level.')+'</p>'+
- action('mixGame',m.game?'check':'headphones',tr('Modo Juego','Game mode'),'',m.game?tr('Activado','On'):tr('Desactivado','Off'))+
- action('mixKeys',m.keys?'check':'tune',tr('Botones de volumen','Volume keys'),'',m.keys?tr('Solo la música mientras usas Nextbox','Music only while using Nextbox'):tr('Volumen del sistema','System volume'))+
- section(tr('Fundido entre canciones','Crossfade'))+'<div class="choices">'+[0,2,4,6,8].map(n=>choice('fadeSeconds',n?n+' s':tr('Apagado','Off'),n,(m.fade||0)===n)).join('')+'</div>'+
- '<p class="sub">'+tr('Usa dos pistas a velocidad normal. Para la siguiente canción en línea se requiere una red sin límite. Se suspende al ahorrar datos, saltar silencios o ver vídeos.','Two tracks at normal speed. Streaming requires an unmetered network. Disabled for data saver, silence skipping or videos.')+'</p>'+
- section('DJ Hibi')+range('voice',tr('Volumen de la voz','Voice volume'),100)+range('bed',tr('Música mientras habla','Music under speech'),55))
+ const pad='<svg viewBox="0 0 64 56" class="gamePad" aria-hidden="true"><defs><linearGradient id="padG" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="currentColor"/><stop offset="1" stop-color="#5a418d"/></linearGradient></defs><path stroke="currentColor" stroke-width="2" fill="url(#padG)" d="M13 10Q19 6 27 10H37Q50 5 55 16Q67 47 56 48Q51 49 42 39H22Q13 49 8 48Q-2 47 8 17Q9 13 13 10Z"/><path d="M14 25H26M20 19V31" stroke="#342453" stroke-width="4" stroke-linecap="round"/><g fill="#342453"><circle cx="42" cy="27" r="3"/><circle cx="49" cy="21" r="3"/></g></svg>';
+ show('volume',tr('Sonido','Sound'),'<div class="soundTile"><button class="nbSoft" data-do="mixGame" role="switch" aria-checked="'+!!m.game+'">'+pad+
+ '<span><b>'+tr('Modo Juego','Game mode')+'</b><small>'+tr('Ajusta tu música sin cambiar el volumen del juego.','Adjust your music independently of your game.')+'</small></span><i></i></button>'+
+ range('level',tr('Música','Music'),100)+
+ action('mixKeys','tune',tr('Botones de volumen','Volume keys'),'',m.keys?'Nextbox':tr('Sistema','System'))+
+ action('floatControl','expand',tr('Mostrar sobre otras aplicaciones','Display over other apps'),'',state.bubble?tr('Control flotante activo','Floating player on'):tr('Control flotante desactivado','Floating player off'))+'</div>'+
+ '<div class="soundTile"><h3>'+icon('headphones',false,22)+' DJ Hibi</h3>'+range('voice',tr('Voz','Voice'),100)+range('bed',tr('Música mientras habla','Music under speech'),55)+'</div>')
 }
 document.addEventListener('input',({target:t})=>{
  const key=t.dataset.gain;if(!['level','bed','voice'].includes(key))return;

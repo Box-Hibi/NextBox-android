@@ -306,3 +306,67 @@ body[data-shape=glass] #player.paper .transport .playBtn{background:#ffffff80;co
 .shareLine{width:100%;margin-top:12px;text-align:left}
 .shareLine .grow{overflow:hidden}
 .shareLine :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Stable WebView surfaces. Don't tear down a full-screen layer at animation end. */
+#player,#sheet,#discovery{transform:translate3d(0,0,0);isolation:isolate}
+#sheet{animation:none}
+#shade{backdrop-filter:none;background:#08071182}
+#player .ambient{position:absolute;filter:blur(26px) saturate(1.4) brightness(.6)}
+.expCard:not(.isCurrent) .expBlur{filter:none;opacity:.3}
+.expCard.isCurrent .expBlur{filter:blur(22px) saturate(1.4)}
+.expCard{contain:paint}
+#player .playerBody,.expStage,.expText{position:relative}
+.worldOpen>#shade:not([hidden]){z-index:9001;visibility:visible;pointer-events:auto}
+.worldOpen>#toast:not([hidden]){z-index:9002;visibility:visible}
+#radioDock .active{color:var(--accent)}
+#sheet:is([data-view=sleep],[data-view=volume]){background:radial-gradient(ellipse at 15% 0,#332845,transparent 60%),#15151f;color:white;padding-inline:clamp(12px,4vw,22px);--sub:#c5c2d0}
+#sheet:is([data-view=sleep],[data-view=volume]) header{background:none}
+.soundTile,.timerOptions,#sleepPicker{border:1px solid #ffffff21;border-radius:23px;padding:16px;margin:0 0 14px;background:linear-gradient(150deg,#ffffff12,#ffffff05);box-shadow:inset 0 1px #ffffff0a}
+.soundTile h3{display:flex;align-items:center;gap:8px;font-size:18px;letter-spacing:-.45px;margin:0}
+.soundTile p,.soundTile small{color:var(--sub);line-height:1.35;font-size:13px;display:block;margin:5px 0 0}
+.gamePad{width:clamp(46px,15vw,70px);height:auto;flex:none;color:var(--accent);filter:drop-shadow(0 4px 8px #9e67ff47)}
+.soundTile .nbSoft b{font-size:19px}
+.soundTile .nbSoft{padding:0}
+.soundTile .gain{padding:12px 0 0}
+.soundTile .meta{font-size:14px;color:white;margin:0}
+.soundTile input[type=range]{appearance:none;min-height:40px;height:40px;background:none;margin:0}
+.soundTile input::-webkit-slider-runnable-track{height:8px;background:linear-gradient(90deg,var(--accent) var(--progress),#ffffff30 0);border-radius:8px}
+.soundTile input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-5px;background:white;border-radius:50%;box-shadow:0 2px 8px #0007}
+#sheet .soundTile .action{border-top:1px solid #ffffff17;font-size:14px;min-height:60px;gap:12px;padding-inline:1px}
+.fadeChart{width:100%;height:48px;fill:none;stroke-width:2;margin:10px 0}
+.fadeOptions{display:flex;gap:2px;border-radius:18px;background:#ffffff0c;padding:3px}
+#sheet .fadeOptions .choice{font-size:13px;padding:0 5px;min-width:0;flex:1;min-height:38px}
+#sheet .fadeOptions .choice:first-child{flex:1.8}
+.fadeOptions .active{background:var(--accent);color:#111}
+.fadePanel small{margin-top:10px}
+#sheet .sleepCat .cat{width:72px;height:72px}
+#sheet .sleepCat{margin:0 auto 14px}
+#sleepTime{font-size:20px}
+.timerOptions{padding:4px 14px}
+#sheet .timerOptions .action,.customPick{width:100%;padding:0 2px;display:flex;gap:14px;align-items:center;min-height:50px;font-size:15px}
+.customPick b{flex:1;text-align:left}
+.customPick{border-top:1px solid #fff2;scroll-margin:10px}
+.customPick svg{color:var(--accent)}
+#sleepPicker{text-align:center}
+#sleepPicker #sleepClock{display:block;min-width:0;margin:12px auto;padding:10px 14px;color:white;background:#ffffff0f;border:1px solid #ffffff18;border-radius:19px;width:100%;font:600 32px system-ui;color-scheme:dark;text-align:center}
+#clockDay{display:block;color:var(--sub);margin:0 auto 12px}
+#sleepPicker .nbDuration{border-top:1px solid #fff2;padding-top:14px;margin:16px 0 0;gap:6px;font-size:13px}
+#sleepPicker .nbDuration input{min-width:0;width:64px}
+#sleepPicker .nbDuration .primary{padding:9px}
+#sleepPicker .primary{min-height:42px}
+#sheet[data-view=sleep] .nbSoft{padding:6px}
+/* Existing preference keys retain saved presets and imported themes. */
+body[data-line=wave] #player #seek::-webkit-slider-runnable-track{animation:none;-webkit-mask:none;height:7px;background:linear-gradient(90deg,#68ddce,var(--accent)) left/var(--progress,0%) 100% no-repeat,linear-gradient(90deg,#ffffff60 var(--buffered,0%),#ffffff28 0)}
+body[data-line=wave] #player #seek::-webkit-slider-thumb{background:white;width:15px;height:15px;border-radius:50%;box-shadow:0 0 10px var(--accent);margin-top:-4px}
+.glyph.lineStyle.wave:before,body[data-line=wave] .sceneLine{-webkit-mask:none;height:6px;background:linear-gradient(90deg,#68ddce,var(--accent) 43%,#fff4 43%)}
+body[data-line=steps] #player #seek::-webkit-slider-runnable-track{height:4px;-webkit-mask:none}
+body[data-line=steps] #player #seek::-webkit-slider-thumb{width:5px;height:22px;margin-top:-9px;background:var(--accent);border-radius:3px;box-shadow:0 0 0 2px #1115}
+.glyph.lineStyle.steps:before,body[data-line=steps] .sceneLine{-webkit-mask:none;height:4px}
+.glyph.lineStyle.steps{position:relative}
+.glyph.lineStyle.steps:after{content:"";width:4px;height:16px;background:var(--accent);border-radius:3px;position:absolute;left:42%}
+.appBadge{position:relative;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;overflow:hidden}
+.appBadge img{position:absolute;inset:0;width:100%;height:100%;background:#242433}
+.cardTarget .appBadge svg{padding:9px}
+.cardTarget[data-a=whatsapp] .appBadge svg{background:#21c565}
+.cardTarget[data-a=discord] .appBadge svg{background:#5865f2}
+.cardOptions{flex-wrap:wrap}

@@ -205,7 +205,7 @@ function renderExplore(d){
   if(!cards.has(el.key))cards.set(el.key,[]);
   cards.get(el.key).push(el)
  }
- const fragment=document.createDocumentFragment();
+ const wanted=[];
  d.tracks.forEach((t,i)=>{
   const key=JSON.stringify([t.id,t.title,t.artist,t.cover,t.clip]);
   let el=cards.get(key)?.shift();
@@ -215,9 +215,13 @@ function renderExplore(d){
    el.dataset.index=i;
    for(const b of el.querySelectorAll('[data-do]'))b.dataset.a=i
   }
-  fragment.append(el)
+  wanted.push(el)
  });
- sc.replaceChildren(fragment);d.layout=null;
+ // Preserve the visible card and its decoded artwork during pagination.
+ const keep=new Set(wanted);
+ for(const el of [...sc.children])if(!keep.has(el))el.remove();
+ wanted.forEach((el,i)=>{if(sc.children[i]!==el)sc.insertBefore(el,sc.children[i]||null)});
+ d.layout=null;
  sc.scrollTop=d.idx*sc.clientHeight;
  updateExplore(d)
 }

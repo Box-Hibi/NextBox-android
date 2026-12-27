@@ -164,6 +164,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 String path=url.substring(ORIGIN.length());
                 if(path.startsWith("art/"))path=path.replaceFirst("[?]v=[0-9]+$","");
                 try{
+                    if(path.startsWith("app-icon/"))return ShareLinks.appIcon(MainActivity.this,path.substring(9));
                     if(path.startsWith("card/"))return ShareLinks.cover(path.substring(5));
                     if(path.matches("pic/[0-9a-f-]{36}\\.jpg"))return new WebResourceResponse("image/jpeg",null,new FileInputStream(new File(getFilesDir(),"pictures/"+path.substring(4))));
                     if(path.matches("art/[0-9a-f-]{36}\\.jpg")) return new WebResourceResponse("image/jpeg",null,

@@ -1,17 +1,18 @@
 'use strict';
-const shareBase='https://nextbox.boxhibi-bankai.workers.dev/s/';
+const shareBase='https://box-hibi.github.io/nextbox/#',legacyBase='https://nextbox.boxhibi-bankai.workers.dev/s/';
+const packedKey=id=>/^v1_[a-zA-Z0-9_-]{8,1897}$/.test(id);
 let cardDraft=null,incomingShare=null,shareSerial=0;
 function shareKey(value){
- for(const prefix of [shareBase,'nextbox://open/']){
+ for(const prefix of [shareBase,legacyBase,'nextbox://open/']){
   if(value.startsWith(prefix)){
    const id=value.slice(prefix.length).split(/[?#]/)[0];
-   if(/^[a-f0-9]{32}$/.test(id))return id
+   if(prefix!==legacyBase&&packedKey(id)||prefix!==shareBase&&/^[a-f0-9]{32}$/.test(id))return id
   }
  }
  return ''
 }
 function openShared(id){
- if(!/^[a-f0-9]{32}$/.test(id))return;
+ if(!packedKey(id)&&!/^[a-f0-9]{32}$/.test(id))return;
  incomingShare={token:++shareSerial,id};
  show('received','Nextbox','<p class="sub">Abriendo enlace…</p>');
  send('readLink',{id,token:incomingShare.token})
@@ -26,6 +27,8 @@ function readShared(v){
    const s=exportTrack(t);
    if(!s)throw Error();
    if(/^https:\/\/([\w.-]+\.)?(ytimg\.com|googleusercontent\.com|ggpht\.com|sndcdn\.com|bcbits\.com)\//i.test(t.cover))s.cover=t.cover;
+   const key=videoKey(s)||s.id.match(/^https:\/\/youtu\.be\/([\w-]{11})$/)?.[1];
+   if(key&&s.source==='YouTube')s.cover='https://i.ytimg.com/vi/'+key+'/hqdefault.jpg';
    return s
   });
   item.songs=songs;item.name=String(name).slice(0,100);
@@ -70,18 +73,27 @@ function beginCard(name,tracks,playlist,lyric=false){
  if(profilePic(playlist?.image))loadCardArt(d,{cover:playlist.image},4);
  cardPanel()
 }
+function targetIcon(target,key){
+ if(target==='more')return icon(key,false,22);
+ const paths={
+  whatsapp:'<path fill="none" stroke="white" stroke-width="1.7" d="M4 17a9.5 9.5 0 1 1 3.4 3.1L2.7 21.5Z"/><path fill="white" d="M7 7q1-1 2-.4l1.5 3-1.2 1.6q1.3 2.6 3.9 3.3l1.2-1.6 3.2 1.5q.2 2.6-3 3C9 16.4 5 10 7 7Z"/>',
+  instagram:'<g fill="none" stroke="white" stroke-width="2"><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.5"/><circle cx="12" cy="12" r="4.6"/></g><circle cx="17.5" cy="6.6" r="1.25" fill="white"/>',
+  discord:'<path fill="white" fill-rule="evenodd" d="M5 5Q7 4 9 4L10 6Q12 5.5 14 6L15 4Q17 4 19 5Q23 11 23 17Q20 19 17 20L16 18L18 17Q12 19 6 17L8 18L7 20Q4 19 1 17Q1 11 5 5M6 12.5a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0M14 12.5a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0"/>'
+ };
+ return '<span class="appBadge"><svg viewBox="0 0 24 24" aria-hidden="true">'+paths[target]+'</svg><img alt="" class="targetApp" src="app-icon/'+target+'"></span>'
+}
 function cardPanel(){
  const d=cardDraft,p=d.selection.playlist;
  const layouts=p?{list:'Canciones',cover:'Portada',paper:'Foto'}:{cover:'Canción',words:'Letra',paper:'Foto'};
  const tones={iris:'Violeta',mint:'Bosque',sky:'Océano',night:'Negro'};
- const actionBtn=(target,key,label)=>B('cardSend',icon(key,false,22)+'<span>'+label+'</span>','cardTarget',target,label);
+ const actionBtn=(target,key,label)=>B('cardSend',targetIcon(target,key)+'<span>'+label+'</span>','cardTarget',target,label);
  show('sharing','Compartir','<div class="shareStudio"><canvas id="shareArt" role="img" aria-label="Vista previa de la tarjeta de Nextbox"></canvas>'+
  '<div class="cardLayouts">'+Object.entries(layouts).map(([k,v])=>choice('cardLayout',v,k,d.layout===k)).join('')+'</div>'+
  (d.layout==='words'?'<textarea id="shareQuote" maxlength="140" rows="2" placeholder="Escribe o edita el fragmento" aria-label="Editar letra">'+esc(d.text)+'</textarea>':'')+
  '<div class="cardTones">'+Object.entries(tones).map(([k,v])=>B('cardTone',k===d.tone?icon('check',false,17):'','tone '+k,k,v)).join('')+'</div>'+
- '<div class="cardTargets">'+actionBtn('copy','link','Copiar enlace')+actionBtn('whatsapp','share','WhatsApp')+
- actionBtn('instagram','grid','Instagram')+actionBtn('more','more','Más')+'</div>'+
- '<div class="cardOptions">'+primary('cardSend','link','Solo enlace','link')+B('jsonOut','Archivo JSON','choice')+'</div>'+
+ '<div class="cardTargets">'+actionBtn('whatsapp','share','WhatsApp')+
+ actionBtn('instagram','grid','Instagram')+actionBtn('discord','discord','Discord')+actionBtn('more','more','Más')+'</div>'+
+ '<div class="cardOptions">'+primary('cardSend','link','Copiar enlace','copy')+B('jsonOut','Archivo JSON','choice')+'</div>'+
  '<small id="cardStatus"></small></div>');
  paintCard()
 }
@@ -117,7 +129,14 @@ function paintCard(){
  }
  function brand(x,y,color='#fff'){
   ctx.fillStyle=color;
-  for(let i=0;i<5;i++){const n=[19,33,44,27,17][i];rect(x+i*10,y-13-n/2,6,n,3,color)}
+  ctx.save();ctx.translate(x+24,y-13);ctx.scale(.52,.52);
+  ctx.beginPath();ctx.arc(0,0,46,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=color==='#fff'?'#14122b':'#fffbef';
+  ctx.fill(new Path2D('M-31-8L-27-34L-11-20Q0-24 11-20L27-34L31-8L33 8Q33 32 0 35Q-33 32-33 8Z'));
+  for(const side of [-1,1]){
+   ctx.save();ctx.translate(side*13,6);ctx.rotate(side*.24);rect(-5,-10,10,20,5,color);ctx.restore()
+  }
+  ctx.restore();
   label('Nextbox',x+58,y,36,245,color,800)
  }
  const wash=ctx.createLinearGradient(0,0,740,h);wash.addColorStop(0,colors[0]);wash.addColorStop(1,colors[1]);
@@ -176,6 +195,10 @@ function finishCard(v){
  const d=cardDraft;
  if(dialog!=='sharing'||!d||!d.pending||v.token!==d.token)return;
  const pending=d.pending;d.pending=null;d.busy=false;paintCard();
+ if(v.fileRequired){
+  $('#cardStatus').textContent='La playlist es demasiado larga para un enlace. Envía el archivo e impórtalo con Abrir playlist o tema.';
+  return
+ }
  if(!shareKey(v.link||''))return toast('No se pudo crear el enlace. Inténtalo de nuevo.');
  d.link=v.link;send('sendCard',{...pending,link:d.link})
 }

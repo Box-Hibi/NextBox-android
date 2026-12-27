@@ -518,7 +518,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     private final BroadcastReceiver dataSaver=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
             if(libraryIO.isShutdown()||!ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED.equals(intent.getAction()))return;
-            updateDataPolicy();checkWaitingDownloads();scheduleWarm();changed();
+            updateDataPolicy();crossfade.metered();checkWaitingDownloads();scheduleWarm();changed();
         }
     };
     private int offlineChecks;
@@ -598,7 +598,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     void armSleep(long duration,boolean finishSong){
         main.removeCallbacks(sleep);
         sleepDeadline=duration>0?SystemClock.elapsedRealtime()+duration:0;
-        endTrack=finishSong;endless.schedule();
+        endTrack=finishSong&&!world;endless.schedule();
         mix.sleep(1);
         crossfade.schedule();
         scheduleWarm();
@@ -844,7 +844,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if(!world){
             if(radio.active)radio.stop();
             trackListening(true);resetClock();
-            toggleVideo(false);save(true);skipBefore=player.getSkipSilenceEnabled();world=true;
+            toggleVideo(false);save(true);skipBefore=player.getSkipSilenceEnabled();world=true;endTrack=false;crossfade.cancel();
         }
         cancelRecovery();cancelWarm();player.stop();error="";
         player.setShuffleModeEnabled(false);player.setRepeatMode(Player.REPEAT_MODE_OFF);
@@ -986,7 +986,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         }));
     }
     JSONObject state(int seen) throws Exception {
-        if(world)return new JSONObject().put("offlineWait",liveWaiting).put("live",true).put("station",station).put("stationKey",stationKey).put("rev",rev)
+        if(world)return new JSONObject().put("sleep",sleepDisplay()).put("softenSleep",softenSleep).put("offlineWait",liveWaiting).put("live",true).put("station",station).put("stationKey",stationKey).put("rev",rev)
             .put("playing",player.isPlaying()).put("waiting",player.getPlayWhenReady()&&!player.isPlaying()&&error.isEmpty()).put("error",error);
         JSONObject o=new JSONObject().put("exploring",exploring).put("endless",endless.enabled).put("endlessPaused",endless.paused())
             .put("endlessEmpty",endless.empty).put("nativeListening",true).put("flowRunning",flowQueue!=null&&flowQueue.equals(queueIds())).put("cacheMB",disk.limit()).put("keepPast",disk.past).put("cacheBytes",disk.used()).put("mix",mix.state()).put("onAir",radio.onAir()).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
@@ -1359,7 +1359,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 String mode=arg.optString("mode","auto");
                 low=mode.equals("low");crossfade.schedule();automatic=mode.equals("auto");scheduleWarm();save(false);
             }
-            case "mobileWarm" -> {mobileWarm=!mobileWarm;scheduleWarm();}
+            case "mobileWarm" -> {mobileWarm=!mobileWarm;crossfade.schedule();scheduleWarm();}
             case "sleep" -> {
                 if(arg.has("soften")){
                     softenSleep=arg.optBoolean("soften",true);

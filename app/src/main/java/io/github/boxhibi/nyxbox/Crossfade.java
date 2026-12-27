@@ -16,16 +16,16 @@ final class Crossfade implements Player.Listener {
     private String target="";
     private long window;
     private boolean started,remote;
-    void metered(){if(remote)cancel();}
+    void metered(){if(remote&&!deck.allowWarm(deck.getSystemService(ConnectivityManager.class)))cancel();}
     private final Runnable timer=this::step;
     Crossfade(Deck deck,DataSource.Factory sources){
         this.deck=deck;this.sources=sources;primary=deck.player;
         primary.addListener(this);
     }
     private boolean eligible(){
-        return deck.mix.fade>0&&!deck.low&&!deck.endTrack&&!deck.videoOpen()&&primary.isPlaying()
+        return deck.mix.fade>0&&!deck.liveRadio()&&!deck.endTrack&&!deck.videoOpen()&&primary.isPlaying()
             &&primary.getRepeatMode()!=Player.REPEAT_MODE_ONE&&!primary.getSkipSilenceEnabled()
-            &&primary.getPlaybackParameters().speed==1f&&primary.getDuration()>15000
+            &&primary.getPlaybackParameters().speed==1f&&primary.getDuration()>deck.mix.fade*1000L+2000
             &&!deck.current().startsWith("live:")&&primary.getNextMediaItemIndex()!=C.INDEX_UNSET;
     }
     void schedule(){
@@ -37,12 +37,14 @@ final class Crossfade implements Player.Listener {
         incoming=null;started=false;remote=false;target="";next=-1;
         if(old!=null){old.setVolume(0);old.release();deck.mix.overlap(null,0);}
     }
+    boolean mixing(){return started&&incoming!=null&&incoming.isPlaying()&&incoming.getVolume()>0;}
     void release(){primary.removeListener(this);cancel();}
     private void step(){
         if(!eligible()){cancel();return;}
         long left=primary.getDuration()-primary.getCurrentPosition();
         long fade=deck.mix.fade*1000L;
-        if(left>fade+4500){deck.main.postDelayed(timer,left-fade-4500);return;}
+        // Leave enough time for a cold stream lookup. Only prepare one extra decoder.
+        if(left>fade+12000){deck.main.postDelayed(timer,left-fade-12000);return;}
         if(incoming==null){
             if(left<700)return;
             next=primary.getNextMediaItemIndex();
@@ -52,10 +54,15 @@ final class Crossfade implements Player.Listener {
             remote=target.startsWith("https:")&&!deck.vault.audio(target).isFile();
             if(remote){
                 ConnectivityManager cm=deck.getSystemService(ConnectivityManager.class);
-                if(cm==null||cm.isActiveNetworkMetered()||cm.getActiveNetwork()==null)return;
+                if(!deck.allowWarm(cm)){
+                    if(left>1000)deck.main.postDelayed(timer,900);
+                    return;
+                }
             }
             try{
-                incoming=new ExoPlayer.Builder(deck)
+                var buffer=new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(4000,12000,1100,2000).build();
+                incoming=new ExoPlayer.Builder(deck).setLoadControl(buffer)
                     .setMediaSourceFactory(new DefaultMediaSourceFactory(sources))
                     .setAudioAttributes(AudioAttributes.DEFAULT,false).build();
                 incoming.setVolume(0);
@@ -83,6 +90,10 @@ final class Crossfade implements Player.Listener {
         if(consumed>0&&primary.getCurrentPosition()<consumed)primary.seekTo(consumed);
     }
     @Override public void onEvents(Player player,Player.Events events){
+        // Metadata updates while buffering must not release a prepared second player.
+        if(incoming!=null&&eligible()&&next==primary.getNextMediaItemIndex()
+            &&target.equals(primary.getMediaItemAt(next).mediaId)
+            &&!events.containsAny(Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_MEDIA_ITEM_TRANSITION))return;
         if(events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION,
             Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
             Player.EVENT_REPEAT_MODE_CHANGED,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
