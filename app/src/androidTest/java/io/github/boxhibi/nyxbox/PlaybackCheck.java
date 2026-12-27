@@ -355,7 +355,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             ui(()->{
                 long pos=deck.player.getCurrentPosition();
                 screen.replayAudio.end(true);
-                if(!SECOND.equals(deck.current())||deck.player.getCurrentMediaItemCount()!=1||
+                if(!SECOND.equals(deck.current())||deck.player.getMediaItemCount()!=1||
                     Math.abs(deck.player.getCurrentPosition()-pos)>300)throw new AssertionError("Cola de Replay modificada");
                 return null;
             });
