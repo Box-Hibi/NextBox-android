@@ -23,6 +23,9 @@ final class ReplayAudio {
         if(mode.equals("end")){end(true);return;}
         if(mode.equals("pause")||!host.visible()){pause();return;}
         if(Calendar.getInstance().get(Calendar.MONTH)!=Calendar.DECEMBER){end(true);return;}
+        preview(data);
+    }
+    void preview(JSONObject data){
         JSONArray items=data.optJSONArray("ids");
         if(items==null)return;
         int ticket=++request;
@@ -55,6 +58,7 @@ final class ReplayAudio {
             host.main.post(()->{
                 if(request!=ticket||deck!=host.deck||!host.visible())return;
                 if(source==null){pause();signal("");return;}
+                if(clip!=null&&deck.player.getPlayWhenReady()){end(false);signal("");return;}
                 if(clip==null){
                     saved=deck.current();revision=deck.rev;deadline=deck.sleepDisplay();
                     resume=deck.player.getPlayWhenReady()&&deck.player.getPlaybackState()!=Player.STATE_ENDED;

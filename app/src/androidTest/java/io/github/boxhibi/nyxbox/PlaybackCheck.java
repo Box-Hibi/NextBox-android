@@ -346,6 +346,20 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 }
                 return null;
             });
+            ui(()->{
+                screen.replayAudio.preview(new JSONObject().put("ids",new JSONArray().put(SECOND)));
+                return null;
+            });
+            until(()->screen.replayAudio.clip!=null&&screen.replayAudio.clip.isPlaying()
+                &&screen.replayAudio.clip.getCurrentPosition()>200&&!deck.player.getPlayWhenReady(),"Sin muestra local de Replay");
+            ui(()->{
+                long pos=deck.player.getCurrentPosition();
+                screen.replayAudio.end(true);
+                if(!SECOND.equals(deck.current())||deck.player.getCurrentMediaItemCount()!=1||
+                    Math.abs(deck.player.getCurrentPosition()-pos)>300)throw new AssertionError("Cola de Replay modificada");
+                return null;
+            });
+            until(()->deck.player.isPlaying(),"Replay no devolvió el audio");
             var transport=ui(()->new android.media.session.MediaController(app,deck.session.getPlatformToken()).getTransportControls());
             var system=new android.media.session.MediaController(app,deck.session.getPlatformToken());
             until(()->system.getPlaybackState()!=null&&system.getPlaybackState().getCustomActions().stream()

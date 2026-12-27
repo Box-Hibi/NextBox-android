@@ -96,7 +96,7 @@ final class FloatControls {
             setOnClickListener(v->{
                 expanded=!expanded;
                 if(!expanded)relocate();
-                layout(true);fit();d.verses.refresh();
+                FloatControls.this.layout(true);fit();d.verses.refresh();
             });
         }
         @Override protected void onDraw(Canvas c){
