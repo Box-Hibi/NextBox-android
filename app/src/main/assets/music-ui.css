@@ -121,7 +121,6 @@ body.green main[data-page] .genre:after{display:none}
  .green footer{padding:17px 0 0;background:linear-gradient(transparent,#080808df 52%,#080808)}
  .green footer nav{height:67px;margin:auto;width:100%}
 }
-.green #player[data-style=green]{background:linear-gradient(180deg,color-mix(in srgb,var(--albumColor) 76%,#282828),#141414 95%)}
 .green #player[data-style=green] .ambient{display:none}
 .green #player #cover.green{border-radius:6px;box-shadow:0 8px 28px #0003;width:min(87%,47vh);aspect-ratio:1}
 .green #cover.green img{border-radius:inherit;object-fit:cover}
@@ -143,3 +142,18 @@ body.green main[data-page] .genre:after{display:none}
  .green .jumpGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
  .green main .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+body.green:not(.clear,.lightMode,.highContrast) footer nav{background:transparent;box-shadow:none}
+body.green:not(.clear,.lightMode,.highContrast) footer #mini:not(:empty){background:#323232;background:color-mix(in srgb,var(--albumColor,#414753) 42%,#141414);box-shadow:none}
+.green main .sleeves{display:flex;flex-direction:column;gap:0}
+.green main .sleeves .action{flex-direction:row;align-items:center;padding:6px 0;gap:13px}
+.green main .sleeves .action>.mosaic{width:58px;height:58px;flex:none;border-radius:4px}
+.green .jumpTile>.mosaic{border-radius:0;overflow:hidden}
+.green #player[data-style=green]{background:linear-gradient(180deg,color-mix(in srgb,var(--albumColor,#414753) 60%,#191919),#141414 95%)}
+.green #player[data-style=green] .trackBar .icon{background:transparent}
+.green #player[data-style=green] .top .icon{background:none}
+.green #player[data-style=green] #seek::-webkit-slider-runnable-track{height:4px}
+.green #player[data-style=green] #seek::-webkit-slider-thumb{margin-top:-4px;height:12px;width:12px;background:white;border-radius:50%}
+.green #player[data-style=green] .transport .icon:not(.active){opacity:1}
+.green #player[data-style=green] .transport .playBtn svg{width:29px;height:29px}
+.green .jumpTile .shortcutArt{border-radius:0}
+@media(max-width:360px){.homeNav .shortcutArt{width:29px;height:30px}.homeNav .shortcutArt svg{width:25px}}
