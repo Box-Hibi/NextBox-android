@@ -37,7 +37,7 @@ final class Mixer {
         change(clip(level()+delta));
         deck.notifyUi("Nextbox · "+level()+" %");
     }
-    private void change(int value){
+    void change(int value){
         if(gaming)game=value;else normal=value;
         deck.prefs.edit().putInt(gaming?"gameLevel":"level",value).apply();
         apply();notifyLevel();

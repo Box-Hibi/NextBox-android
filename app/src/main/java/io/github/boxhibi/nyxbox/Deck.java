@@ -130,7 +130,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     private long sleepDeadline;
     private boolean softenSleep=true;
     private long sleepRemaining(){return Math.max(0,sleepDeadline-SystemClock.elapsedRealtime());}
-    private long sleepDisplay(){return endTrack?-1:sleepDeadline==0?0:System.currentTimeMillis()+sleepRemaining();}
+    long sleepDisplay(){return endTrack?-1:sleepDeadline==0?0:System.currentTimeMillis()+sleepRemaining();}
     boolean endTrack;
     volatile boolean low;
     String error="";

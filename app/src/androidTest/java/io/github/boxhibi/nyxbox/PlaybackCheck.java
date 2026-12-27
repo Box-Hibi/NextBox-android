@@ -326,6 +326,26 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 return null;
             });
             until(()->deck.player.isPlaying()&&deck.player.getCurrentPosition()>=1600,"Sin reproducción privada");
+            ui(()->{
+                var panel=new FloatControls(deck);
+                panel.bar=new android.widget.LinearLayout(deck);
+                panel.bar.setOrientation(android.widget.LinearLayout.VERTICAL);
+                panel.params=new android.view.WindowManager.LayoutParams();
+                for(boolean wide:new boolean[]{false,true}){
+                    panel.landscape=wide;
+                    panel.width=panel.dp(wide?740:320);panel.height=panel.dp(wide?285:720);
+                    panel.expanded=true;panel.layout(false);
+                    panel.params.x=20000;panel.params.y=20000;panel.fit();
+                    if(panel.params.x+panel.params.width>panel.width||panel.params.y+panel.params.height>panel.height)
+                        throw new AssertionError("Ventana fuera de los límites");
+                    int level=deck.mix.level();
+                    panel.volume.setProgress(27);
+                    if(deck.mix.level()!=level)throw new AssertionError("Volumen modificado por refresco");
+                    panel.cover.performClick();
+                    if(panel.expanded||panel.params.width!=panel.dp(58))throw new AssertionError("Burbuja");
+                }
+                return null;
+            });
             var transport=ui(()->new android.media.session.MediaController(app,deck.session.getPlatformToken()).getTransportControls());
             var system=new android.media.session.MediaController(app,deck.session.getPlatformToken());
             until(()->system.getPlaybackState()!=null&&system.getPlaybackState().getCustomActions().stream()

@@ -22,6 +22,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     TextureView texture;
     CatIntro intro;
     Deck deck;
+    final ReplayAudio replayAudio=new ReplayAudio(this);
     final PlaylistImport importing=new PlaylistImport(this);
     final Hibi hibi=new Hibi(this);
     final HibiMic mic=new HibiMic(this);
@@ -171,10 +172,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         new FileInputStream(new File(getFilesDir(),"tracks/"+path.substring(4))));
                     if(path.equals("catalog.json"))return new WebResourceResponse("application/json","UTF-8",RadioDirectory.open(MainActivity.this));
                     if(path.equals("hibi-covers.png"))return new WebResourceResponse("image/png",null,getAssets().open(path));
-                    if(!path.matches("[a-z0-9.-]+\\.(js|html|css|svg|webp)")) throw new IOException();
+                    if(!path.matches("[a-z0-9.-]+\\.(js|html|css|svg|webp|ttf)")) throw new IOException();
                     String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":
-                        path.endsWith(".webp")?"image/webp":path.endsWith(".svg")?"image/svg+xml":"text/css";
-                    return new WebResourceResponse(mime,path.endsWith(".webp")?null:"UTF-8",getAssets().open(path));
+                        path.endsWith(".ttf")?"font/ttf":path.endsWith(".webp")?"image/webp":path.endsWith(".svg")?"image/svg+xml":"text/css";
+                    return new WebResourceResponse(mime,(path.endsWith(".ttf")||path.endsWith(".webp"))?null:"UTF-8",getAssets().open(path));
                 }catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));}
             }
         });
@@ -288,10 +289,12 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     @Override public void onPause(){
         News.prefs(this).unregisterOnSharedPreferenceChangeListener(newsListener);mic.pause();visible=false;retainFrame();event("foreground",false);
+        replayAudio.pause();
         if(web!=null)web.onPause();
         monitor(watching);main.removeCallbacks(tick);super.onPause();
     }
     @Override public void onDestroy(){
+        replayAudio.end(false);
         dropCurtain();importing.cancel();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null&&deck.ui==this){deck.ui=null;deck.leaveExplore();deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
@@ -428,6 +431,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                                 startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,a.getString("text")),"Elegir traductor"));
                             }
                         }
+                        case "replaySound" -> replayAudio.handle(a);
                         case "stats" -> deck.requestStats(false);
                         case "pick" -> {
                             int request=a.optInt("type");

@@ -46,7 +46,7 @@ public final class VerseWidget extends AppWidgetProvider {
         void refresh(){
             live=this;d.main.removeCallbacks(this);
             ids=AppWidgetManager.getInstance(d).getAppWidgetIds(new ComponentName(d,VerseWidget.class));
-            if(ids.length==0){if(lookup!=null)lookup.cancel(true);id="";generation++;return;}
+            if(ids.length==0&&!d.bubble.lyrics()){if(lookup!=null)lookup.cancel(true);id="";generation++;return;}
             words=d.prefs.getBoolean("words",true);
             if(!id.equals(d.current())){
                 id=d.current();int ticket=++generation;offset=0;lines.clear();fallback="Buscando letra…";
@@ -62,6 +62,7 @@ public final class VerseWidget extends AppWidgetProvider {
                     });
                 }catch(Exception ignored){}
             }
+            if(ids.length==0)return;
             var v=base(d);
             if(!id.isEmpty()){
                 var meta=d.player.getMediaMetadata();
@@ -73,7 +74,7 @@ public final class VerseWidget extends AppWidgetProvider {
             AppWidgetManager.getInstance(d).updateAppWidget(ids,v);run();
         }
         void accept(JSONObject msg){
-            if(!d.current().equals(msg.optString("id"))||ids==null||ids.length==0)return;
+            if(!d.current().equals(msg.optString("id"))||ids==null||(ids.length==0&&!d.bubble.lyrics()))return;
             id=d.current();generation++;offset=msg.optLong("offset");
             if(lookup!=null)lookup.cancel(true);
             parse(msg.optString("text"));refresh();

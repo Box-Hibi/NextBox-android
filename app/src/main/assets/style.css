@@ -1157,3 +1157,57 @@ header .avatar.yrRing{position:relative;overflow:visible;box-shadow:none}
 @keyframes yrBar{from{transform:scaleY(0)}}
 #yr.paused:before,#yr.paused *{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){#yr:before,#yr *{animation:none}}
+
+/* Replay 25 • concert posters */
+@font-face{font-family:Bebas;src:url(bebas.ttf) format("truetype");font-display:swap}
+@font-face{font-family:Caveat;src:url(caveat.ttf) format("truetype");font-display:swap}
+#yr{background:#100614;--acid:#ebff24;color:white}
+#yr:before{background:linear-gradient(#07030b88,transparent 45%,#05050b66),url(motion.webp) center/cover}
+#yr article{position:relative;isolation:isolate;margin:auto -20px;padding:4vh 26px;gap:12px;overflow-x:hidden;max-height:100%}
+#yr article>small{font-size:14px;letter-spacing:.08em;font-weight:900;color:inherit}
+#yr h1{font:400 clamp(48px,18vw,116px)/.94 Bebas,sans-serif;letter-spacing:-.018em;transform:skewX(-10deg);padding:0 .1em;overflow-wrap:anywhere}
+#yr .yrHead{letter-spacing:-.6px}
+#yr article p{font-weight:700}
+#yr[data-tone=ribbon] article{margin:auto -20px;gap:7vh;padding:5vh 24px}
+#yr:is([data-tone=ribbon],[data-tone=gold]) article>small{font:400 clamp(32px,13vw,92px)/1 Bebas,sans-serif;letter-spacing:-.015em;text-transform:none;transform:rotate(-6deg) skewX(-12deg);padding-left:4px}
+#yr[data-tone=ribbon] h1{font-size:min(42vw,30vh);transform:rotate(-10deg) skewX(-13deg);color:transparent;background:linear-gradient(165deg,#fff 5%,#686880 22%,#fff 33%,#ffadd4 39%,#1b0a22 44%,#89809c 47%,#fff 57%,#2a102a 62%,#ff57ad 74%,#fff 82%);-webkit-background-clip:text;-webkit-text-stroke:1px white;filter:drop-shadow(4px 5px 0 #450f32) drop-shadow(0 4px 10px #f01175);background-size:140% 130%;animation:yrShine 3s alternate infinite}
+#yr[data-tone=ribbon] p{text-align:center;font-size:14px}
+#yr[data-tone=gold]{background:var(--acid);color:#100916}
+#yr[data-tone=gold]:before{background:radial-gradient(#0003 .9px,transparent 1.3px) 0 0/4px 4px;opacity:.8}
+#yr[data-tone=gold] article>small{order:-2;font-size:min(15vw,10vh);text-align:center}
+#yr[data-tone=gold] .yrDisc{margin:2vh 0 3vh 9%;width:min(58vw,31vh);transform:rotate(-5deg);animation:yrPop .68s ease-out}
+#yr[data-tone=gold] .yrDisc:after{content:"";position:absolute;left:-9%;top:2%;width:43%;height:10%;transform:rotate(-20deg);background:#fa341fee;box-shadow:2px 2px 5px #0002}
+#yr[data-tone=gold] h1{font-size:min(20vw,13vh);text-align:center}
+#yr[data-tone=gold] p{text-align:center;font-family:Bebas,sans-serif;font-size:26px}
+#yr[data-tone=stage]{background:#0522b4}
+#yr[data-tone=stage]:before{background:linear-gradient(158deg,#1d56fe,#0a0820)}
+#yr[data-tone=stage] article{flex:1;justify-content:end;padding-bottom:6vh}
+#yr[data-tone=stage] .yrDisc{position:absolute;inset:0;z-index:-1;width:100%;height:100%;margin:0;transform:none;mix-blend-mode:luminosity;mask-image:linear-gradient(transparent,black 13%,black 48%,transparent 98%)}
+#yr[data-tone=stage] .yrDisc img{height:100%;width:100%;object-fit:cover;animation:yrZoom 9s both}
+#yr[data-tone=stage] .yrDisc:before{display:none}
+#yr[data-tone=stage] h1{font:normal min(23vw,15vh)/.96 Caveat,cursive;text-transform:none;letter-spacing:-.06em;transform:rotate(-7deg);text-shadow:0 4px 24px #0006}
+#yr[data-tone=stage] p{text-align:right}
+#yr[data-tone=stage] article>small{text-transform:none;letter-spacing:0;font-size:21px;text-shadow:0 1px 8px black}
+#yr[data-tone=pink]{background:#ff569b;color:#0f0518}
+#yr[data-tone=pink]:before{background:repeating-radial-gradient(ellipse at bottom right,transparent 0 24px,#f9126455 25px 42px)}
+#yr[data-tone=pink] h1{font-family:Caveat,cursive;font-size:21vw;transform:rotate(-6deg);margin:24px 0}
+#yr[data-tone=blue]:before{background:linear-gradient(50deg,#070617,#133ff8)}
+#yr[data-tone=lila]{background:#b595ff}
+#yr[data-tone=night]:before,#yr[data-tone=poster]:before{opacity:.38}
+#yr[data-tone=poster] h1{font-size:14vw;color:var(--acid)}
+#yr .yrRow{padding:5px 7px;min-height:45px;border-radius:12px;transition:background .3s,transform .3s}
+#yr .yrRow.spot{background:#ffffff25;transform:translateX(5px)}
+#yr .yrRow b{font:24px Bebas,sans-serif;color:var(--acid)}
+#yr .yrRow img{height:47px;width:47px}
+#yr .yrTools{padding-top:9px;flex-shrink:0}
+#yr .yrTools button{display:flex;align-items:center;gap:10px;background:#130c19dd;color:white;border:1px solid #ffffff45;border-radius:15px;min-width:0;font-size:13px}
+#yr .yrTools button:first-child{flex:1;padding:8px 12px}
+#yr .yrTools span{flex:1;text-align:left}
+#yr .yrTools img{width:34px;height:34px;border-radius:6px;object-fit:cover}
+#yr .yrTools svg{flex:none}
+#yr.paused *,#yr.paused:before{animation-play-state:paused}
+#yr.still *,#yr.still:before{animation:none;transition:none}
+@keyframes yrShine{to{background-position:100% 100%}}
+@keyframes yrZoom{from{transform:scale(1.01)}to{transform:scale(1.16)}}
+@keyframes yrPop{from{transform:translateY(50px) rotate(12deg) scale(.65);opacity:0}}
+@media(orientation:landscape){#yr article{padding:2vh 10vw}#yr h1,#yr[data-tone=poster] h1{font-size:15vh}#yr[data-tone=ribbon] article>small{font-size:11vh}#yr[data-tone=gold] .yrDisc{position:absolute;left:5%;top:17%;width:22vh}#yr[data-tone=gold] article{padding-left:46vw}#yr[data-tone=stage] h1{font-size:15vh}#yr[data-tone=pink] h1{font-size:15vh}}
