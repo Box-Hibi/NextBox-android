@@ -162,9 +162,9 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 String url=r.getUrl().toString();
                 if(!url.startsWith(ORIGIN))return null;
                 String path=url.substring(ORIGIN.length());
-                if(path.startsWith("card/"))return ShareLinks.cover(path.substring(5));
                 if(path.startsWith("art/"))path=path.replaceFirst("[?]v=[0-9]+$","");
                 try{
+                    if(path.startsWith("card/"))return ShareLinks.cover(path.substring(5));
                     if(path.matches("pic/[0-9a-f-]{36}\\.jpg"))return new WebResourceResponse("image/jpeg",null,new FileInputStream(new File(getFilesDir(),"pictures/"+path.substring(4))));
                     if(path.matches("art/[0-9a-f-]{36}\\.jpg")) return new WebResourceResponse("image/jpeg",null,
                         new FileInputStream(new File(getFilesDir(),"tracks/"+path.substring(4))));
