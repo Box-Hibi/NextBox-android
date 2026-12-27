@@ -78,18 +78,18 @@ function stationControls(){
  return B('djMix',icon('shuffle',false,22),'icon','','Mix '+tr('variado','it up'))+
  B('toggle',playIcon(),'icon playBtn','',tr('Reproducir o pausar','Play or pause'))+
  B('next',icon('skip',true,34),'icon','',tr('Siguiente','Next'))+
- B('repeat',icon('repeat',false,21)+(state.repeat===1?'<sup>1</sup>':''),'icon'+(state.repeat?' active':''),'',tr('Repetir','Repeat'))
+ B('repeat',repeatGlyph(),'icon'+(state.repeat?' active':''),'',tr('Repetir','Repeat'))
 }
 const surpriseButton=()=>B('surpriseSong',icon('spark',true,16)+tr('Sorpréndeme','Surprise me'),'djSurprise');
 function stationPlayer(t,open){
  if(!open&&$('#cover')&&player.dataset.style==='radio')return switchPoster(t);
- posterTicket++;flip?.cancel();flight?.remove();player.style.transform='';
+ posterTicket++;flip?.cancel();player.style.transform='';
  player.classList.remove('cinema','ready','hasHalo');player.classList.add('paper');
  player.dataset.style='radio';
  player.innerHTML=`<div class="playerBody">
   <div class="top">${I('minimize','down',tr('Minimizar','Minimize'))}
    <div class="stationLabel"><i></i> DJ HIBI <span>FM</span></div>
-   ${I('djCancel','close',tr('Apagar la radio','Stop radio'))}</div>
+   ${I('nowMenu','more','Opciones')+I('djCancel','close',tr('Apagar la radio','Stop radio'))}</div>
   <div class="radioDisc"><div id="cover" class="ripple${state.playing?' running':''}">${pulseCat()+ripples}</div>
    <div id="djStatus" aria-live="polite">${esc(airCaption||stationStatus())}</div>
   </div>
