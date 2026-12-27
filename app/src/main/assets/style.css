@@ -1090,3 +1090,42 @@ body.lightMode .hero:not(.stationHero)::before{display:none}
 #sheet[data-view=queue] .nbEndless .switch.on:before{background:#fff}
 #toast:has(.undoRemove){padding:3px 5px 3px 15px;display:flex;gap:8px;align-items:center}
 #toast .undoRemove{pointer-events:auto;padding:12px;color:#483493;font-weight:700}
+
+/* Shared controls for the library, mini-player and transport */
+body:not(.clear,.lightMode,.highContrast) :is(nav,#mini,#radioDock){
+ background:linear-gradient(158deg,#ffffff16,#ffffff03 52%,#ffffff0b),#16161dc9;
+ border-color:#ffffff29;box-shadow:inset 0 1px 1px #ffffff24,0 9px 25px #04041552}
+body:not(.clear,.lightMode,.highContrast) nav .liquid{
+ background:linear-gradient(160deg,#ffffff38,#ffffff0a 53%,#ffffff1a);
+ box-shadow:inset 0 1px 1px #ffffff55,inset 0 -1px 1px #ffffff17,0 2px 7px #05050c20}
+body:not(.clear,.lightMode,.highContrast) #sheet{
+ background:linear-gradient(145deg,#ffffff0b,transparent 43%),#17171df0;box-shadow:inset 0 1px #ffffff22,0 -10px 30px #0002}
+body:not(.lightMode,.highContrast,.amoled) #player.paper{
+ background:radial-gradient(ellipse at 12% 5%,#ebe7fc,transparent 43%),linear-gradient(#f9f9fb,#f5f5f5)}
+body:not(.clear,.lightMode,.highContrast) #player.paper .top .avSwitch{
+ background:#dbdbe2a6;backdrop-filter:var(--glass);box-shadow:inset 0 1px #96969929,0 1px #fffd}
+#player.paper .avSwitch .selected{box-shadow:0 2px 6px #17161f17,inset 0 1px white}
+#player:not(.paper) :is(.avSwitch,.lyricCard,.nextPreview){box-shadow:var(--edge)}
+#player:not(.paper) .avSwitch .selected{background:linear-gradient(155deg,#ffffff42,#ffffff23);box-shadow:var(--edge)}
+body:not(.lightMode) main .tileArt{position:relative;isolation:isolate}
+body:not(.lightMode) main .movie .tileArt>svg{background:#0d0c1799;backdrop-filter:var(--glass);border-radius:50%;box-shadow:var(--edge)}
+@media(prefers-reduced-motion:reduce){.expRail i{transition:none}.expState i{animation:none}}
+
+/* Search scope and collection counts */
+main[data-page=search]>.sourceTabs{
+ margin:0 auto 18px;display:grid;grid-template-columns:1fr 1fr;gap:4px;
+ padding:4px;background:#ffffff0c;border-radius:21px;box-shadow:var(--edge)}
+main .sourceTabs .choice{min-height:40px;font-weight:600;font-size:14px;text-align:center;justify-content:center;padding:0 8px;background:none}
+main .sourceTabs .choice.active{background:#ffffff20;box-shadow:var(--edge);color:white}
+main .libQuick .quick{gap:6px}
+main .libQuick .quick small{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.15;color:#c3c5d5}
+body:not(.lightMode,.highContrast) .libQuick .quick{background:radial-gradient(ellipse at 15% 0,var(--glow,#d588f839),transparent 76%),#1c1c24}
+.libQuick [data-a=offline]{--glow:#5df4bf38}
+.libQuick [data-a=history]{--glow:#69b7ff38}
+.libQuick [data-a=top]{--glow:#ff965b38}
+body:not(.lightMode,.highContrast) main .genre:after{
+ content:"";position:absolute;right:-19px;bottom:-38px;width:100px;height:100px;
+ border-radius:50%;background:repeating-radial-gradient(#ffffff0f 0 1px,transparent 2px 6px);
+ border:1px solid #fff3;z-index:-1}
+body:not(.lightMode) main .genre svg{opacity:.6;width:40px;height:40px;bottom:6px;right:10px}
+body.highContrast :is(.homeNav button,.sourceTabs button,.expActs button){outline:1px solid #fff9;outline-offset:-1px}

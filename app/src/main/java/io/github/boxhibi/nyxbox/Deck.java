@@ -1235,7 +1235,18 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 endless.flow=arg.optBoolean("flow")||flowQueue!=null;
                 endless.schedule();
             }
-            case "endFlow" -> {flowQueue=null;endless.flow=false;endless.schedule();}
+            case "endFlow" -> {
+                if(arg.has("keepVideo")&&!arg.optBoolean("keepVideo")&&videoOpen())toggleVideo(false);
+                flowQueue=null;endless.flow=false;endless.schedule();
+            }
+            case "exploreVideo" -> {
+                if(!exploring||world||!current().equals(arg.optString("track")))return;
+                boolean enabled=arg.optBoolean("enabled");
+                if(enabled==videoOpen())return;
+                if(enabled&&(FeaturePolicy.blocked("streaming")||FeaturePolicy.blocked("video")))return;
+                if(enabled&&arg.optBoolean("auto")&&(low||meteredRoute||dataRestricted||hiddenVideo||!player.isPlaying()))return;
+                toggleVideo(enabled);
+            }
             case "endless" -> {
                 endless.cancel();endless.enabled=arg.optBoolean("enabled");
                 prefs.edit().putBoolean("endless",endless.enabled).apply();

@@ -4,21 +4,30 @@ let exploration=null;
 const localExplore=()=>db.src==='local'||navigator.onLine===false||isPaused('streaming');
 function exploreBatch(past,remote=[]){
  const local=localExplore(),mode=local?'offline':'personal';
- const valid=t=>!db.skips?.[t.id]&&!(db.hideClips&&t.clip);
+ const hidden=new Set(db.hiddenTracks||[]);
+ const valid=t=>!hidden.has(t.id)&&!db.skips?.[t.id]&&!(db.hideClips&&t.clip);
  const takeNew=(a,avoid)=>{
   const ids=new Set(avoid.map(t=>t.id)),keys=new Set(avoid.map(mixKey)),out=[];
-  for(const t of a){
+  // Spread clips through the queue and avoid back-to-back artists when possible.
+  const pool=a.filter(valid);
+  let last=avoid.length?performer(avoid.at(-1)):'';
+  while(pool.length){
+   const wantClip=out.length%3===0;
+   let pick=pool.findIndex(t=>!!t.clip===wantClip&&performer(t)!==last);
+   if(pick<0)pick=pool.findIndex(t=>performer(t)!==last);
+   const [t]=pool.splice(Math.max(0,pick),1);
    const k=mixKey(t);
-   if(!valid(t)||ids.has(t.id)||keys.has(k))continue;
-   ids.add(t.id);keys.add(k);out.push(t);
+   if(ids.has(t.id)||keys.has(k))continue;
+   ids.add(t.id);keys.add(k);out.push(t);last=performer(t);
    if(out.length===8)break
   }
   return out
  };
  const fresh=local?[]:flowTracks('discover',past);
- const pool=[...(local?[]:remote),...fresh];
+ const clips=local||db.hideClips?[]:personalized(feedTracks().filter(t=>t.clip)).slice(0,24);
+ const pool=[...(local?[]:remote),...fresh,...clips];
  let batch=takeNew(pool,past);
- if(batch.length<4)batch=takeNew([...pool,...flowTracks(mode,past)],past);
+ if(batch.length<8)batch=takeNew([...pool,...flowTracks(mode,past)],past);
  if(batch.length||!past.length)return batch;
  // Recycle a small collection only after running out of new matches.
  const available=flowTracks(mode);
@@ -29,11 +38,16 @@ function exploreBatch(past,remote=[]){
  return []
 }
 function exploreCard(t,i){
+ const label=t.clip?tr('Videoclip','Music video'):tr('Canción','Song');
  return `<article class="expCard" data-index="${i}">
   ${db.lightMode?'':artwork(t,false,'expBlur')}
-  ${B('expToggle',artwork(t,i===0,'expCover')+'<span class="expState"></span>','expArt',i,'Reproducir o pausar')}
+  <div class="expStage">
+   ${B('expToggle',artwork(t,'onview','expCover')+'<span class="expState"></span>','expArt',i,'Reproducir o pausar')}
+  </div>
   <div class="expDetails">
-   <div class="expText"><h2>${esc(t.title)}</h2><p>${esc(t.artist)}</p>
+   <div class="expText">
+    <div class="expKind">${icon(t.clip?'video':'music',false,16)}${label}</div>
+    <h2>${esc(t.title)}</h2><p>${esc(t.artist)}</p>
     <small class="expHint"></small>
    </div>
    <div class="expActs">
@@ -41,8 +55,48 @@ function exploreCard(t,i){
     ${I('expSave','plus','Añadir a playlist',i,false,25)}
    </div>
   </div>
-  <div class="expRail"><i></i></div>
+  <div class="expTimeline"><div class="expRail"><i></i></div><span></span></div>
  </article>`
+}
+// The video is a native TextureView over the WebView. Hide it during a drag,
+// while a sheet is open or while Android confirms the new queue position.
+// Attach before the first frame. The native view stays transparent until ready.
+function exploreBox(){
+ const d=exploration;
+ if(!d?.sc||!d.ready||d.pending||d.scrolling||!foreground||document.hidden||
+    !state.video||d.tracks[d.idx]?.id!==current()?.id)return null;
+ return d.sc.children[d.idx]?.querySelector('.expArt')
+}
+function exploreVideo(d,el,active){
+ const t=d.tracks[d.idx],button=$('[data-do=expVideo]');
+ const capable=videoCapable(t)&&!localExplore()&&!isPaused('video')&&!db.hideClips;
+ const enabled=active&&!!state.video;
+ button.hidden=!capable&&!enabled;
+ button.disabled=!active;
+ const label=enabled?tr('Solo audio','Audio only'):tr('Ver vídeo','Watch video');
+ if(button.getAttribute('aria-label')!==label){
+  button.innerHTML=icon(enabled?'headphones':'video',false,23);
+  button.setAttribute('aria-label',label);button.title=label
+ }
+ button.classList.toggle('active',enabled);
+ const key=t.id+'|'+enabled+'|'+!!state.videoReady+'|'+state.aspect;
+ if(d.layout!==key){
+  d.layout=key;
+  el.classList.toggle('withClip',enabled);
+  el.style.setProperty('--clipRatio',Math.max(.65,Math.min(2.4,state.aspect||16/9)));
+  requestAnimationFrame(videoBox)
+ }
+ if(!active||!capable||enabled||!t.clip||d.manualAudio||d.attempt===t.id||
+   !state.playing||state.metered!==false||state.low||state.dataRestricted||
+   db.lightMode||!foreground||document.hidden||dialog||d.scrolling||d.autoplay)return;
+ // Defer the extra stream so fast swipes never start a series of decoders.
+ d.autoplay=setTimeout(()=>{
+  d.autoplay=null;
+  if(exploration!==d||d.pending||d.scrolling||current()?.id!==t.id||state.video||db.lightMode||db.hideClips||
+   d.manualAudio||d.attempt===t.id||!state.playing||state.metered!==false||state.low||
+   state.dataRestricted||!foreground||document.hidden||dialog||localExplore()||isPaused('video'))return;
+  d.attempt=t.id;send('exploreVideo',{track:t.id,enabled:true,auto:true})
+ },380)
 }
 function exploreLabel(){
  return tr('Explora','Explore')
@@ -53,43 +107,81 @@ function beginExplore(){
  const d=exploration={tracks,idx:0,seen:[],pending:null,ready:false,buffer:[],request:null};
  main.inert=true;$('footer').inert=true;
  root.hidden=false;root.setAttribute('aria-label',exploreLabel());
- root.innerHTML='<div class="expTop">'+I('expExit','close','Cerrar')+'<strong>'+icon('explore',false,21)+exploreLabel()+'</strong></div>'+
-  (tracks.length?'<div class="expScroll"></div><div class="expNav">'+I('expMove','up','Anterior',-1)+I('expMove','down','Siguiente',1)+'</div>':
+ root.innerHTML='<div class="expTop">'+I('expExit','close','Cerrar')+'<strong>'+icon('explore',false,21)+exploreLabel()+'</strong>'+(tracks.length?I('expVideo','video','Ver vídeo'):'')+'</div>'+
+  (tracks.length?'<div class="expScroll"></div><div class="expNav">'+I('expMove','up','Anterior',-1)+B('expFull',icon('expand',false,18)+tr('Reproductor','Player'),'expFull')+I('expMove','down','Siguiente',1)+'</div>':
   '<div class="expEmpty">'+empty('music',tr('Busca canciones o añade música a tu biblioteca para empezar.','Find songs or add music to your library to get started.'))+primary('explore','sync','Reintentar')+'</div>');
  root.querySelector('button').focus({preventScroll:true});
  if(!tracks.length)return;
  const sc=d.sc=$('.expScroll');
  sc.addEventListener('scroll',()=>{
+  if(!d.scrolling){d.scrolling=true;if(state.video)videoBox()}
   clearTimeout(d.timer);
   d.timer=setTimeout(()=>{
    if(exploration!==d||!sc.clientHeight)return;
    const i=Math.round(sc.scrollTop/sc.clientHeight);
-   if(i!==d.idx)moveExplore(i)
+   d.scrolling=false;
+   if(i!==d.idx)moveExplore(i);
+   else {updateExplore(d);if(state.video)videoBox()}
   },100)
  },{passive:true});
- d.resize=new ResizeObserver(()=>{if(exploration===d)sc.scrollTop=d.idx*sc.clientHeight});
+ d.resize=new ResizeObserver(()=>{if(exploration===d){sc.scrollTop=d.idx*sc.clientHeight;if(state.video)requestAnimationFrame(videoBox)}});
  d.resize.observe(sc);
  renderExplore(d);
  flowSession=null;autoTail=null;opening='';
  send('start',{queue:tracks,i:0,video:false,flow:true,explore:true})
 }
-function leaveExplore(){
+function leaveExplore(keepVideo=false,ended=false){
  const d=exploration;if(!d)return;
- exploration=null;clearTimeout(d.timer);clearTimeout(d.timeout);d.resize?.disconnect();
+ exploration=null;clearTimeout(d.autoplay);clearTimeout(d.timer);clearTimeout(d.timeout);d.resize?.disconnect();
  $('#discovery').hidden=true;$('#discovery').replaceChildren();
  main.inert=false;$('footer').inert=false;
- if(d.sc)send('endFlow');
+ if(d.sc){
+  send('texture',{w:0});
+  if(!ended)send('endFlow',{keepVideo:keepVideo===true})
+ }
+ if(d.ready&&tab==='home'&&!page()&&player.hidden)draw();
  $('.openExplore')?.focus({preventScroll:true})
 }
 function renderExplore(d){
  const sc=d.sc;
- sc.innerHTML=d.tracks.map(exploreCard).join('');
+ // Reuse decoded covers when the rolling queue drops old entries.
+ const cards=new Map();
+ for(const el of sc.children){
+  if(!cards.has(el.key))cards.set(el.key,[]);
+  cards.get(el.key).push(el)
+ }
+ const fragment=document.createDocumentFragment();
+ d.tracks.forEach((t,i)=>{
+  const key=JSON.stringify([t.id,t.title,t.artist,t.cover,t.clip]);
+  let el=cards.get(key)?.shift();
+  if(!el){
+   const template=document.createElement('template');template.innerHTML=exploreCard(t,i);el=template.content.firstElementChild;el.key=key
+  }else{
+   el.dataset.index=i;
+   for(const b of el.querySelectorAll('[data-do]'))b.dataset.a=i
+  }
+  fragment.append(el)
+ });
+ sc.replaceChildren(fragment);d.layout=null;
  sc.scrollTop=d.idx*sc.clientHeight;
  updateExplore(d)
 }
 function updateExplore(d){
  const i=d.idx,el=d.sc.children[i];if(!el)return;
- const active=d.ready&&current()?.id===d.tracks[i].id;
+ const active=d.ready&&!d.pending&&current()?.id===d.tracks[i].id;
+ if(d.focused!==el){
+  d.focused?.classList.remove('isCurrent','withClip');
+  d.focused=el;el.classList.add('isCurrent');
+  clearTimeout(d.autoplay);d.autoplay=null;
+  if(d.track!==d.tracks[i].id){d.attempt=null;d.track=d.tracks[i].id}
+  d.layout=null;
+  animate(el.querySelector('.expText'),[{opacity:.35,transform:'translateY(10px)'},{opacity:1,transform:'none'}],300)
+ }
+ exploreVideo(d,el,active);
+ $('[data-do=expFull]').disabled=!active;
+ const stamp=el.querySelector('.expTimeline span');
+ const clock=active?time(state.ms/1000)+(state.dur?' / '+time(state.dur/1000):''):'';
+ if(stamp.textContent!==clock)stamp.textContent=clock;
  const status=!active||state.waiting&&state.play?'wait':state.error?'retry':state.play?'play':'pause';
  const bubble=el.querySelector('.expState');
  if(bubble.dataset.mode!==status){
@@ -98,16 +190,17 @@ function updateExplore(d){
  }
  el.querySelector('.expRail i').style.transform='scaleX('+(active&&state.dur?Math.min(1,state.ms/state.dur):0)+')';
  const hint=el.querySelector('.expHint');
- const label=status==='retry'?tr('Toca para reintentar','Tap to retry'):i===d.tracks.length-1?
+ const label=active&&state.video&&!state.videoReady?tr('Cargando vídeo…','Loading video…'):status==='retry'?tr('Toca para reintentar','Tap to retry'):i===d.tracks.length-1?
   (d.request?tr('Buscando más música…','Finding more music…'):tr('Sin más canciones disponibles','No more songs available')):
   tr('Desliza hacia arriba ↑','Swipe up ↑');
  if(hint.textContent!==label)hint.textContent=label;
- for(const btn of $$('.expNav button'))btn.disabled=!d.tracks[i+(+btn.dataset.a)];
+ for(const btn of $$('.expNav [data-do=expMove]'))btn.disabled=!d.tracks[i+(+btn.dataset.a)];
  for(const node of d.sc.children)node.inert=node!==el
 }
 function moveExplore(i){
  const d=exploration,t=d?.tracks[i];if(!t||i===d.idx)return;
- d.idx=i;d.sc.scrollTop=i*d.sc.clientHeight;
+ d.idx=i;
+ d.sc.scrollTo({top:i*d.sc.clientHeight,behavior:motion()&&Math.abs(d.sc.scrollTop-i*d.sc.clientHeight)>d.sc.clientHeight*.9?'smooth':'instant'});
  d.pending=t.id;d.since=performance.now();
  send('skip',{i,exploreId:t.id});
  updateExplore(d)
@@ -115,7 +208,7 @@ function moveExplore(i){
 function syncExplore(v){
  const d=exploration;if(!d.sc)return;
  if(v.exploring===false){
-  if(d.ready)leaveExplore();
+  if(d.ready)leaveExplore(false,true);
   return
  }
  if(!d.ready){
@@ -168,9 +261,21 @@ function exploreResponse(v){
 }
 const discoveryActions={
  explore:beginExplore,expExit:leaveExplore,expMove:n=>moveExplore(exploration.idx+(+n)),
+ expFull(){
+  if(!exploration?.ready||exploration.pending||!current())return;
+  leaveExplore(true);full()
+ },
+ expVideo(){
+  const d=exploration;
+  if(!d?.ready||d.pending||!current()||d.scrolling)return;
+  clearTimeout(d.autoplay);d.autoplay=null;
+  d.attempt=current().id;d.manualAudio=!!state.video;
+  send('exploreVideo',{track:d.attempt,enabled:!state.video})
+ },
  expToggle(i){
   const d=exploration;
   if(+i!==d.idx)return moveExplore(+i);
+  if(!d.ready||d.pending)return;
   if(state.error)send('skip',{i:+i,exploreId:d.tracks[i].id});else send('toggle')
  },
  expLike(i){

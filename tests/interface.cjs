@@ -160,8 +160,23 @@ const assert = require('node:assert/strict');
     await click('openWorld');
     const radio=page.frameLocator('#worldFrame');
     await radio.locator('#accept').click({timeout:8000});
-    await radio.locator('#skin').click();
+    const changeMap=async key=>{
+      await radio.locator('#skin').click();
+      await radio.locator('#mapOptions [data-map="'+key+'"]').click();
+      assert.equal(await globe.evaluate(()=>skinMode),key);
+      assert.equal(await globe.evaluate(()=>worldStorage.getItem('nb-world-skin')),key);
+    };
     const globe=page.frames().find(f=>f.url().endsWith('/world.html'));
+    await changeMap('solar');
+    assert.ok(await globe.evaluate(()=>{
+      const noon=sunVector(new Date('2026-03-20T12:00:00Z'));
+      const midnight=sunVector(new Date('2026-03-20T00:00:00Z'));
+      const june=sunVector(new Date('2026-06-21T12:00:00Z'));
+      const december=sunVector(new Date('2026-12-21T12:00:00Z'));
+      return noon[2]>.99&&midnight[2]<-.99&&june[1]>.38&&december[1]<-.38
+    }));
+    await changeMap('night');
+    await changeMap('earth');
     await globe.waitForFunction(()=>document.querySelector('#catalog').textContent.startsWith('Catálogo')||document.querySelector('#catalog').textContent.includes('sin conexión'),null,{timeout:16000}).catch(()=>{});
     console.log('MAP',await globe.evaluate(()=>[inApp,stations.length,!!atlas,natural,location.href,document.querySelector('#catalog').textContent,document.querySelector('#error').textContent]));
     await globe.waitForFunction(()=>stations.length>5000&&!!atlas,null,{timeout:8000});
@@ -196,7 +211,8 @@ const assert = require('node:assert/strict');
       }finally{cv.setPointerCapture=capture}
     }));console.log('OKTEST pinch');
     await radio.locator('#closeList').click();
-    await radio.locator('#skin').click();
+    await changeMap('dots');
+    await changeMap('guide');
     assert.equal(await globe.evaluate(()=>skinMode),'guide');
     await radio.locator('#closeList').click();
     assert.equal(await globe.evaluate(()=>skinMode),'dots');
@@ -1119,7 +1135,9 @@ const assert = require('node:assert/strict');
     const fill=await value(()=>commandsSent.findLast(([k])=>k==='flowMore')[1]);
     assert.deepEqual(fill.expected,expStart.queue.map(t=>t.id));
     assert.ok(fill.tracks.length>0&&fill.tracks.every(t=>!fill.expected.includes(t.id)));
+    await value(()=>{window.visibleCard=exploration.sc.children[6]});
     await call('state',{...base,idx:5,queue:expStart.queue.slice(1).concat(fill.tracks),exploring:true,nativeListening:true});
+    assert.ok(await value(()=>visibleCard===exploration.sc.children[5]));
     assert.equal(await value(()=>exploration.tracks[exploration.idx].id),expStart.queue[6].id);
     await value(()=>goBack());
     assert.equal((await last())[0],'endFlow');assert.ok(await page.locator('#discovery').isHidden());
@@ -1131,6 +1149,37 @@ const assert = require('node:assert/strict');
     await call('station',{token:expTicket,data:[{...sample[0],id:'https://www.youtube.com/watch?v=NyxTest0010',title:'Nueva'}]});
     assert.ok(await value(()=>commandsSent.findLast(([k])=>k==='flowMore')[1].tracks.some(t=>t.title==='Nueva')));
     await click('expExit');
+    await page.evaluate(t=>{
+      db.lightMode=false;db.src='yt';db.hideClips=false;db.hiddenTracks=[];db.skips={};
+      db.history=[];db.likes=[];db.lists=[];feed={};library=[t];apply();commands.explore()
+    },sample[2]);
+    const videoState={...base,queue:[sample[2]],exploring:true,nativeListening:true};
+    await call('state',{...videoState,metered:true});
+    await page.waitForTimeout(470);
+    assert.equal(await value(()=>commandsSent.some(([k])=>k==='exploreVideo')),false);
+    await call('state',{...videoState,metered:false});
+    await page.waitForFunction(()=>commandsSent.some(([k,v])=>k==='exploreVideo'&&v.auto));
+    await call('state',{...videoState,video:true,videoReady:false,aspect:16/9});
+    await page.waitForFunction(()=>{
+      const box=commandsSent.findLast(([k])=>k==='texture')?.[1];
+      return box?.w>0&&box.show===false
+    });
+    await call('state',{...videoState,video:true,videoReady:true,aspect:16/9});
+    await page.waitForFunction(()=>commandsSent.findLast(([k])=>k==='texture')[1].show===true);
+    assert.ok(await value(()=>Math.abs(exploreBox().offsetWidth/exploreBox().offsetHeight-16/9)<.04));
+    await click('expSave','0');
+    assert.equal(await value(()=>commandsSent.findLast(([k])=>k==='texture')[1].w),0);
+    await value(()=>goBack());
+    await click('expVideo');
+    assert.equal((await last())[1].enabled,false);
+    await call('state',{...videoState,metered:false,video:false});
+    await page.waitForTimeout(470);
+    assert.equal(await value(()=>commandsSent.filter(([k])=>k==='exploreVideo').length),2);
+    const starts=await value(()=>commandsSent.filter(([k])=>k==='start').length);
+    await click('expFull');
+    assert.equal(await value(()=>commandsSent.filter(([k])=>k==='start').length),starts);
+    assert.ok(await value(()=>!player.hidden&&!exploration&&current().id===queue[0].id));
+    console.log('OKTEST Solar, night, inline video, data limits, queue reuse and player handoff');
     console.log('OKTEST Explore swipe, back, likes, playlist, queue refill, online and offline');
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
