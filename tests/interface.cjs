@@ -990,6 +990,7 @@ const assert = require('node:assert/strict');
     await page.mouse.up();
     const swipeCmd=await page.evaluate(at=>commandsSent.slice(at).filter(([k])=>['enqueue','start'].includes(k)),swipeBegin);
     assert.equal(swipeCmd.length,1);assert.equal(swipeCmd[0][0],'enqueue');assert.equal(swipeCmd[0][1].song.title,'Lluvia');
+    assert.equal(swipeCmd[0][1].next,true);
     await page.fill('#plFind','');
     await click('plOrder');await click('plSort','recent');
     assert.deepEqual(await value(()=>page().positions),[2,1,0]);
@@ -1181,6 +1182,57 @@ const assert = require('node:assert/strict');
     assert.ok(await value(()=>!player.hidden&&!exploration&&current().id===queue[0].id));
     console.log('OKTEST Solar, night, inline video, data limits, queue reuse and player handoff');
     console.log('OKTEST Explore swipe, back, likes, playlist, queue refill, online and offline');
+    {
+    await value(()=>{db.motion=false;db.disableSwipe=false;db.hideClips=false;db.lists=[{name:'Mix',tracks:Array(30).fill(queue[0])}];navigate('user')});
+    await click('looks',null,'main');
+    const beforeTheme=await value(()=>JSON.stringify([queue,db.likes,db.lists,db.theme,db.style]));
+    await click('selectUI','green');
+    assert.equal(await value(()=>greenUI()&&document.body.classList.contains('green')),true);
+    await click('close');
+    await call('inset',46);
+    await click('tab','home','nav');
+    await click('greenTab','music');await click('greenTab','all');
+    assert.equal(await page.locator('.jumpGrid').count(),1);
+    await click('tab','search','nav');
+    assert.equal(await page.locator('main .genreArt').count(),12);
+    await click('tab','library','nav');
+    await value(()=>{filter='all';folderFilter='';draw()});
+    await click('playlist','0','main');
+    for(const width of [320,360,412]){
+      await page.setViewportSize({width,height:780});
+      assert.ok(await value(()=>{
+        main.scrollTop=0;
+        const rect=s=>$(s).getBoundingClientRect();
+        return rect('.plTop').top>=45&&rect('.plTop').bottom<=rect('.plSearch').top&&main.scrollWidth<=main.clientWidth+1
+      }));
+    }
+    await value(()=>{main.scrollTop=900;foldList()});
+    assert.ok(await value(()=>$('.plDetail.folded')&&$('.plTop').getBoundingClientRect().top>=45));
+    await value(()=>{main.scrollTop=0;foldList()});
+    const touchRow=page.locator('#plResults .line[data-do=row]').first();
+    await touchRow.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const box=await touchRow.boundingBox(),session=await page.context().newCDPSession(page);
+    const gesture=async dx=>{
+      const emit=(type,offset)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:box.x+box.width/2+offset,y:box.y+box.height/2}]});
+      await emit('touchStart',0);
+      for(let n=1;n<=5;n++)await emit('touchMove',dx*n/5);
+      await emit('touchEnd',0)
+    };
+    const queued=()=>value(()=>commandsSent.filter(([k])=>k==='enqueue').length);
+    const count=await queued();
+    await gesture(30);assert.equal(await queued(),count);
+    await gesture(115);assert.equal(await queued(),count+1);
+    assert.equal(await value(()=>commandsSent.findLast(([k])=>k==='enqueue')[1].next),true);
+    await value(()=>{library=[];transfers.clear();availability.paused=[]});
+    await gesture(-115);
+    assert.equal(await value(()=>dialog),'rights');await click('close');
+    await session.detach();
+    await click('tab','home','nav');await click('tab','user','main');
+    await click('looks',null,'main');await click('selectUI','glass');
+    assert.equal(await page.locator('nav .liquid').count(),1);
+    assert.equal(await value(()=>JSON.stringify([queue,db.likes,db.lists,db.theme,db.style])),beforeTheme);
+    console.log('OKTEST reversible interface, insets, three widths, touch gestures, download and play next');
+    }
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
   } finally { await browser.close(); }

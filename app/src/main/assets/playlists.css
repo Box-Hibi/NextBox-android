@@ -104,3 +104,14 @@ main .plDetail .plSearch{background:#ffffff16;min-height:44px;height:44px;margin
 .plSwipe.armed .plReveal{background:#24df7d}
 .plReveal svg{transform:scale(.82);transition:transform var(--motion)}
 .armed .plReveal svg{transform:scale(1.18)}
+
+/* Keep the status bar outside the scrollable playlist, even on tall cutouts. */
+main.listPage{top:var(--safe);padding-top:0;scroll-padding-top:122px}
+main.listPage .plDetail{margin-top:0}
+main.listPage .plTop{top:0;margin-block:0;background:var(--base);box-shadow:none}
+main.listPage .plActions{top:calc(var(--bar) - 1px);margin-block:0}
+.plSwipe .plReveal{width:max(0px,var(--pull,0px));pointer-events:none}
+.plSwipe .saveSide{inset:0 0 0 auto;width:max(0px,calc(-1 * var(--pull,0px)));background:#5d85da}
+.plSwipe.armed .saveSide{background:#88caff}
+.plSwipe .row>.line:active{transform:none}
+.plSwipe.pulling .row{will-change:transform}

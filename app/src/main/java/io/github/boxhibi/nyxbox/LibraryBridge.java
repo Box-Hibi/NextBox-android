@@ -54,12 +54,12 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
         if(heart==lastHeart&&repeat==lastRepeat)return;
         lastHeart=heart;lastRepeat=repeat;
         if(!song){deck.session.setMediaButtonPreferences(Collections.emptyList());return;}
-        int icon=repeat==1?CommandButton.ICON_REPEAT_ONE:repeat==2?CommandButton.ICON_REPEAT_ALL:CommandButton.ICON_REPEAT_OFF;
+        int icon=repeat==1?R.drawable.repeat_one:repeat==2?R.drawable.repeat_all:R.drawable.repeat_off;
         deck.session.setMediaButtonPreferences(ImmutableList.of(
             new CommandButton.Builder(heart==1?CommandButton.ICON_HEART_FILLED:CommandButton.ICON_HEART_UNFILLED)
                 .setSlots(CommandButton.SLOT_OVERFLOW).setSessionCommand(HEART)
                 .setDisplayName(heart==1?"Quitar de favoritos":"Añadir a favoritos").build(),
-            new CommandButton.Builder(icon).setSlots(CommandButton.SLOT_OVERFLOW).setSessionCommand(REPEAT)
+            new CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(icon).setSlots(CommandButton.SLOT_OVERFLOW).setSessionCommand(REPEAT)
                 .setDisplayName(repeat==1?"Repetir todas":repeat==2?"Desactivar repetición":"Repetir una").build()));
     }
     // Retain desired states until the WebView confirms its Room transaction. A toggle

@@ -37,7 +37,7 @@ function listResults(p,pl){
  const count=q?'<p class="sub plCount" role="status">'+view.length+' '+tr('de','of')+' '+pl.tracks.length+'</p>':'';
  return count+(view.length?view.slice(0,take).map((r,i)=>{
   const react=pl.allowReactions===false?'':B('reactList',r.reaction?'<span>'+r.reaction+'</span>':icon('plSmile',false,21),'plReaction',r.i,tr('Reaccionar a ','React to ')+r.track.title);
-  return '<div class="plSwipe"><div class="plReveal" aria-hidden="true">'+icon('plQueue')+'</div>'+row(r.track,i,'row',react)+'</div>'
+  return row(r.track,i,'row',react)
  }).join('')+(view.length>take?B('more',tr('Mostrar más','Show more'),'choice'):''):
   empty('music',q?tr('Sin coincidencias','No matches'):tr('Añade tu primera canción','Add your first song')))
 }
@@ -367,6 +367,9 @@ function setupPlaylist(){
 }
 
 // Commit on release only, so scrolling and reversing a drag are harmless.
+function swipeRow(html){
+ return '<div class="plSwipe"><div class="plReveal" aria-hidden="true">'+icon('plQueue')+'</div><div class="plReveal saveSide" aria-hidden="true">'+icon('download')+'</div>'+html+'</div>'
+}
 function setupQueueSwipe(){
  let drag=null,suppress=null;
  main.addEventListener('pointerdown',e=>{
@@ -376,28 +379,32 @@ function setupQueueSwipe(){
   if(!line||db.disableSwipe)return;
   const row=line.closest('.row'),box=row.parentElement;
   drag={line,row,box,id:e.pointerId,x:e.clientX,y:e.clientY,track:visibleTracks[+line.dataset.a],
-   threshold:Math.min(105,Math.max(60,box.clientWidth*.24)),active:false}
+   threshold:Math.min(84,Math.max(48,box.clientWidth*.20)),active:false}
  });
  main.addEventListener('pointermove',e=>{
   const d=drag;if(!d||d.id!==e.pointerId)return;
   const x=e.clientX-d.x,y=e.clientY-d.y;
   if(!d.active){
    if(Math.hypot(x,y)<9)return;
-   if(x<=Math.abs(y)||!d.line.isConnected){drag=null;return}
-   d.active=true;d.box.setPointerCapture(d.id);d.box.classList.add('pulling')
+   if(Math.abs(x)<=Math.abs(y)||!d.line.isConnected){drag=null;return}
+   d.active=true;d.line.setPointerCapture(d.id);d.box.classList.add('pulling')
   }
-  d.box.style.setProperty('--pull',Math.max(0,Math.min(x,d.threshold*1.85))+'px');
-  d.box.classList.toggle('armed',x>=d.threshold)
+  const distance=Math.abs(x),pull=Math.min(distance,d.threshold)+Math.min(30,Math.max(0,distance-d.threshold)*.22);
+  d.box.style.setProperty('--pull',Math.sign(x)*pull+'px');
+  d.box.classList.toggle('armed',distance>=d.threshold)
  });
  function finish(e){
   const d=drag;if(!d||d.id!==e.pointerId)return;
+  if(e.type==='lostpointercapture'&&e.target!==d.line)return;
   drag=null;if(!d.active)return;
   d.box.classList.remove('pulling','armed');d.box.style.removeProperty('--pull');
   if(e.type!=='pointerup'||!d.box.isConnected)return;
   suppress=d.box;
-  if(e.clientX-d.x<d.threshold||!d.track||d.track.kind!=='song')return;
-  autoTail=null;send('enqueue',{song:d.track,next:false});
-  toast(tr('Añadida a la cola','Added to queue'))
+  const dx=e.clientX-d.x;
+  if(Math.abs(dx)<d.threshold||!d.track||d.track.kind!=='song')return;
+  if(dx<0)return download([d.track]);
+  autoTail=null;send('enqueue',{song:d.track,next:true});
+  toast(tr('Siguiente en la cola','Playing next'))
  }
  for(const event of ['pointerup','pointercancel','lostpointercapture'])main.addEventListener(event,finish);
  main.addEventListener('click',e=>{
