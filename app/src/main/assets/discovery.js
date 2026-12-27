@@ -178,7 +178,17 @@ function beginExplore(){
    else {updateExplore(d);if(state.video)videoBox()}
   },100)
  },{passive:true});
- d.resize=new ResizeObserver(()=>{if(exploration===d){sc.scrollTop=d.idx*sc.clientHeight;if(state.video)requestAnimationFrame(videoBox)}});
+ // The first notification is not a rotation. It may arrive after a fast first swipe.
+ let lastHeight=sc.clientHeight;
+ d.resize=new ResizeObserver(()=>{
+  if(exploration!==d)return;
+  const height=sc.clientHeight;
+  if(height&&height!==lastHeight){
+   if(!d.scrolling)sc.scrollTop=d.idx*height;
+   lastHeight=height
+  }
+  if(state.video)requestAnimationFrame(videoBox)
+ });
  d.resize.observe(sc);
  renderExplore(d);
  flowSession=null;autoTail=null;opening='';
