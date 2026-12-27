@@ -68,9 +68,11 @@ final class Mixer {
     void capture(float fraction){mic=fraction;apply();}
     void attach(MediaPlayer voice){speaker=voice;apply();}
     void detach(MediaPlayer voice){if(speaker==voice)speaker=null;}
+    private float trim=1f;
+    void headroom(int db){trim=(float)Math.pow(10,-db/20.0);apply();}
     private void apply(){
         float gain=level()/100f*sleepGain;
-        float base=gain*mic*(bed/100f+(1-bed/100f)*speech);
+        float base=trim*gain*mic*(bed/100f+(1-bed/100f)*speech);
         deck.player.setVolume(second==null?base*ending:base*(float)Math.cos(progress*Math.PI/2));
         if(second!=null)second.setVolume(base*(float)Math.sin(progress*Math.PI/2));
         if(speaker!=null)try{float volume=gain*voiceLevel/100f;speaker.setVolume(volume,volume);}catch(IllegalStateException ignored){}

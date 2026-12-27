@@ -1115,3 +1115,45 @@ body:not(.lightMode,.highContrast) main .genre:after{
  border:1px solid #fff3;z-index:-1}
 body:not(.lightMode) main .genre svg{opacity:.6;width:40px;height:40px;bottom:6px;right:10px}
 body.highContrast :is(.homeNav button,.sourceTabs button,.expActs button){outline:1px solid #fff9;outline-offset:-1px}
+
+/* Replay · December stories */
+header .avatar.yrRing{position:relative;overflow:visible;box-shadow:none}
+.yrRing img,.yrRing .monogram{border-radius:50%}
+.yrRing:after{content:"";position:absolute;inset:-5px;border-radius:50%;background:repeating-conic-gradient(#28e288 0 32deg,transparent 32deg 36deg);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px))}
+#yr{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;color:white;background:#170e34;padding:calc(var(--safe) + 13px) 20px 22px;text-align:left;transition:background-color .45s}
+#yr:before{content:"";position:absolute;inset:-4%;z-index:-1;background:linear-gradient(transparent 30%,#170832ed 85%),url(replay.webp) center/cover;animation:yrFloat 8s alternate infinite ease-in-out}
+#yr[data-tone=night]:before{opacity:.3}
+#yr[data-tone=gold]{background:#ffce29;color:#19151f}
+#yr[data-tone=lila]{background:#bc9aff;color:#14092c}
+#yr[data-tone=ember]{background:#47102a}
+#yr[data-tone=ember]:before{background:radial-gradient(ellipse at 87% 10%,#ff693a,transparent 54%),linear-gradient(27deg,#1a0c23,#a32117)}
+#yr:is([data-tone=lila],[data-tone=gold]):before{background:repeating-radial-gradient(ellipse at top,#1f0e351c 1px,transparent 3px 8px);transform:rotate(-23deg)}
+#yr button{color:inherit;background:#1112;border-radius:32px;min-height:44px;min-width:44px;padding:10px 14px;font-size:14px;font-weight:700}
+#yr .yrHead button{margin-left:auto;font-size:26px}
+.yrSteps,.yrHead,.yrTools,.yrButtons,.yrRow,.yrChart{display:flex;gap:9px;align-items:center}
+.yrHead{font-weight:800;margin-top:12px}.yrHead svg{width:29px;height:29px}
+.yrSteps{gap:4px}.yrSteps i{flex:1;height:3px;border-radius:4px;background:#8887}
+.yrSteps i:before{content:"";display:block;height:100%;background:currentColor;width:var(--done,0%)}
+.yrSteps i.seen:before{width:100%}
+#yr article{margin:auto 0;min-height:0;overflow:auto;padding:4vh 0;display:flex;flex-direction:column;gap:14px}
+#yr article>*{flex-shrink:0}
+#yr[data-tone=ribbon] article{margin-top:auto;margin-bottom:2vh}
+#yr article>small{text-transform:uppercase;letter-spacing:.14em;font-weight:800;font-size:13px}
+#yr h1{font-size:clamp(39px,13vw,92px);line-height:.99;letter-spacing:-.055em;margin:0;overflow-wrap:anywhere;color:inherit}
+#yr[data-tone=ribbon] h1{font-size:min(31vw,154px);color:#a2ffdf}
+#yr article p{margin:0;font-size:19px;color:inherit}
+#yr article p:empty{display:none}
+.yrRow strong{flex:1}.yrRow img{width:43px;height:43px;border-radius:9px;object-fit:cover}
+#yr .yrRow small{color:#d6cefd}.yrRow b{color:#8bffce}
+.yrButtons{flex-wrap:wrap}#yr .yrButtons button,.yrTools button{background:#fff2}#yr .yrButtons button:first-child{background:#9dffdb;color:#17112d}
+.yrTools{justify-content:space-between}.yrTools button:disabled{opacity:1}
+.yrChart{height:22vh;gap:5px;align-items:stretch}
+.yrChart span{flex:1;display:flex;flex-direction:column;justify-content:end;text-align:center;font-size:11px;gap:6px}
+.yrChart i{border-radius:14px;transform-origin:bottom;animation:yrBar .88s ease-out}
+.yrDisc{order:-1;position:relative;width:min(56vw,31vh);margin:18px 6% 32px;transform:rotate(-7deg)}
+.yrDisc img{display:block;width:100%;aspect-ratio:1;object-fit:cover;box-shadow:0 16px 30px #16062666;border-radius:5px}
+.yrDisc:before{content:"";position:absolute;inset:0;left:40%;width:100%;z-index:-1;border-radius:50%;background:radial-gradient(circle,#ff5628 19%,transparent 20%),repeating-radial-gradient(#111 0 3px,#333 4px);box-shadow:0 8px 20px #18092066}
+@keyframes yrFloat{to{scale:1.09;rotate:4deg}}
+@keyframes yrBar{from{transform:scaleY(0)}}
+#yr.paused:before,#yr.paused *{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#yr:before,#yr *{animation:none}}

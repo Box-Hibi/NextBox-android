@@ -311,6 +311,26 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         String script="window.receive && receive("+JSONObject.quote(name)+","+json+")";
         web.evaluateJavascript(script.replace("\u2028","\\u2028").replace("\u2029","\\u2029"),null);
     }
+    private android.widget.ImageView reaction;
+    private void showLove(boolean motion){
+        if(texture.getVisibility()!=View.VISIBLE)return;
+        if(reaction!=null)frame.removeView(reaction);
+        var cat=new android.widget.ImageView(this);
+        reaction=cat;
+        cat.setImageResource(R.drawable.replay_love);
+        int size=Math.round(124*getResources().getDisplayMetrics().density);
+        var lp=new FrameLayout.LayoutParams(size,size);
+        lp.leftMargin=texture.getLeft()+(texture.getWidth()-size)/2;
+        lp.topMargin=texture.getTop()+(texture.getHeight()-size)/2;
+        frame.addView(cat,lp);
+        if(motion){
+            cat.setScaleX(.55f);cat.setScaleY(.55f);
+            cat.animate().scaleX(1f).scaleY(1f).setDuration(300)
+                .setInterpolator(new android.view.animation.OvershootInterpolator()).start();
+        }
+        cat.postDelayed(()->cat.animate().alpha(0f).setDuration(motion?220:0)
+            .withEndAction(()->{frame.removeView(cat);if(reaction==cat)reaction=null;}).start(),760);
+    }
     final class Bridge {
         // WebView calls JavascriptInterface on its bridge thread. Keep Room I/O off the Android UI thread.
         @JavascriptInterface public String readProfile(){
@@ -397,6 +417,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "pauseUpdate" -> Updates.pause(MainActivity.this);
                         case "updateNow" -> Updates.open(MainActivity.this);
                         case "createLink","readLink" -> ShareLinks.exchange(MainActivity.this,a,cmd.equals("createLink"));
+                        case "loveOverlay" -> showLove(a.optBoolean("motion"));
                         case "sendCard" -> ShareLinks.send(MainActivity.this,a);
                         case "jsonShare" -> ShareExport.share(MainActivity.this,a);
                         case "meter" -> monitor(a.optBoolean("on"));

@@ -1604,12 +1604,14 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         applyEffects();
     }
     private static final int[] CENTERS={60,230,910,3600,14000};
+    private static final int[] DETAIL={31,62,125,250,500,1000,2000,4000,8000,16000};
     static short bandLevel(JSONArray bands,int hz,short min,short max){
         // Interpolate gain in logarithmic frequency space for 3, 5, 10 or more device bands.
+        int[] centers=bands.length()==10?DETAIL:CENTERS;
         int hi=1;
-        while(hi<CENTERS.length-1&&hz>CENTERS[hi])hi++;
+        while(hi<centers.length-1&&hz>centers[hi])hi++;
         int lo=hi-1;
-        double fraction=Math.log(Math.max(1,hz)/(double)CENTERS[lo])/Math.log(CENTERS[hi]/(double)CENTERS[lo]);
+        double fraction=Math.log(Math.max(1,hz)/(double)centers[lo])/Math.log(centers[hi]/(double)centers[lo]);
         double gain=bands.optInt(lo)+(bands.optInt(hi)-bands.optInt(lo))*Math.max(0,Math.min(1,fraction));
         return (short)Math.max(min,Math.min(max,Math.round(gain*100)));
     }
@@ -1630,8 +1632,11 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     void applyEffects(JSONObject fx){
         boolean enabled=fx.optBoolean("on");
         JSONArray bands=fx.optJSONArray("bands");
+        int peak=0;
+        if(enabled&&bands!=null)for(int i=0;i<Math.min(10,bands.length());i++)peak=Math.max(peak,bands.optInt(i));
+        if(mix!=null)mix.headroom(Math.min(12,peak));
         if(eq!=null)try{
-            if(enabled&&bands!=null&&bands.length()==5){
+            if(enabled&&bands!=null&&(bands.length()==5||bands.length()==10)){
                 short[] limit=eq.getBandLevelRange();
                 int count=eq.getNumberOfBands();
                 for(short i=0;i<count;i++){

@@ -14,7 +14,7 @@ function selectUI(mode){
  greenFilter='all';navPointer=null;sliding?.cancel();barNode.replaceChildren();
  draw(true);if(!player.hidden)full();looks();sheet.scrollTop=0
 }
-function greenAvatar(){return B('tab',avatar(),'avatar','user','Perfil')}
+function greenAvatar(){return seasonAvatar()}
 function greenHeader(label,tools){
  return '<header class="greenHead">'+greenAvatar()+'<h1 class="grow">'+esc(label)+'</h1>'+tools+'</header>'
 }

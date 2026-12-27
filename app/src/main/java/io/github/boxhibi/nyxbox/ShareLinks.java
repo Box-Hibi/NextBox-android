@@ -96,7 +96,8 @@ final class ShareLinks {
     }
     static void send(MainActivity h,JSONObject a)throws Exception{
         String url=a.getString("link");
-        if(!url.startsWith(SharePayload.PAGE)||parse(Uri.parse(url))==null)return;
+        boolean recap="replay".equals(a.optString("target"))&&url.isEmpty()&&!a.optString("image").isEmpty();
+        if(!recap&&(!url.startsWith(SharePayload.PAGE)||parse(Uri.parse(url))==null))return;
         String target=a.optString("target");
         if(target.equals("copy")){
             h.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Nextbox",url));
