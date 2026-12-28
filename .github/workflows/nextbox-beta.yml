@@ -246,13 +246,33 @@ jobs:
           key: nextbox-signed-${{ github.run_id }}-${{ needs.sign.outputs.digest }}
           fail-on-cache-miss: true
       - run: echo "${{ needs.sign.outputs.digest }}  Nextbox-beta.apk" | sha256sum -c -
+      # An immutable signed fixture from the private beta 25 draft, not an expiring Actions artifact.
+      - name: Obtener la instalación de referencia
+        id: reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p previous
+          file=previous/Nextbox-beta.apk
+          if gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/953540422" > "$file"; then
+            echo "bb38fd57ee3d9f97d55b59e2f50442b86ce0be1069a3462c82d5bbb13973d627  $file" | sha256sum -c -
+            echo "version=2.1.0-beta.25" >> "$GITHUB_OUTPUT"
+          else
+            rm -f "$file"
+            echo "version=2.1.0-beta.13" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v8
+        if: steps.reference.outputs.version == '2.1.0-beta.13'
         with:
           name: Nextbox-beta.apk
           skip-decompress: true
           github-token: ${{ github.token }}
           run-id: 50948472618
           path: previous
+      - name: Comprobar la copia alternativa
+        if: steps.reference.outputs.version == '2.1.0-beta.13'
+        run: echo "e887fee0e0a88a99462e543074cf3b7e2cce2801cff3c68905ce645418002367  previous/Nextbox-beta.apk" | sha256sum -c -
       - name: Verify previous package
         run: |
           test -s previous/Nextbox-beta.apk
@@ -293,7 +313,11 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous/Nextbox-beta.apk
-          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.1.0-beta.13'
+          adb shell dumpsys package "$pkg" | grep -F 'versionName=${{ steps.reference.outputs.version }}'
+          adb shell am start -W -n "$pkg/.MainActivity"
+          sleep 4
+          adb shell pidof "$pkg"
+          adb shell am force-stop "$pkg"
           adb install -r Nextbox-beta.apk
           adb shell dumpsys package "$pkg" | grep -F 'versionName=${{ needs.sign.outputs.version }}'
           adb shell dumpsys package "$pkg" | grep -F 'versionCode=${{ needs.sign.outputs.code }} '

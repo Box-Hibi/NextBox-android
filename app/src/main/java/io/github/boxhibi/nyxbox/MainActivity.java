@@ -141,6 +141,26 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             }
         });
     }
+    private int webGeneration;
+    private long lastWebLoss;
+    private void replaceRenderer(WebView lost){
+        if(lost!=web||isDestroyed())return;
+        ready=false;seen=-1;webGeneration++;
+        monitor(false);replayAudio.end(true);
+        dropCurtain();
+        if(deck!=null)deck.screen.clearVideoTextureView(texture);
+        frame.removeView(lost);frame.removeView(texture);
+        lost.destroy();web=null;
+        long now=SystemClock.elapsedRealtime();
+        if(lastWebLoss!=0&&now-lastWebLoss<15000){
+            android.widget.Button retry=new android.widget.Button(this);
+            retry.setText("Volver a abrir Nextbox");
+            retry.setOnClickListener(v->{frame.removeView(v);openLibrary();});
+            frame.addView(retry);return;
+        }
+        lastWebLoss=now;
+        main.post(this::openLibrary);
+    }
     private void openLibrary(){
         if(isFinishing()||isDestroyed())return;
         web=new WebView(this);
@@ -158,6 +178,9 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.addJavascriptInterface(new Bridge(),"Nyx");
         web.setWebViewClient(new WebViewClient(){
+            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
+                replaceRenderer(view);return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()||!(ORIGIN+"world.html").equals(r.getUrl().toString());}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                 String url=r.getUrl().toString();
@@ -180,7 +203,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             }
         });
         web.loadUrl(ORIGIN+"index.html");
-        bound=bindService(new Intent(this,Deck.class).setAction("nyx.local"),this,BIND_AUTO_CREATE);
+        if(!bound)bound=bindService(new Intent(this,Deck.class).setAction("nyx.local"),this,BIND_AUTO_CREATE);
+        else if(deck!=null)deck.screen.setVideoTextureView(texture);
     }
     @Override public void onServiceConnected(ComponentName name,IBinder binder){
         deck=((Deck.Link)binder).get();deck.ui=this;deck.screen.setVideoTextureView(texture);initial();
@@ -265,6 +289,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(curtain!=null && (level>=TRIM_MEMORY_BACKGROUND || level==TRIM_MEMORY_RUNNING_CRITICAL))
             curtain.setImageDrawable(null);
     }
+    @Override public boolean previewPlaying(){return replayAudio.clip!=null&&replayAudio.clip.isPlaying();}
+    @Override public void previewSleep(float gain,boolean ended){replayAudio.sleep(gain,ended);}
     @Override public void onResume(){
         super.onResume();visible=true;
         if(deck!=null)deck.availability.refresh();
@@ -335,6 +361,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             .withEndAction(()->{frame.removeView(cat);if(reaction==cat)reaction=null;}).start(),760);
     }
     final class Bridge {
+        private final int generation=webGeneration;
         // WebView calls JavascriptInterface on its bridge thread. Keep Room I/O off the Android UI thread.
         @JavascriptInterface public String readProfile(){
             try{return ProfileStore.open(getApplicationContext()).snapshot();}
@@ -346,7 +373,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         }
         @JavascriptInterface public void send(String cmd,String json){
             main.post(()->{
-                if(isDestroyed())return;
+                if(isDestroyed()||generation!=webGeneration)return;
                 try{
                     JSONObject a=new JSONObject(json);
                     if(cmd.equals("ready")){if(!ready)intro.reveal(web,a.optBoolean("motion",true));ready=true;applyTopInset();initial();return;}
@@ -436,7 +463,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "pick" -> {
                             int request=a.optInt("type");
                             lyricId=a.optString("id");
-                            Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(request==1?"audio/*":request==7?"image/*":request==6?"video/*":"*/*")
+                            Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(request==1||request==9?"audio/*":request==7?"image/*":request==6?"video/*":"*/*")
                                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,request==1)
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                             startActivityForResult(open,request);
@@ -468,6 +495,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Nextbox.json"),4);
                         }
                         case "forget" -> deck.forgetTrack(a.getString("id"));
+                        case "forgetDownloads" -> deck.forgetDownloads(a.getJSONArray("ids"));
                         case "share" -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT,a.getString("text")),"Compartir"));
                         case "open" -> {
@@ -665,11 +693,24 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         Vault vault=deck.vault;
         if(code==1)event("toast","Leyendo tu música…");
         final String pickedFor=lyricId;
+        JSONObject selected=null;
+        if(code==9&&pickedFor.equals(deck.current()))try{selected=deck.at(deck.player.getCurrentMediaItemIndex());}catch(Exception ignored){}
+        final JSONObject original=selected;
         final int previewTicket=code==3?++importSequence:0;
         if(code==3){pendingBackup=null;pendingListening=null;}
         io.execute(()->{
             try{
-                if(code==1){
+                if(code==9){
+                    try{
+                        vault.relink(pickedFor,data.getData(),original);
+                        main.post(()->{
+                            if(deck==null)return;
+                            deck.refreshLibrary();
+                            event("toast","Archivo vinculado");
+                            if(pickedFor.equals(deck.current())&&!deck.error.isEmpty())deck.play();
+                        });
+                    }catch(Exception e){main.post(()->event("toast","No se pudo vincular. Selecciona un archivo de audio accesible."));}
+                }else if(code==1){
                     ClipData clip=data.getClipData();
                     int total=clip==null?1:clip.getItemCount(),success=0;
                     for(int i=0;i<total;i++){

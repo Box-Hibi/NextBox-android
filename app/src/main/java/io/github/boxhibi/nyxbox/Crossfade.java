@@ -16,7 +16,7 @@ final class Crossfade implements Player.Listener {
     private String target="";
     private long window;
     private boolean started,remote;
-    void metered(){if(remote&&!deck.allowWarm(deck.getSystemService(ConnectivityManager.class)))cancel();}
+    void metered(){if(remote&&(deck.warmCount==0||!deck.allowWarm(deck.getSystemService(ConnectivityManager.class))))cancel();}
     private final Runnable timer=this::step;
     Crossfade(Deck deck,DataSource.Factory sources){
         this.deck=deck;this.sources=sources;primary=deck.player;
@@ -54,6 +54,7 @@ final class Crossfade implements Player.Listener {
             remote=target.startsWith("https:")&&!deck.vault.audio(target).isFile();
             if(remote){
                 ConnectivityManager cm=deck.getSystemService(ConnectivityManager.class);
+                if(deck.warmCount==0)return;
                 if(!deck.allowWarm(cm)){
                     if(left>1000)deck.main.postDelayed(timer,900);
                     return;

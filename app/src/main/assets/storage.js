@@ -96,5 +96,5 @@ function nextboxProfile(bridge,legacy,report){
    if(native){unconfirmed=true;save(db)}
   }catch{locked=true;fail('No se pudo leer la biblioteca. Se conservaron los datos originales.')}
  }
- return {load,save,ready:()=>native&&!locked&&version>0&&!unconfirmed}
+ return {load,save,readable:()=>!locked&&!unconfirmed,ready:()=>native&&!locked&&version>0&&!unconfirmed}
 }

@@ -161,12 +161,12 @@ const playlistActions={
 };
 
 let arrangement=null;
-function arrangeTracks(select=false){
- const p=page();if(!p)return;
- const owner=db.lists[p.pl],rows=listPositions(owner||{tracks:songs(tracksOf(p))});
+function arrangeTracks(select=false,source=null){
+ const p=source||page();if(!p)return;
+ const owner=db.lists[p.pl],rows=listPositions(owner||{tracks:songs(tracksOf(p)).filter(t=>!p.subset||p.subset.has(t.id))});
  if(!rows.length)return;
  arrangement={p,owner,rows,original:rows,mode:'original',history:[],future:[],offline:false,limit:60,selected:new Set(),select:select===true};
- const label=owner?tr('Editar playlist','Edit playlist'):tr('Buscar canciones','Find songs');
+ const label=p.key==='offline'?tr('Descargas','Downloads'):owner?tr('Editar playlist','Edit playlist'):tr('Buscar canciones','Find songs');
  show('arrange',label,
   '<label class="field">'+icon('search',false,19)+'<input id="arrangeQuery" type="search" autocomplete="off" maxlength="100" aria-label="'+tr('Buscar en esta lista','Search this list')+'" placeholder="'+tr('Canción, artista o álbum','Track, artist or album')+'"></label>'+
   '<div class="nbArrangeTools"></div><div class="nbArrangeCount" role="status"></div><div id="arrangeRows"></div><div class="nbArrangeFoot"></div>');
@@ -179,7 +179,7 @@ function arrangeTracks(select=false){
 }
 function arrangeRow({track:t,i},k,a,matches,filtered,edit){
   const selected=a.selected.has(i);
-  const left=!edit?'':a.select?I('arrangeMark',selected?'check':'plus',tr('Seleccionar','Select')+' · '+t.title,i,selected):
+  const left=!edit&&!a.select?'':a.select?I('arrangeMark',selected?'check':'plus',tr('Seleccionar','Select')+' · '+t.title,i,selected):
    I('arrangeRemove','plMinus',tr('Quitar','Remove')+' · '+t.title,i,false,20);
   const controls=edit&&!filtered&&!a.select?
    '<div class="plSteps">'+(k?I('arrangeUp','up',tr('Subir','Move up')+' · '+t.title,i,false,16):'')+
@@ -213,9 +213,13 @@ function paintArrangement(reset=false,focus){
  list.innerHTML=matches.slice(0,a.limit).map((r,k)=>arrangeRow(r,k,a,matches,filtered,edit)).join('')+(matches.length>a.limit?B('arrangeMore',tr('Mostrar más','Show more'),'choice'):'')||
  empty('search',tr('No hay coincidencias.','No matching tracks.'));
  const count=a.selected.size;
- $('.nbArrangeFoot').innerHTML=edit?
+ const savedIds=[...new Set(a.rows.filter(r=>a.selected.has(r.i)&&downloadedIds.has(r.track.id)).map(r=>r.track.id))];
+ const drop=savedIds.length?primary('arrangeDeleteFiles','trash',tr('Borrar descargas','Delete downloads')+' · '+savedIds.length):'';
+ const selectAll=choice('arrangeAll',matches.length&&matches.every(r=>a.selected.has(r.i))?tr('Ninguna','None'):tr('Todas','All'),'',false);
+ $('.nbArrangeFoot').innerHTML=a.p.key==='offline'?
+  (a.select?choice('arrangeSelect',tr('Listo','Done'),'',false)+selectAll+drop:choice('arrangeSelect',tr('Seleccionar','Select'),'',false)):edit?
   (a.select?choice('arrangeSelect',tr('Listo','Done'),'',false)+choice('arrangeAll',matches.length&&matches.every(r=>a.selected.has(r.i))?tr('Ninguna','None'):tr('Todas','All'),'',false)+
-   (count?primary('arrangeRemoveMany','trash',tr('Quitar','Remove')+' · '+count):''):
+   (count?primary('arrangeRemoveMany','plMinus',tr('Quitar de lista','Remove from playlist')+' · '+count):'')+drop:
    choice('arrangeSelect',tr('Seleccionar','Select'),'',false)+(duplicate&&!filtered?B('arrangeDedupe',tr('Quitar duplicados','Remove duplicates')+' · '+duplicate,'choice'):'')+
    (!changed&&matches.length?I('arrangePlay','play',tr('Reproducir resultados','Play results'),'0'):''))
    :(matches.length?primary('arrangePlay','play',tr('Reproducir resultados','Play results'),'0'):'');
@@ -267,6 +271,12 @@ const arrangeActions={
  arrangeAll(){
   const {shown,selected}=arrangement,remove=shown.every(r=>selected.has(r.i));
   shown.forEach(r=>remove?selected.delete(r.i):selected.add(r.i));paintArrangement()
+ },
+ arrangeDeleteFiles(){
+  const a=arrangement;
+  if(!a?.select||!a.selected.size)return;
+  removeSaved(a.rows.filter(r=>a.selected.has(r.i)).map(r=>r.track.id));
+  a.selected.clear();paintArrangement()
  },
  arrangeRemoveMany(){
   const a=arrangement;if(!a.selected.size)return;

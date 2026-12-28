@@ -32,7 +32,7 @@ public final class NowWidget extends AppWidgetProvider {
         background.draw(new android.graphics.Canvas(bmp));view.setImageViewBitmap(R.id.widgetBg,bmp);
         view.setTextViewText(R.id.title,prefs.getString("title","Nextbox"));
         view.setTextViewText(R.id.artist,prefs.getString("artist","Abre tu biblioteca"));
-        view.setImageViewResource(R.id.toggle,player!=null && player.isPlaying()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
+        view.setImageViewResource(R.id.toggle,player!=null&&player.getPlayWhenReady()&&player.getPlaybackState()!=androidx.media3.common.Player.STATE_ENDED?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
         view.setOnClickPendingIntent(R.id.info,PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE));
         int[] controls={R.id.prev,R.id.toggle,R.id.next};
         String[] keys={"prev","toggle","next"};

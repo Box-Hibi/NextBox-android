@@ -10,6 +10,12 @@ final class ShareExport {
     static void share(MainActivity h,JSONObject args)throws Exception{
         var data=args.getJSONObject("data");
         if(!"nyx-playlist-1".equals(data.optString("format"))&&!"nyx-theme-1".equals(data.optString("format")))return;
+        if("nyx-playlist-1".equals(data.optString("format"))){
+            JSONArray tracks=data.optJSONArray("tracks");
+            if(tracks==null||tracks.length()==0||tracks.length()>1000){
+                h.event("toast","Divide la lista en archivos de hasta 1.000 pistas.");return;
+            }
+        }
         byte[] bytes=data.toString().getBytes(StandardCharsets.UTF_8);
         if(bytes.length>500000){h.event("toast","La selección es demasiado grande.");return;}
         Uri uri=write(h,bytes,".json");

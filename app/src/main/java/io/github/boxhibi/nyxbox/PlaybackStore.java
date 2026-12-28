@@ -21,9 +21,12 @@ public abstract class PlaybackStore extends RoomDatabase {
         @Query("SELECT * FROM media_rows WHERE bucket=:bucket ORDER BY ordinal,keyId") List<Row> list(String bucket);
         @Query("DELETE FROM media_rows WHERE bucket=:bucket") void clear(String bucket);
         @Query("DELETE FROM media_rows WHERE bucket='vault' AND keyId=:id") void forget(String id);
+        @Query("SELECT body FROM media_rows WHERE bucket='vault' AND keyId=:id LIMIT 1") String localTrack(String id);
         @Query("SELECT EXISTS(SELECT 1 FROM media_rows WHERE bucket=:bucket AND keyId=:id)") boolean has(String bucket,String id);
         @Query("SELECT COALESCE(MAX(ordinal),0) FROM media_rows WHERE bucket='signals' OR (bucket='flags' AND keyId='serial')") int serial();
         @Query("DELETE FROM media_rows WHERE bucket='signals' AND ordinal<=:through") void acknowledge(int through);
+        @Query("DELETE FROM media_rows WHERE bucket='signals' AND keyId IN (SELECT keyId FROM media_rows WHERE bucket='signals' AND keyId LIKE :prefix ORDER BY ordinal DESC LIMIT -1 OFFSET 100)")
+        void trimSignals(String prefix);
         @Insert(onConflict=OnConflictStrategy.REPLACE) void put(Row row);
     }
     abstract Rows rows();
@@ -82,13 +85,18 @@ public abstract class PlaybackStore extends RoomDatabase {
         for(Row row:rows().list(name))result.put(new JSONObject(row.body));
         return result;
     }
-    // Bounded delivery log. Keep the high-water mark after an acknowledgement or restart.
-    void signal(String data){
+    // A position can supersede a position, never a track start. The profile keeps
+    // 100 distinct recent tracks and markers. Numeric legacy keys remain readable.
+    void signal(String data)throws JSONException{
+        JSONObject event=new JSONObject(data);
+        String id=event.getString("id");
+        boolean start=event.has("track"),score=event.has("skip")||event.has("finished");
+        String kind=start?"start:":score?"score:":"mark:";
         runInTransaction(()->{
             int next=rows().serial()+1;
             rows().put(row("flags","serial",next,"1"));
-            rows().put(row("signals",String.valueOf(next),next,data));
-            rows().acknowledge(next-100);
+            rows().put(row("signals",kind+(score&&!start?Integer.toString(next):id),next,data));
+            rows().trimSignals(kind+"%");
         });
     }
     JSONArray signals()throws JSONException{
@@ -117,6 +125,15 @@ public abstract class PlaybackStore extends RoomDatabase {
             }
             return result;
         }catch(JSONException invalid){return new int[0];}
+    }
+    void saveQueue(List<String> data,int[] order,int index,long position){
+        runInTransaction(()->{
+            replace("queue",data,order);
+            saveCursor(index,position);
+        });
+    }
+    void saveCursor(int index,long position){
+        rows().put(row("queueCursor","resume",index,Long.toString(position)));
     }
     void replace(String name,List<String> data){replace(name,data,new int[0]);}
     void replace(String name,List<String> data,int[] order){

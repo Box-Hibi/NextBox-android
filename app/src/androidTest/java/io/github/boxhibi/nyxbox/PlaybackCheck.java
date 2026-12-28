@@ -186,6 +186,18 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         oldSession.edit().putString("queue",new JSONArray().put(existing).put(existing).toString())
             .putString("downloads",new JSONArray().put(failed).put(held).toString()).putInt("idx",1).commit();
         app.getSharedPreferences("vault",0).edit().putString(ID,existing.toString()).commit();
+        var signalStore=PlaybackStore.open(app);
+        for(int songIndex=0;songIndex<10;songIndex++){
+            String key26="content://history/"+songIndex;
+            signalStore.signal(new JSONObject().put("id",key26).put("track",existing).toString());
+            for(int n=1;n<=12;n++)signalStore.signal(new JSONObject().put("id",key26).put("ms",n*15000).toString());
+            signalStore.signal(new JSONObject().put("id",key26).put("finished",true).toString());
+        }
+        JSONArray savedEvents=signalStore.signals();
+        int starts=0;
+        for(int e=0;e<savedEvents.length();e++)if(savedEvents.getJSONObject(e).has("track"))starts++;
+        if(starts!=10||savedEvents.length()!=30)throw new AssertionError("Se perdieron inicios al agrupar posiciones");
+        signalStore.rows().acknowledge(signalStore.rows().serial());
         // Request audio focus with a visible Activity, as when the listener taps a download.
         var screen=(MainActivity)startActivitySync(new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         long launchLimit=SystemClock.elapsedRealtime()+35000;
@@ -244,7 +256,13 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         var cached=new JSONObject().put("id",source).put("title","Offline").put("kind","song");
         if(!deck.cachedDownload(cached)||!Arrays.equals(data,java.nio.file.Files.readAllBytes(deck.vault.audio(source).toPath())))
             throw new AssertionError("No se conservó el audio de la caché");
-        deck.vault.forget(source);
+        String otherId="https://www.youtube.com/watch?v=Q0000000001";
+        java.nio.file.Files.write(deck.vault.audio(otherId).toPath(),data);
+        media.putTrack(otherId,new JSONObject(cached.toString()).put("id",otherId).toString());
+        ui(()->{deck.forgetDownloads(new JSONArray().put(otherId).put(source).put(otherId).put("content://ignored"));return null;});
+        deck.libraryIO.submit(()->{}).get(8,TimeUnit.SECONDS);
+        if(deck.vault.audio(source).exists()||deck.vault.audio(otherId).exists()||!deck.vault.registered(ID))
+            throw new AssertionError("Borrado selectivo de descargas");
         Deck.mediaCache.removeResource(key);
         if(StorageReport.read(deck).getLong("free")<1)throw new AssertionError("Espacio no disponible");
         // Cache promotion has already been checked. A remote transfer must guard the first lookup.
@@ -460,6 +478,10 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 deck.prefs.edit().putString("voiceSource","yt").apply();
                 deck.player.pause();
                 deck.command("remove",new JSONObject().put("i",1));
+                return null;
+            });
+            Thread.sleep(500);
+            ui(()->{
                 deck.command("undoRemove",new JSONObject().put("ticket",deck.undoTicket));
                 if(deck.player.getMediaItemCount()<2||!deck.player.getMediaItemAt(1).mediaId.equals(source))
                     throw new AssertionError("Deshacer en cola");

@@ -27,7 +27,15 @@ final class Vault {
     boolean registered(String id){return PlaybackStore.open(app).rows().has("vault",id);}
     Uri local(String id) throws IOException {
         if(audio(id).isFile()) return Uri.fromFile(audio(id));
-        if(id.startsWith("content://") && registered(id)) return Uri.parse(id);
+        if(id.startsWith("content://")){
+            String json=PlaybackStore.open(app).rows().localTrack(id);
+            if(json==null)throw new FileNotFoundException("Archivo sin vincular");
+            try{
+                String resolved=new JSONObject(json).optString("_linkedUri",id);
+                if(!resolved.startsWith("content://"))throw new FileNotFoundException();
+                return Uri.parse(resolved);
+            }catch(JSONException invalid){throw new IOException(invalid);}
+        }
         return null;
     }
     JSONArray library(){
@@ -37,7 +45,7 @@ final class Vault {
             String id=t.getString("id");
             if(art(id).isFile())t.put("localCover","art/"+key(id)+".jpg?v="+art(id).lastModified());
             else t.remove("localCover");
-            if(id.startsWith("content://"))out.put(t);
+            if(id.startsWith("content://")){t.remove("_linkedUri");out.put(t);}
             else if(audio(id).isFile())out.put(t.put("bytes",audio(id).length()));
         }catch(Exception ignored){}
         return out;
@@ -103,9 +111,35 @@ final class Vault {
     boolean forget(String id){
         File track=audio(id),cover=art(id);
         if(track.isFile()&&!track.delete())return false;
+        Uri original=null;
+        if(id.startsWith("content://"))try{original=local(id);}catch(IOException ignored){}
         PlaybackStore.open(app).rows().forget(id);
-        if(id.startsWith("content://")) try{app.getContentResolver().releasePersistableUriPermission(Uri.parse(id),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+        if(original!=null)try{
+            boolean used=false;
+            for(PlaybackStore.Row row:PlaybackStore.open(app).rows().list("vault")){
+                JSONObject other=new JSONObject(row.body);
+                if(original.toString().equals(other.optString("_linkedUri",other.optString("id")))){used=true;break;}
+            }
+            if(!used)app.getContentResolver().releasePersistableUriPermission(original,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }catch(Exception ignored){}
         return !cover.isFile()||cover.delete();
+    }
+    void relink(String id,Uri uri,JSONObject original)throws Exception{
+        if(!id.startsWith("content://")||uri==null||!"content".equals(uri.getScheme()))throw new IOException();
+        var cr=app.getContentResolver();
+        try(var file=cr.openAssetFileDescriptor(uri,"r")){if(file==null)throw new IOException();}
+        var metadata=new MediaMetadataRetriever();
+        try{
+            metadata.setDataSource(app,uri);
+            if(!"yes".equals(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)))throw new IOException();
+        }finally{metadata.release();}
+        var db=PlaybackStore.open(app);
+        String old=db.rows().localTrack(id);
+        if(old==null&&(original==null||!id.equals(original.optString("id"))))throw new IOException();
+        var song=old==null?new JSONObject(original.toString()):new JSONObject(old);
+        song.remove("downloaded");
+        cr.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        db.putTrack(id,song.put("_linkedUri",uri.toString()).toString());
     }
     void add(Uri uri) throws Exception {
         var cr=app.getContentResolver();

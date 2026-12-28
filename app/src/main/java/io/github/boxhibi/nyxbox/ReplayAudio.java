@@ -17,10 +17,21 @@ final class ReplayAudio {
     String saved="",active="";
     int revision;
     long deadline;
+    boolean expired,open;
+    private float sleepGain=1,clipGain=1;
+    void sleep(float gain,boolean ended){
+        if(ended&&open){
+            expired=true;resume=false;pause();signal("");return;
+        }
+        sleepGain=gain;
+        if(clip!=null)clip.setVolume(clipGain*gain);
+    }
     ReplayAudio(MainActivity h){host=h;}
     void handle(JSONObject data){
         String mode=data.optString("mode");
         if(mode.equals("end")){end(true);return;}
+        if(expired)return;
+        open=true;
         if(mode.equals("pause")||!host.visible()){pause();return;}
         if(Calendar.getInstance().get(Calendar.MONTH)!=Calendar.DECEMBER){end(true);return;}
         preview(data);
@@ -68,7 +79,10 @@ final class ReplayAudio {
                     clip.addListener(new Player.Listener(){
                         @Override public void onPlayerError(PlaybackException e){pause();active="";signal("");}
                         @Override public void onIsPlayingChanged(boolean playing){
-                            if(playing&&clip!=null)ramp(clip,request,0,1,0,null);
+                            if(playing&&clip!=null){
+                                if(host.deck!=null)host.deck.refreshSleep();
+                                ramp(clip,request,0,1,0,null);
+                            }
                         }
                     });
                     clip.setRepeatMode(Player.REPEAT_MODE_ONE);
@@ -93,7 +107,7 @@ final class ReplayAudio {
     void ramp(ExoPlayer player,int ticket,float from,float target,int step,Runnable done){
         if(clip!=player||ticket!=request||host.deck==null)return;
         float to=target*host.deck.mix.level()*.008f;
-        player.setVolume(from+(to-from)*step/10f);
+        clipGain=from+(to-from)*step/10f;player.setVolume(clipGain*sleepGain);
         if(step<10)host.main.postDelayed(()->ramp(player,ticket,from,target,step+1,done),24);
         else if(done!=null)done.run();
     }
@@ -102,7 +116,7 @@ final class ReplayAudio {
         if(clip!=null)clip.pause();
     }
     void end(boolean restore){
-        pause();
+        open=false;expired=false;sleepGain=1;pause();
         if(clip==null)return;
         clip.release();clip=null;active="";
         Deck d=host.deck;

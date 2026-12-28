@@ -185,7 +185,8 @@ function sendCard(target){
  const withImage=!['copy','link'].includes(target);
  if(withImage&&d.loading)return toast('Espera a que se carguen las portadas.');
  if(withImage&&d.layout==='words'&&(!d.text.trim()||d.text.trim().split(/\n+/).length>10))return toast('Usa entre 1 y 10 líneas.');
- if(d.selection.tracks.length>1000||new TextEncoder().encode(JSON.stringify(d.selection)).length>240000)return toast('Selección muy grande. Comparte el archivo JSON.');
+ if(!fitsShare(sharedSelection))return shareJson();
+ if(new TextEncoder().encode(JSON.stringify(d.selection)).length>240000)return toast('Selección muy grande. Comparte el archivo JSON.');
  d.pending={target,image:withImage?$('#shareArt').toDataURL('image/jpeg',.93).split(',')[1]:''};
  if(d.link)return finishCard({token:d.token,link:d.link});
  d.busy=true;paintCard();

@@ -70,7 +70,7 @@ public final class VerseWidget extends AppWidgetProvider {
                 if(NowWidget.art!=null)v.setImageViewBitmap(R.id.cover,NowWidget.art);
             }
             v.setTextViewText(R.id.wordMode,words?"Palabra":"Línea");
-            v.setImageViewResource(R.id.toggle,d.player.getPlayWhenReady()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
+            v.setImageViewResource(R.id.toggle,d.player.getPlayWhenReady()&&d.player.getPlaybackState()!=androidx.media3.common.Player.STATE_ENDED?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
             AppWidgetManager.getInstance(d).updateAppWidget(ids,v);run();
         }
         void accept(JSONObject msg){

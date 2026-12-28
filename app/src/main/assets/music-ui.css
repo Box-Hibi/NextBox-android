@@ -370,3 +370,18 @@ body[data-line=steps] #player #seek::-webkit-slider-thumb{width:5px;height:22px;
 .cardTarget[data-a=whatsapp] .appBadge svg{background:#21c565}
 .cardTarget[data-a=discord] .appBadge svg{background:#5865f2}
 .cardOptions{flex-wrap:wrap}
+
+/* The same two file actions are available in both layouts. */
+main .row:has(.fileAction){gap:4px}
+.fileSlot{display:contents}
+main .row .fileAction{width:42px;height:46px;flex:none;color:var(--sub)}
+main .row .fileAction.saved{color:var(--accent)}
+.downloadSelection{padding:8px 0;gap:12px}
+.nbArrangeRow.marked{background:color-mix(in srgb,var(--accent) 15%,transparent);border-radius:12px}
+.nbArrangeRow.marked [data-do=arrangeMark].icon{color:var(--accent)}
+#sheet .nbArrangeFoot [data-do=arrangeDeleteFiles]{background:#842f39;color:#fff;min-height:44px}
+#sheet .nbArrangeFoot:has([data-do=arrangeDeleteFiles]){flex-wrap:wrap;gap:6px}
+@media(max-width:440px){main .row:has(.fileAction) .duration{display:none}}
+
+#sheet[data-view=queue] .queueRows{overflow-anchor:none;display:block;box-sizing:content-box}
+#sheet[data-view=queue] .queueRows .row{height:70px;min-height:70px;margin:0;box-sizing:border-box}

@@ -1,10 +1,18 @@
-# Nextbox 2.1.0-beta.14
+# Nextbox 2.1.0-beta.26
 
-La rama de prueba es `nextbox-beta`. El paquete conserva `io.github.boxhibi.nyxbox` y el código de versión 26. El flujo Nextbox Beta solo guarda el APK firmado como artefacto privado de GitHub Actions durante 30 días. No crea una publicación ni envía avisos a los usuarios. Guarda el APK y el código correspondiente antes de que caduque el artefacto.
+La rama de prueba es `nextbox-beta`. La aplicación conserva el paquete `io.github.boxhibi.nyxbox` y usa el código de versión 39. El APK firmado queda como archivo privado de Actions durante dos días. Si el almacenamiento de artefactos falla, el flujo guarda la misma compilación en un borrador privado. No se publica una actualización para los usuarios.
+
+## Cambios de la beta 26
+
+- En Biblioteca → Descargas, pulsa Seleccionar, marca canciones y elige Borrar descargas. Se conservan las playlists y los favoritos. El editor de playlists distingue entre quitar de la lista y borrar la copia del dispositivo.
+- El icono de descarga inicia la operación con un toque. El de la papelera elimina la copia privada con un toque. El límite a redes sin consumo medido sigue disponible en Datos y almacenamiento. Guarda únicamente música que tengas autorización para descargar.
+- La lectura del perfil, la recuperación del historial, el orden de la cola y la restauración de playlists tienen nuevas comprobaciones. Las listas antiguas conservan sus carpetas al combinar copias.
+- El visualizador calcula el espectro fuera del hilo de audio. Diagnóstico local muestra los vacíos de salida, las recargas del búfer y las interrupciones de foco durante la sesión. Son contadores del reproductor. No identifican por sí solos un fallo del enlace Bluetooth.
+- En Reproducción puedes cambiar el salto automático de pistas inaccesibles sin conexión. Si eliges una pista manualmente, el reproductor espera la red. El límite de precarga se aplica también a las transiciones remotas.
 
 ## Cómo probar
 
-1. Inicia sesión en GitHub con acceso al repositorio. Abre Actions → Nextbox Beta y elige una ejecución con las cuatro comprobaciones en verde. Descarga `Nextbox-beta.apk`. Instálalo sobre la beta 13 firmada. Si Android rechaza la firma, conserva la instalación y exporta primero tus datos.
+1. Abre la ejecución de Nextbox Beta del commit que quieras comprobar y verifica compilación, interfaz, firma, actualización y entrega. Instala el APK sobre la beta 25 sin desinstalar. Conserva una copia de tu biblioteca hasta comprobar los datos. La referencia firmada para la prueba de actualización es el APK del borrador privado de la beta 25.
 2. Abre Perfil → Nextbox Replay. Prueba los años disponibles, toca un mes y vuelve a Todo el año. El resumen usa los segundos ya registrados por el reproductor en el teléfono. No reconstruye periodos anteriores al registro. La radio en directo y las sesiones privadas no suman tiempo. Compartir abre el selector de Android con el periodo, tiempo, artista principal y hasta tres títulos con artista.
 3. En Perfil → Centro legal y privacidad revisa los permisos, el aviso de la beta, los créditos y la GPL sin conexión. Marcar como leído es opcional. Solicitar revisión abre un borrador local y permite escoger la aplicación y el destinatario. El distribuidor debe proporcionar un medio de contacto a sus probadores.
 4. En modo avión comprueba la biblioteca y los archivos guardados. La beta usa el catálogo de radio incluido en el APK. Las emisoras en directo requieren conexión. Las consultas de novedades y parches a archivos privados de GitHub quedan suspendidas. Las alertas opcionales de Firebase son independientes.

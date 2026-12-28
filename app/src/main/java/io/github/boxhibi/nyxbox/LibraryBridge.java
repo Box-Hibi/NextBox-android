@@ -91,7 +91,7 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
         pendingLikes.put(id,new JSONObject().put("track",t).put("liked",add));
         JSONArray before=favorites(),after=new JSONArray();
         if(add)after.put(t);
-        for(int i=0;i<before.length()&&after.length()<300;i++){
+        for(int i=0;i<before.length();i++){
             JSONObject old=before.optJSONObject(i);
             if(old!=null&&!id.equals(old.optString("id")))after.put(old);
         }
@@ -149,6 +149,13 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
             if(item!=null&&id.equals(item.optString("id")))return item;
         }
         JSONObject cached=resolved.get(id);
+        if(cached==null&&Catalog.supported(id)){
+            var fav=favorites();
+            for(int i=0;i<fav.length();i++){
+                JSONObject song=fav.optJSONObject(i);
+                if(song!=null&&id.equals(song.optString("id")))return song;
+            }
+        }
         return cached!=null&&Catalog.supported(id)?cached:null;
     }
     @Override public ListenableFuture<LibraryResult<MediaItem>> onGetItem(MediaLibrarySession s,ControllerInfo c,String id){
@@ -174,7 +181,7 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
             String id=t.optString("id");
             if(!Catalog.supported(id)&&!id.startsWith("content://"))continue;
             if(LOCAL.equals(group)&&t.optBoolean("downloaded")||OFFLINE.equals(group)&&!t.optBoolean("downloaded"))continue;
-            if(FAV.equals(group)&&id.startsWith("content://")&&known(id)==null)continue;
+            if(FAV.equals(group)&&id.startsWith("content://")&&!deck.vault.registered(id))continue;
             out.add(remember(t));
         }
         return out;
@@ -184,7 +191,14 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
         return workers.submit(()->{
             if(ROOT.equals(parent))return page(folders(),index,size,p);
             if(!LOCAL.equals(parent)&&!OFFLINE.equals(parent)&&!FAV.equals(parent))return LibraryResult.ofError(SessionError.ERROR_BAD_VALUE);
-            return page(tracks(FAV.equals(parent)?favorites():deck.vault.library(),parent),index,size,p);
+            if(!FAV.equals(parent))return page(tracks(deck.vault.library(),parent),index,size,p);
+            if(index<0||size<1)return denied();
+            var all=favorites();
+            int from=(int)Math.min((long)index*size,all.length());
+            int end=(int)Math.min((long)from+size,all.length());
+            var part=new JSONArray();
+            for(int i=from;i<end;i++)part.put(all.opt(i));
+            return LibraryResult.ofItemList(ImmutableList.copyOf(tracks(part,FAV)),p);
         });
     }
     JSONArray find(String query)throws Exception{
