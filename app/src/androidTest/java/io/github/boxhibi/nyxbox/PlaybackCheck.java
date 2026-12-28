@@ -259,10 +259,18 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         String otherId="https://www.youtube.com/watch?v=Q0000000001";
         java.nio.file.Files.write(deck.vault.audio(otherId).toPath(),data);
         media.putTrack(otherId,new JSONObject(cached.toString()).put("id",otherId).toString());
+        // The migration fixture was removed above. Keep an independent, unselected download.
+        String keepId="https://www.youtube.com/watch?v=Q0000000002";
+        java.nio.file.Files.write(deck.vault.audio(keepId).toPath(),data);
+        media.putTrack(keepId,new JSONObject(cached.toString()).put("id",keepId).toString());
         ui(()->{deck.forgetDownloads(new JSONArray().put(otherId).put(source).put(otherId).put("content://ignored"));return null;});
         deck.libraryIO.submit(()->{}).get(8,TimeUnit.SECONDS);
-        if(deck.vault.audio(source).exists()||deck.vault.audio(otherId).exists()||!deck.vault.registered(ID))
+        if(deck.vault.audio(source).exists()||deck.vault.audio(otherId).exists()
+            ||deck.vault.registered(source)||deck.vault.registered(otherId)||!deck.vault.registered(keepId)
+            ||!Arrays.equals(data,java.nio.file.Files.readAllBytes(deck.vault.audio(keepId).toPath())))
             throw new AssertionError("Borrado selectivo de descargas");
+        deck.vault.forget(keepId);
+        android.util.Log.i("NextboxTest","Batch delete OK, unselected audio and metadata intact");
         Deck.mediaCache.removeResource(key);
         if(StorageReport.read(deck).getLong("free")<1)throw new AssertionError("Espacio no disponible");
         // Cache promotion has already been checked. A remote transfer must guard the first lookup.

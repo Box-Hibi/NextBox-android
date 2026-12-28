@@ -192,7 +192,7 @@ final class LibraryBridge implements MediaLibrarySession.Callback {
             if(ROOT.equals(parent))return page(folders(),index,size,p);
             if(!LOCAL.equals(parent)&&!OFFLINE.equals(parent)&&!FAV.equals(parent))return LibraryResult.ofError(SessionError.ERROR_BAD_VALUE);
             if(!FAV.equals(parent))return page(tracks(deck.vault.library(),parent),index,size,p);
-            if(index<0||size<1)return denied();
+            if(index<0||size<1)return LibraryResult.ofError(SessionError.ERROR_BAD_VALUE);
             var all=favorites();
             int from=(int)Math.min((long)index*size,all.length());
             int end=(int)Math.min((long)from+size,all.length());
