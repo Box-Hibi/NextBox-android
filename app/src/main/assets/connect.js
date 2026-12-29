@@ -10,7 +10,7 @@ const pcSend=(type,args={})=>{
 };
 function pcName(){return pcLink.name||'PC'}
 function pcPanel(){
- const messages={idle:'Abre Nextbox Connect en la PC. Conecta ambos dispositivos a la misma red y escanea el QR de tu pantalla.',connecting:'Vinculando…',offline:'No se encontró la PC en esta red.',denied:'La PC rechazó el acceso. Usa un QR nuevo.',certificate:'La identidad de la PC cambió. Comprueba el equipo antes de volver a vincularlo.',invalid:'El código o la respuesta de la PC no es compatible.',timeout:'La PC no respondió a tiempo.'};
+ const messages={idle:'Abre Nextbox Connect en la PC. Conecta ambos dispositivos a la misma red y escanea el QR de tu pantalla.',connecting:'Vinculando… Si aparece una solicitud en tu PC, pulsa Permitir.',offline:'No se encontró la PC en esta red.',denied:'La PC rechazó el acceso. Usa un QR nuevo.',certificate:'La huella no coincide. Verifica que sea tu PC y escanea un QR nuevo en su pantalla.',clock:'Certificado fuera de vigencia. Revisa la fecha y hora de ambos equipos.',address:'El certificado no corresponde a esta dirección. Revisa la red elegida en la PC.',tls:'No se pudo establecer la conexión segura. Comprueba la versión de Nextbox y la red privada.',invalid:'El código o la respuesta de la PC no es compatible.',timeout:'La PC no respondió a tiempo.'};
  const control=(cmd,key,label)=>B('pcControl',icon(key,false,26),'icon',cmd,label);
  const live='<div class="pcStatus">'+icon('custom')+esc('Conectado a '+pcName())+'</div>'+
  '<div id="pcArt"></div><h3 id="pcTitle"></h3><p id="pcArtist"></p>'+
