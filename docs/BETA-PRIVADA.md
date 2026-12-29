@@ -1,6 +1,11 @@
-# Nextbox 2.1.0-beta.29
+# Nextbox 2.1.0-beta.30
 
-La rama de prueba es `nextbox-beta`. La aplicación conserva el paquete `io.github.boxhibi.nyxbox` y usa el código de versión 42. El APK firmado queda como archivo privado de Actions durante dos días. Si el almacenamiento de artefactos falla, el flujo guarda la misma compilación en un borrador privado. No se publica una actualización para los usuarios.
+La rama de prueba es `nextbox-beta`. La aplicación conserva el paquete `io.github.boxhibi.nyxbox` y usa el código de versión 43. El APK firmado queda como archivo privado de Actions durante dos días. Si el almacenamiento de artefactos falla, el flujo guarda la misma compilación en un borrador privado. No se publica una actualización para los usuarios.
+
+## Cambios de la beta 30
+
+- Perfil → Nextbox Store → Vincular Discord. Tras autorizar en el navegador, vuelve a la tienda. Si Android no vuelve automáticamente, pulsa «Abrir Nextbox». El catálogo se carga al entrar y se actualiza cada minuto mientras la tienda está visible y no se está buscando.
+- El primer catálogo se publicará por separado. Comprueba la vista vacía con Discord vinculado y usa Desvincular Discord para volver a la pantalla de acceso. El vínculo no publica música ni requiere unirse a un servidor.
 
 ## Cambios de la beta 29
 

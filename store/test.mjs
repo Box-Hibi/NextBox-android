@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
-import {handler,locked} from './server.mjs';
+import {handler,locked,verifyStorage} from './server.mjs';
 test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, catálogo, caducidad y revocación',async t=>{
  const records=new Map();
  const storage={get:k=>records.get(k),put:(k,v)=>records.set(k,v),remove:k=>records.delete(k)};
@@ -13,15 +13,26 @@ test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, cat
  const call=(path,headers={},method='GET')=>fetch('http://127.0.0.1:'+server.address().port+path,{headers,method,redirect:'manual'});
  assert.equal((await call('/catalog')).status,401);
  assert.equal((await call('/package/test')).status,401);
- const login=async()=>{
+ const login=async(browser=false)=>{
   const key='a'.repeat(64),proof=createHash('sha256').update(key).digest('hex');
   const first=await call('/link?proof='+proof);
   const state=new URL(first.headers.get('location')).searchParams.get('state');
   const cookie=first.headers.get('set-cookie').split(';')[0];
   const callback='/oauth/discord?code=fake&state='+state;
   assert.equal((await call(callback)).status,400);
-  const answer=await call(callback,{cookie});
-  const ticket=new URL(answer.headers.get('location')).searchParams.get('ticket');
+  const answer=await call(callback,browser?{cookie,accept:'text/html'}:{cookie});
+  let ticket;
+  if(browser){
+   assert.equal(answer.status,200);
+   const html=await answer.text();
+   assert.match(html,/Abrir Nextbox/);
+   assert.doesNotMatch(html,/neverreturned|fake|access_token/);
+   assert.match(answer.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+   ticket=html.match(/href="nextbox:\/\/store\/complete\?ticket=([0-9a-f]{64})"/)[1];
+   const repeat=await call(callback,{cookie,accept:'text/html'});
+   assert.equal(repeat.status,400);
+   assert.doesNotMatch(await repeat.text(),/ticket=/);
+  }else ticket=new URL(answer.headers.get('location')).searchParams.get('ticket');
   const exchange=k=>call('/session',{authorization:'Bearer '+ticket,'x-nextbox-verifier':k},'POST');
   assert.equal((await exchange('b'.repeat(64))).status,401);
   const session=await (await exchange(key)).json();
@@ -37,7 +48,7 @@ test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, cat
  assert.equal((await call('/package/test',auth)).status,200);
  assert.equal((await call('/unlink',auth,'POST')).status,200);
  assert.equal((await call('/catalog',auth)).status,401);
- const expired=await login();[...records.values()].find(x=>x.until).until=0;
+ const expired=await login(true);[...records.values()].find(x=>x.until).until=0;
  assert.equal((await call('/catalog',expired)).status,401)
 });
 
@@ -52,4 +63,12 @@ test('Store sin configurar solo sirve el estado y bloquea acceso a paquetes',asy
   assert.equal(r.status,503);
   assert.deepEqual(await r.json(),{error:'store_locked'});
  }
+});
+
+test('La comprobación de R2 limpia solo su propio objeto incluso si falla la lectura',async()=>{
+ const records=new Map([['catalog.json',{}]]);
+ const storage={get:k=>records.get(k),put:(k,v)=>{assert.match(k,/^health[/]/);records.set(k,v)},remove:k=>records.delete(k)};
+ await verifyStorage(storage);
+ await assert.rejects(verifyStorage({...storage,get:()=>null}));
+ assert.deepEqual([...records.keys()],['catalog.json']);
 });

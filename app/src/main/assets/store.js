@@ -24,9 +24,12 @@ function packHome(parts){
 function installedCards(){
  return installedUI.map(p=>B('applyPack','<span class="packDemo" style="--pack:'+p.accent+'">'+icon(p.player==='vinyl'?'disc':'music')+'</span><strong>'+esc(p.name)+'</strong><small>Descargada · v'+p.version+'</small>','layoutOption',p.id).replace('<button ','<button aria-pressed="'+(p===activePack())+'" ')).join('')
 }
+function presenceAction(){
+ return shop.linked&&shop.rpc?action('storePresence','music','Mostrar música en Discord','',shop.presence?'Activado':'Desactivado'):''
+}
 function storeEntry(){
  return action('storeOpen','grid','Nextbox Store','',shop.linked?'@'+shop.username:'Vincular Discord')+
-  (shop.linked?action('storePresence','music','Mostrar música en Discord','',shop.rpc?(shop.presence?'Activado':'Desactivado'):'Falta configurar Discord'):'')
+  presenceAction()
 }
 function saveInstalled(list){
  if(list.length>60)return toast('Elimina una interfaz antes de instalar otra.');
@@ -45,12 +48,12 @@ function shopRows(){
 }
 function storeView(){
  const error=shopError?'<p role="status">'+esc(shopError)+'</p>':'';
- if(!shop.linked)return show('store','Nextbox Store','<div class="shopLock">'+mascot('curious')+'<h2>Desbloquea la tienda</h2><p>Vincula tu cuenta de Discord para acceder a las interfaces.</p>'+B('storeLogin','Vincular Discord','primary shopDiscord')+error+'<small>Compartir tu actividad musical es opcional.</small></div>');
+ if(!shop.linked)return show('store','Nextbox Store','<div class="shopLock">'+mascot('curious')+'<h2>Desbloquea la tienda</h2><p>Vincula Discord para ver y descargar interfaces.</p>'+B('storeLogin','Vincular Discord','primary shopDiscord')+error+'<small>Nextbox usa tu nombre e identificador de Discord. Vincular la cuenta no publica lo que escuchas.</small></div>');
  show('store','Nextbox Store','<div class="line">'+title('@'+shop.username,'Discord conectado')+I('storeOpen','sync','Actualizar catálogo')+'</div>'+
   '<div class="field">'+icon('search')+'<input id="shopQuery" placeholder="Buscar interfaces" value="'+esc(shopFilter)+'"></div>'+
   '<div class="choices">'+[['new','Nuevas'],['popular','Populares'],['installed','Instaladas']].map(([id,label])=>choice('storeTab',label,id,id===shopTab)).join('')+'</div>'+error+
   '<div id="shopRows">'+(shopBusy?'Consultando catálogo…':shopRows())+'</div>'+
-  action('storePresence','music','Mostrar música en Discord','',shop.rpc?(shop.presence?'Activado':'Desactivado'):'Falta configurar Discord')+
+  presenceAction()+
   action('storeUnlink','minus','Desvincular Discord'))
 }
 function storeEvent(v){
@@ -75,7 +78,7 @@ function storeEvent(v){
    return
   }
  }
- if(v.linked&&!prior&&dialog==='store'&&!v.items&&!v.error)return shopActions.storeOpen();
+ if(v.openStore||v.linked&&!prior&&dialog==='store'&&!v.items&&!v.error)return shopActions.storeOpen();
  if(dialog==='store'||dialog==='shopDetail'&&(!shop.linked||shopError))storeView();
  if(dialog==='looks'&&lookArea==='app')looks('app');
  syncDiscord(current())

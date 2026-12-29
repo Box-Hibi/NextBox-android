@@ -13,6 +13,7 @@ final class NextStore {
     private final String origin=BuildConfig.STORE_ORIGIN;
     private final DiscordPresence presence=new DiscordPresence();
     private int epoch;
+    private boolean openStore;
     NextStore(MainActivity h){host=h;}
     private SharedPreferences prefs(){return host.getSharedPreferences("next-store-v1",0);}
     private String session(){return prefs().getString("session","");}
@@ -28,6 +29,7 @@ final class NextStore {
             JSONObject o=new JSONObject().put("linked",linked()).put("configured",!origin.isEmpty()).put("error",error)
                 .put("username",linked()?prefs().getString("name",""):"").put("rpc",presence.available()).put("presence",enabled());
             if(linked()&&items!=null)o.put("items",items);
+            if(openStore&&host.ready&&linked()){o.put("openStore",true);openStore=false;}
             host.event("store",o);
         }catch(Exception ignored){}
     }
@@ -52,7 +54,9 @@ final class NextStore {
             String key=hex(bytes);
             prefs().edit().putString("proof",key).putLong("until",System.currentTimeMillis()+390000).apply();
             String proof=hex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
-            host.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(origin+"/link?proof="+proof)));return;
+            try{host.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(origin+"/link?proof="+proof)));}
+            catch(ActivityNotFoundException e){prefs().edit().remove("proof").apply();status("Abre un navegador en el teléfono para vincular Discord.",null);}
+            return;
         }
         if(!linked()){status();return;}
         switch(op){
@@ -78,7 +82,10 @@ final class NextStore {
                 if(!verifier.isEmpty())c.setRequestProperty("X-Nextbox-Verifier",verifier);
                 if(path.equals("/session")||path.equals("/unlink"))c.setRequestMethod("POST");
                 int code=c.getResponseCode();
-                if(path.equals("/unlink"))return;
+                if(path.equals("/unlink")){
+                    if(code==200||code==401)return;
+                    throw new java.io.IOException();
+                }
                 if(code==401){
                     host.main.post(()->{if(ticket!=epoch)return;if(verifier.isEmpty())prefs().edit().clear().apply();status("Vuelve a vincular Discord.",null);});return;
                 }
@@ -91,7 +98,7 @@ final class NextStore {
                             String token=data.getString("session");if(!token.matches("[0-9a-f]{64}"))throw new JSONException("session");
                             prefs().edit().putString("session",token).putString("origin",origin).putBoolean("presence",false)
                                 .putLong("expires",System.currentTimeMillis()+2591900000L).putString("name",data.getString("username")).apply();
-                            status();host.event("toast","Discord vinculado");
+                            openStore=true;status();host.event("toast","Discord vinculado");
                         }else if(id!=null&&linked()){
                             host.event("store",new JSONObject().put("type","pack").put("id",id).put("pack",data));
                         }else status(null,data.getJSONArray("items"));

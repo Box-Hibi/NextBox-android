@@ -1,6 +1,6 @@
 # Activar Nextbox Store
 
-La beta 29 se puede compilar sin servicios externos. En ese caso, en Perfil → Apariencia → Interfaz se ve la tienda bloqueada. Las dos interfaces incluidas siguen disponibles. La vinculación requiere una cuenta de Discord. La pertenencia a un servidor no se comprueba. Mostrar música se habilita por separado.
+La beta 30 usa `https://nextbox-store.onrender.com`. Para compilar sin servicios externos usa `-PnextboxStore=`. En ese caso, en Perfil → Apariencia → Interfaz se ve la tienda bloqueada. Las dos interfaces incluidas siguen disponibles. La vinculación requiere una cuenta de Discord. La pertenencia a un servidor no se comprueba. Mostrar música se habilita por separado.
 
 ## Servidor y acceso
 
@@ -10,8 +10,8 @@ Si el servicio ya está creado, configura sus variables desde Environment en Ren
 2. Registra Nextbox en el portal de Discord. Usa el Application ID como `DISCORD_CLIENT_ID`. Guarda `DISCORD_CLIENT_SECRET` solo en Render.
 3. En Render crea un Blueprint de la rama de prueba con la ruta `store/render.yaml`. Reserva el nombre de servicio disponible y usa su URL HTTPS, sin barra final, como `STORE_ORIGIN`. Completa `R2_ACCOUNT` (ID de cuenta), `R2_BUCKET` (nombre), `R2_KEY` (Access Key ID) y `R2_SECRET` (Secret Access Key). Usa Node 22 o posterior. El proceso necesita una sola instancia porque mantiene en memoria las autorizaciones pendientes durante cinco minutos y los comprobantes de retorno durante 90 segundos.
 4. En OAuth2 registra exactamente la URL de origen seguida de `/oauth/discord`. La autorización solicita `identify`. Nextbox descarta el token de Discord tras leer el perfil. El servidor guarda el ID, nombre y caducidad durante 30 días bajo una clave derivada de la sesión. Desvincular elimina la sesión con conexión. Si falla la petición, el teléfono borra su copia y la sesión remota caducará.
-5. Verifica que `GET /health` responda 200 y que `GET /catalog` sin sesión responda 401. Compila Android con `-PnextboxStore=https://TU-SERVICIO.onrender.com` usando el dominio real en minúsculas. Para Actions también puedes definir la propiedad pública `nextboxStore` en gradle.properties en la raíz. No incluyas claves privadas en Android, Git o el chat.
-6. Abre Apariencia, entra en la tienda y vincula Discord en el navegador. Tras volver a la app, comprueba la vista vacía. Al desvincular se oculta el catálogo. Las interfaces que ya se instalaron permanecen en el dispositivo. Se guardan en el almacenamiento local de la vista web y no forman parte de las copias de música.
+5. Verifica que `GET /health` responda 200 y que `GET /catalog` sin sesión responda 401. Para cambiar de servicio compila Android con `-PnextboxStore=https://TU-SERVICIO.onrender.com` usando el dominio real en minúsculas. Para Actions también puedes definir la propiedad pública `nextboxStore` en gradle.properties en la raíz. No incluyas claves privadas en Android, Git o el chat.
+6. Abre Perfil → Nextbox Store y vincula Discord en el navegador. Tras volver a la app, comprueba la vista vacía. Al desvincular se oculta el catálogo. Las interfaces que ya se instalaron permanecen en el dispositivo. Se guardan en el almacenamiento local de la vista web y no forman parte de las copias de música.
 
 ## Publicación posterior en R2
 
