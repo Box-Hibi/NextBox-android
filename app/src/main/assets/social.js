@@ -161,7 +161,7 @@ function requestHibi(query='',preview=false,selection=null){
 }
 function exportTrack(t){
  if(!t||t.kind!=='song'||!/^https:\/\/([\w.-]+\.)?(youtube\.com|youtu\.be|soundcloud\.com|bandcamp\.com)\//i.test(t.id)||t.id.length>1500)return null;
- const id=new URL(t.id);if(id.username||id.password||id.port)return null;
+ let id;try{id=new URL(t.id)}catch{return null}if(id.username||id.password||id.port)return null;
  const key=id.searchParams.get('v');id.search='';id.hash='';
  if(key&&id.hostname.endsWith('youtube.com'))id.searchParams.set('v',key);
  return {id:id.href,title:String(t.title||'Sin título').slice(0,180),artist:String(t.artist||'').slice(0,140),kind:'song',duration:Math.max(0,Math.min(86400,Number(t.duration)||0)),source:id.hostname.includes('soundcloud')?'SoundCloud':id.hostname.includes('bandcamp')?'Bandcamp':'YouTube'}
@@ -176,12 +176,12 @@ const shareFileBytes=data=>new TextEncoder().encode(JSON.stringify(data).replace
 function fitsShare(data){
  return data.format==='nyx-playlist-1'&&Array.isArray(data.tracks)&&data.tracks.length>0&&data.tracks.length<=1000&&shareFileBytes(data)<=500000
 }
-let fileParts=[];
-function shareJson(){
+let fileParts=[],nextboxParts=false;
+function shareJson(nextbox=false){
  const data=sharedSelection;
- if(data?.format==='nyx-theme-1'||data&&fitsShare(data))return send('jsonShare',{data});
+ if(data?.format==='nyx-theme-1'||data&&fitsShare(data))return send('jsonShare',nextbox===true?{data,nextbox:true}:{data});
  if(!data?.tracks?.length)return toast(tr('No hay canciones públicas','No public songs'));
- fileParts=[];let tracks=[],bytes=0;
+ nextboxParts=nextbox===true;fileParts=[];let tracks=[],bytes=0;
  const finish=()=>{
   if(!tracks.length)return;
   fileParts.push({...data,name:String(data.name||'Playlist').slice(0,80)+' · '+(fileParts.length+1),tracks});
@@ -231,8 +231,8 @@ function socialEvent(name,v){
  if(name==='openedLink'){readShared(v);return true}
  if(name==='publishedLink'){finishCard(v);return true}
  if(name==='mixer'){state.mix=v;refreshMixer();if(dialog==='volume'&&!document.activeElement?.dataset?.gain)volumePanel();return true}
- if(name==='openInbox'){readInbox();return true}
- if(name==='news'){bulletins=v;if(dialog==='inbox')readInbox();document.querySelectorAll('[data-do=inbox]').forEach(el=>el.classList.toggle('unread',hasNews()));return true}
+ if(name==='openInbox'){inboxFilter='all';readInbox();return true}
+ if(name==='news'){bulletins={...v,items:Array.isArray(v.items)?v.items:[]};if(dialog==='inbox')readInbox();else if(dialog==='release')releaseAvailable()?releasePanel():close();else offerRelease();document.querySelectorAll('[data-do=inbox]').forEach(el=>el.classList.toggle('unread',hasNews()));return true}
  if(name==='hibiAir'){setAir(v);return true}
  if(name==='hibiListening'){
   if(!stationVisible())return true;
@@ -271,6 +271,7 @@ const socialActions={
  keepPast(v){state.keepPast=+v;send('cacheSettings',{past:+v});cachePanel()},
  emptyCache(){show('emptyCache','¿Vaciar caché de reproducción?','<p class="sub">Se conservan tus descargas, playlists y favoritos. La canción en uso queda protegida hasta cambiar de pista.</p>'+primary('eraseAudio','trash','Vaciar caché'))},
  eraseAudio(){send('clearCache');close()},
+ inboxTab(tab){inboxFilter=tab==='prefs'&&inboxFilter==='prefs'?'all':tab;readInbox();sheet.scrollTop=0},
  markNotice(id){db.readNews=db.readNews||[];db.readNews=db.readNews.includes(id)?db.readNews.filter(k=>k!==id):[...db.readNews,id];save();readInbox()},
  markAll(){db.readNews=bulletins.items.map(n=>n.id);save();readInbox()},
  newsOpt(){send('newsOpt',{enabled:!bulletins.alerts})},
@@ -304,8 +305,8 @@ const socialActions={
   if(dialog==='locale')languagePanel();else hibiPanel()
  },
  djAsk(){const el=$('#djPrompt'),q=el.value.trim();if(q){el.blur();el.value='';requestHibi(q)}else el.focus()},
- openJson:()=>send('pick',{type:8}),jsonOut:shareJson,sharePart(i){if(dialog==='parts'&&fileParts[+i])send('jsonShare',{data:fileParts[+i]})},
- sharePlaylist(){const pl=db.lists[page().pl];packPlaylist(pl.name,pl.tracks,pl)},
+ openJson:()=>send('pick',{type:8}),jsonOut:shareJson,sharePart(i){if(dialog==='parts'&&fileParts[+i])send('jsonShare',{data:fileParts[+i],nextbox:nextboxParts})},
+ sharePlaylist(){pcList=db.lists[page().pl];pcListPanel()},
  share(){packPlaylist(modalSong.title,[modalSong])},
  themeHub(){show('themes','Temas','');themeGallery({})},
  sendTheme(){sharedSelection=stripTheme({...db,name:'Mi tema'});sharePanel('Mi tema','Color, fondo, botones y reproductor')},
@@ -390,7 +391,7 @@ function cachePanel(){
  refreshWarm(true)
 }
 let bulletins={items:[]};
-function hasNews(){return bulletins.items.some(n=>n.id&&!db.readNews?.includes(n.id))||!!bulletins.ready}
+function hasNews(){return bulletins.items.some(n=>n.id&&!db.readNews?.includes(n.id))||!!bulletins.ready||releaseAvailable()}
 function updateButton(){
  const {ready,update,transferState:s,progress}=bulletins;
  if(!update)return '';
@@ -399,15 +400,32 @@ function updateButton(){
    const label=s==='retry'?'Reintentando':s==='queued'?'En espera':'Descargando';
    return '<p class="sub">'+label+' · '+esc(update)+(progress>=0?' · '+progress+' %':'')+'</p>'+primary('pauseUpdate','pause','Pausar descarga')
  }
- return primary('updateNow','download',(s==='paused'?'Reanudar ':s==='failed'?'Reintentar ':'Descargar ')+update)
+ return primary('updateNow','download',(s==='paused'?'Reanudar ':s==='failed'?tr('Reintentar ','Retry '):dialog==='release'?'Actualizar ahora · ':'Descargar ')+update)
 }
+let inboxFilter='all';
 function readInbox(){
  const news=bulletins.items;
- db.readNews=(db.readNews||[]).filter(id=>news.some(n=>n.id===id));
+ const read=new Set(db.readNews||[]);
+ const unread=news.filter(n=>!read.has(n.id));
  document.querySelectorAll('[data-do=inbox]').forEach(el=>el.classList.toggle('unread',hasNews()));
- show('inbox',tr('Notificaciones','Notifications'),
- action('newsOpt',bulletins.alerts?'check':'moon','Avisos en el teléfono','',bulletins.alerts?(bulletins.push?'Activados · Firebase':bulletins.privateChannel?'Sin conexión a Firebase':'Activados · revisión periódica'):'Desactivados')+
- (bulletins.official?action('patchOpt',bulletins.patches?'check':'download','Parches automáticos','',bulletins.patches?'Red sin límite · tú decides cuándo instalar':'Desactivados'):'')+
- (bulletins.privateChannel?'<p class="sub">'+tr('Beta privada · Las actualizaciones se distribuyen por invitación.','Private beta · Updates are distributed by invitation.')+'</p>':updateButton())+
- section('Novedades')+(news.some(n=>!db.readNews.includes(n.id))?action('markAll','check',tr('Marcar todas como leídas','Mark all as read')):'')+(news.length?news.map(n=>`<article class="notice"><small>${esc(n.date||'')}</small><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p>${B('markNotice',db.readNews.includes(n.id)?tr('Marcar como no leída','Mark unread'):tr('Marcar como leída','Mark read'),'choice',n.id)}</article>`).join(''):empty('moon','Estás al día')))
+ const open=html=>show('inbox',tr('Notificaciones','Notifications'),html);
+ if(inboxFilter==='prefs'){
+  return open(B('inboxTab',icon('back')+tr('Volver a los avisos','Back to notifications'),'line inboxLink','all')+
+   action('newsOpt',bulletins.alerts?'check':'moon','Avisos en el teléfono','',bulletins.alerts?(bulletins.push?'Activados · Firebase':bulletins.privateChannel?'Sin conexión a Firebase':'Activados · revisión periódica'):'Desactivados')+
+   (bulletins.official?action('patchOpt',bulletins.patches?'check':'download','Parches automáticos','',bulletins.patches?'Red sin límite · tú decides cuándo instalar':'Desactivados'):'')+
+   (bulletins.privateChannel?'<p class="sub">'+tr('Beta privada · Las actualizaciones se distribuyen por invitación.','Private beta · Updates are distributed by invitation.')+'</p>':''))
+ }
+ const tab=(key,label)=>B('inboxTab',label,'inboxTab',key).replace('<button','<button aria-pressed="'+(key===inboxFilter)+'"');
+ const items=inboxFilter==='new'?unread:news;
+ const update=bulletins.privateChannel?'':updateButton();
+ const cards=items.map(n=>{
+  const fresh=!read.has(n.id);
+  const label=fresh?tr('Marcar como leída','Mark read'):tr('Marcar como no leída','Mark unread');
+  return '<article class="notice'+(fresh?' fresh':'')+'"><small>'+esc(n.date||'')+'</small><h3>'+esc(n.title)+'</h3><p>'+esc(n.body)+'</p>'+
+   B('markNotice',label,'inboxLink',n.id,label+' · '+n.title)+'</article>'
+ }).join('');
+ open('<div class="inboxTabs">'+tab('all',tr('Todas','All'))+tab('new',tr('Sin leer','Unread')+' · '+unread.length)+'</div>'+
+  (update?'<div class="inboxUpdate">'+B('releaseInfo',tr('Actualización disponible','Update available')+icon('arrow',false,17),'line')+update+'</div>':bulletins.privateChannel?action('betaInfo','spark',tr('Novedades de la beta','Beta highlights'),'',appVersion):'')+
+  (unread.length?B('markAll',icon('check',false,17)+tr('Marcar todas como leídas','Mark all as read'),'line inboxLink'):'')+
+  (cards||empty('moon',tr('Estás al día','All caught up'))))
 }

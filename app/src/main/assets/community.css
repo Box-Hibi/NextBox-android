@@ -265,3 +265,21 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .djCard .djSurprise{margin-top:10px;width:100%}
 #player[data-style=radio] .trackBar{gap:8px}
 @media(max-width:360px){.djSurprise{font-size:12px;padding:0 8px}}
+
+/* Notifications */
+#sheet[data-view=inbox]{padding-top:0;background:var(--base)}
+#sheet[data-view=inbox]::before{display:none}
+#sheet[data-view=inbox] header{margin:0 0 12px}
+.inboxTabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.inboxTab{padding:0 18px;min-height:44px;border-radius:30px;background:#8882;font-weight:600}
+.inboxTab[aria-pressed=true]{background:var(--accent);color:#101010}
+.inboxLink{color:var(--accent);font-weight:600;font-size:14px;min-height:44px;gap:6px}
+#sheet .notice,.inboxUpdate{border:1px solid #8883;border-radius:22px;padding:17px 18px 5px;background:#8881;margin-bottom:12px;overflow-wrap:anywhere}
+#sheet .notice.fresh{background:#8882}
+.notice.fresh small:before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--accent)}
+#sheet .notice p{color:inherit;opacity:.84;font-size:15px;margin:0;line-height:1.4}
+#sheet .notice h3{font-size:18px}
+.inboxUpdate{background:linear-gradient(115deg,var(--tint,#8882),#8881);padding-bottom:16px}
+.inboxUpdate strong{display:block;font-size:19px;margin-bottom:12px}
+.inboxUpdate button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+body.lightMode .inboxLink{color:inherit;text-decoration:underline}

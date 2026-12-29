@@ -11,7 +11,7 @@ public final class ShareFile extends ContentProvider {
     @Override public boolean onCreate(){return true;}
     private File resolve(Uri uri){
         String name=uri.getLastPathSegment();
-        if(name==null||!name.matches("NyxBox-[0-9]+[.](json|jpg)")||uri.getPathSegments().size()!=1)throw new IllegalArgumentException();
+        if(name==null||!name.matches("NyxBox-[0-9]+[.](json|jpg|nextbox)")||uri.getPathSegments().size()!=1)throw new IllegalArgumentException();
         return new File(new File(getContext().getCacheDir(),"shared"),name);
     }
     @Override public String getType(Uri uri){return resolve(uri).getName().endsWith(".jpg")?"image/jpeg":"application/json";}

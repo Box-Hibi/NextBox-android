@@ -14,7 +14,7 @@ import org.json.*;
 /** Updates for the APK distributed through the author's GitHub repository. */
 public final class Updates extends Worker {
     private static final String PACKAGE="io.github.boxhibi.nyxbox";
-    private static final String ROOT="https://github.com/Box-Hibi/NyxBox/releases/download/v";
+    private static final String ROOT="https://github.com/"+BuildConfig.RELEASE_REPO+"/releases/download/v";
     public Updates(Context c,WorkerParameters p){super(c,p);}
     private static JSONObject candidate(Context c)throws Exception{
         if(!PACKAGE.equals(c.getPackageName()))return null;

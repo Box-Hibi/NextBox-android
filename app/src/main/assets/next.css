@@ -1,0 +1,62 @@
+/* Inicio. Keep navigation outside the moving rail. */
+main[data-page=home] .billboard.spotlight{
+ margin:calc(-18px - var(--safe)) calc(0px - var(--gap)) 8px;width:auto;
+ border-radius:0;box-shadow:none;isolation:isolate;color:white
+}
+.spotlight>header{z-index:2;text-shadow:0 1px 5px #000a}
+.spotlight+.homeNav{grid-template-columns:repeat(2,minmax(0,1fr))}
+.spotlight+.homeNav h1{display:none}
+main[data-page=home] .billboard.spotlight .hero{
+ height:clamp(350px,54vh,680px);height:clamp(350px,54svh,680px);
+ align-items:flex-end;box-shadow:none;background-color:#171720
+}
+main[data-page=home] .spotlight .hero:not(.stationHero)>img{
+ inset:0;translate:none;width:100%;height:100%;object-fit:cover;object-position:50% 36%;
+ border-radius:0;box-shadow:none;aspect-ratio:auto
+}
+main[data-page=home] .spotlight .hero:not(.stationHero)::before{display:none}
+main[data-page=home] .spotlight .hero:after,
+main[data-page=home] .spotlight .hero:not(.stationHero):after{
+ z-index:-1;background:linear-gradient(180deg,#000b,transparent 34%,#0002 44%,#000c 74%,var(--base) 99%),linear-gradient(25deg,#0008,transparent 55%)
+}
+main[data-page=home] .spotlight .hero .stationHeroArt{left:58%;top:43%;width:min(70%,34vh,420px)}
+main[data-page=home] .spotlight .hero .story,
+main[data-page=home] .spotlight .hero:not(.stationHero) .story{padding:0 var(--gap) 37px;width:100%;color:white;text-shadow:0 2px 6px #000c}
+main[data-page=home] .spotlight .hero:not(.stationHero) .story h1{font-size:clamp(26px,7.5vw,40px);margin:6px 0 4px}
+main[data-page=home] .spotlight .hero:not(.stationHero) .story p{font-size:15px;color:#fffe}
+main[data-page=home] .spotlight .hero:not(.stationHero) .line .primary{width:auto;gap:8px;font-size:15px;color:black;background:#fff;border-radius:32px;padding:0 18px}
+main[data-page=home] .spotlight .dots{bottom:12px}
+@media(orientation:landscape) and (max-height:540px){
+ main[data-page=home] .billboard.spotlight .hero{height:310px}
+ main[data-page=home] .spotlight .hero:not(.stationHero) .story h1{font-size:26px}
+}
+#sheet:not([data-view=lyrics],[data-view=queue],[data-view=arrange])::before{display:none}
+#sheet>.sheetHandle{flex:none;min-height:28px}
+#sheet[data-view=inbox]{height:auto;max-height:92%;border-radius:28px 28px 0 0;border:1px solid #8883}
+#sheet:is([data-view=inbox],[data-view=release],[data-view=connect],[data-view=pcSearch],[data-view=shareList]){padding-inline:clamp(14px,4.8vw,24px);background:var(--base)}
+#sheet .inboxUpdate .primary{margin:10px 0 0}
+.releaseBanner{position:relative;display:flex;align-items:end;isolation:isolate;aspect-ratio:2.1;background:#201309 url(release.webp) center/cover;border-radius:22px;overflow:hidden;padding:18px}
+.releaseBanner img,.releaseBanner:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.releaseBanner:after{content:"";z-index:-1;background:linear-gradient(30deg,#000b,transparent 70%)}
+.releaseBanner strong{color:white;font-size:clamp(22px,6vw,32px);letter-spacing:-.04em;line-height:1.05;text-shadow:0 2px 6px #0009}
+.releaseNote{display:flex;gap:12px;align-items:flex-start;line-height:1.4;margin-block:14px;overflow-wrap:anywhere}
+.releaseNote svg{color:var(--accent);flex:none}
+.releaseActions{margin-top:24px;text-align:center}
+.releaseActions button{width:100%;white-space:normal;min-height:48px}
+.pcStatus,.pcControls{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+.pcStatus svg{color:#57e2a5;flex:none}
+.pcControls{justify-content:space-evenly;gap:3px;margin:10px 0}
+.pcControls button[aria-pressed=true]{color:var(--accent)}
+.pcControls [data-a=toggle]{background:var(--accent);color:#161616;border-radius:50%;width:54px;height:54px}
+.pcVolume{font-size:14px;margin:12px 0}
+.pcVolume input{min-width:0}
+.pcVolume span{width:46px;flex:none;text-align:right}
+#pcArt{display:grid;place-items:center;width:min(58vw,29vh,260px);aspect-ratio:1;overflow:hidden;margin:18px auto;background:var(--tint);border-radius:20px}
+#pcArt img{width:100%;height:100%;object-fit:cover}
+#pcTitle,#pcArtist{text-align:center;margin:5px 0;overflow-wrap:anywhere}
+#pcArtist{color:var(--sub)}
+#sheet #pcSeek,#sheet #pcVolume{margin-block:16px}
+.pcRow,.pcListHead{padding:12px 0}
+.pcListHead>:first-child{width:78px;height:78px;flex:none;border-radius:15px;overflow:hidden}
+#sheet[data-view=shareList] .action>svg:first-child{color:var(--accent)}
+.shareStudio .cardOptions{flex-wrap:wrap}

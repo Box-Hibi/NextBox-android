@@ -26,6 +26,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     final PlaylistImport importing=new PlaylistImport(this);
     final Hibi hibi=new Hibi(this);
     final HibiMic mic=new HibiMic(this);
+    final ConnectClient pc=new ConnectClient(this);
     final SharedPreferences.OnSharedPreferenceChangeListener newsListener=(p,key)->{
         if(this.visible&&this.ready&&!"last".equals(key))sendNews();
     };
@@ -214,7 +215,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);deliverShare();deck.browser.replayFavorites();deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
+            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);event("shortLinks",BuildConfig.SHORT_LINKS);pc.resume();deliverShare();deck.browser.replayFavorites();deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -292,7 +293,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     @Override public boolean previewPlaying(){return replayAudio.clip!=null&&replayAudio.clip.isPlaying();}
     @Override public void previewSleep(float gain,boolean ended){replayAudio.sleep(gain,ended);}
     @Override public void onResume(){
-        super.onResume();visible=true;
+        super.onResume();visible=true;if(ready)pc.resume();
+        if(!News.privateChannel()&&System.currentTimeMillis()-News.prefs(this).getLong("last",0)>900000)News.refresh(this);
         if(deck!=null)deck.availability.refresh();
         News.prefs(this).registerOnSharedPreferenceChangeListener(newsListener);sendNews();
         if(web!=null)web.onResume();
@@ -309,7 +311,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         monitor(watching);main.removeCallbacks(tick);tick.run();revealFrame();wasStopped=false;mic.resume();
     }
     @Override public void onStop(){
-        super.onStop();wasStopped=true;mic.cancel();hibi.finish();
+        super.onStop();pc.stop();wasStopped=true;mic.cancel();hibi.finish();
         if(curtain!=null)curtain.setVisibility(View.VISIBLE);
         if(deck!=null&&!isChangingConfigurations()){deck.backgroundVideo(true);deck.bubble.background(true);}
     }
@@ -324,7 +326,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         dropCurtain();importing.cancel();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null&&deck.ui==this){deck.ui=null;deck.leaveExplore();deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
-        io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
+        pc.stop();io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
     }
     @Override public void onBackPressed(){goBack();}
     void goBack(){if(!ready){moveTaskToBack(true);return;}web.evaluateJavascript("window.backNyx && window.backNyx()",val->{if(!"true".equals(val))moveTaskToBack(true);});}
@@ -429,6 +431,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                                 }catch(Exception ex){main.post(()->event("toast","No se pudo abrir el documento local"));}
                             });
                         }
+                        case "pc" -> pc.command(a);
                         case "newsRefresh" -> News.refresh(MainActivity.this);
                         case "newsOpt" -> {
                             boolean enable=a.optBoolean("enabled");
@@ -449,6 +452,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "createLink","readLink" -> ShareLinks.exchange(MainActivity.this,a,cmd.equals("createLink"));
                         case "loveOverlay" -> showLove(a.optBoolean("motion"));
                         case "sendCard" -> ShareLinks.send(MainActivity.this,a);
+                        case "shortCreate" -> {if(BuildConfig.SHORT_LINKS)ShareLinks.publish(MainActivity.this,a);}
                         case "jsonShare" -> ShareExport.share(MainActivity.this,a);
                         case "meter" -> monitor(a.optBoolean("on"));
                         case "translate" -> translate(a);
@@ -662,6 +666,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(pc.scanned(code,result,data))return;
         if(result!=RESULT_OK || data==null || deck==null){if(code==4)export="";return;}
         if(code==7){
             Uri uri=data.getData(); String purpose=lyricId;

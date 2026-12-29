@@ -18,7 +18,7 @@ final class ShareExport {
         }
         byte[] bytes=data.toString().getBytes(StandardCharsets.UTF_8);
         if(bytes.length>500000){h.event("toast","La selección es demasiado grande.");return;}
-        Uri uri=write(h,bytes,".json");
+        Uri uri=write(h,bytes,args.optBoolean("nextbox")?".nextbox":".json");
         Intent send=new Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM,uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         send.setClipData(ClipData.newUri(h.getContentResolver(),"NyxBox",uri));

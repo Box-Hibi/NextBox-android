@@ -53,6 +53,29 @@ final class ShareLinks {
             h.main.post(()->h.event(create?"publishedLink":"openedLink",answer));
         });
     }
+    static void publish(MainActivity h,JSONObject args){
+        h.io.execute(()->{
+            HttpURLConnection c=null;
+            try{
+                byte[] body=args.getJSONObject("data").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                if(body.length>500000)throw new IOException();
+                c=(HttpURLConnection)new java.net.URL(BASE+"/v2/list").openConnection();
+                c.setConnectTimeout(8000);c.setReadTimeout(10000);c.setInstanceFollowRedirects(false);
+                c.setRequestMethod("POST");c.setDoOutput(true);c.setFixedLengthStreamingMode(body.length);
+                c.setRequestProperty("Content-Type","application/json");
+                try(OutputStream out=c.getOutputStream()){out.write(body);}
+                if(c.getResponseCode()!=201)throw new IOException();
+                String id=new JSONObject(Catalog.text(c.getInputStream(),1024)).getString("id");
+                if(!id.matches("[a-f0-9]{32}"))throw new IOException();
+                h.main.post(()->{
+                    if(h.isDestroyed())return;
+                    h.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Nextbox",BASE+"/s/"+id));
+                    h.event("toast","Enlace copiado. Caduca en 7 días.");
+                });
+            }catch(Exception e){h.main.post(()->h.event("toast","No se pudo publicar. Comparte el archivo .nextbox."));}
+            finally{if(c!=null)c.disconnect();}
+        });
+    }
     // Decode approved public thumbnails via the app origin so canvas exports are not tainted.
     static WebResourceResponse cover(String encoded)throws IOException{
         String src=Uri.decode(encoded);

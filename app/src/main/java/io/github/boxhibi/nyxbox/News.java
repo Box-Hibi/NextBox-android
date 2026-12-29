@@ -15,7 +15,7 @@ import org.json.*;
 
 /** Public announcements only. Messages contain plain text, never code or web content. */
 public final class News extends Worker {
-    static final String FEED="https://raw.githubusercontent.com/Box-Hibi/NyxBox/main/news/feed.json";
+    static final String FEED="https://raw.githubusercontent.com/"+BuildConfig.RELEASE_REPO+"/main/news/feed.json";
     static final String TOPIC="nextbox";
     static final int PERMISSION=821;
     public News(Context c,WorkerParameters p){super(c,p);}

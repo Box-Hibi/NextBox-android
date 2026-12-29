@@ -198,7 +198,7 @@ function arrangementHeader(a){
    B('arrangeAll',tr('Todas','All'),'selectAll');
  }else if(a.owner){
   header.innerHTML=I('close','back',tr('Volver','Back'))+'<h2 class="grow cut">'+a.label+'</h2><div class="line plHistory"></div>'+B('arrangeSave',tr('Guardar','Save'),'plSave')
- }else header.innerHTML='<h2 class="grow cut">'+a.label+'</h2>'+I('close','close',tr('Cerrar','Close'))
+ }else header.innerHTML='<h2 class="grow cut">'+a.label+'</h2>'+I('close','back',tr('Volver','Back'))
 }
 function arrangeRow({track:t,i},k,a,matches,filtered,edit){
   if(a.select){

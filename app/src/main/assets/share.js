@@ -1,7 +1,7 @@
 'use strict';
 const shareBase='https://box-hibi.github.io/nextbox/#',legacyBase='https://nextbox.boxhibi-bankai.workers.dev/s/';
 const packedKey=id=>/^v1_[a-zA-Z0-9_-]{8,1897}$/.test(id);
-let cardDraft=null,incomingShare=null,shareSerial=0;
+let shortLinks=false,cardDraft=null,incomingShare=null,shareSerial=0;
 function shareKey(value){
  for(const prefix of [shareBase,legacyBase,'nextbox://open/']){
   if(value.startsWith(prefix)){
@@ -93,7 +93,7 @@ function cardPanel(){
  '<div class="cardTones">'+Object.entries(tones).map(([k,v])=>B('cardTone',k===d.tone?icon('check',false,17):'','tone '+k,k,v)).join('')+'</div>'+
  '<div class="cardTargets">'+actionBtn('whatsapp','share','WhatsApp')+
  actionBtn('instagram','grid','Instagram')+actionBtn('discord','discord','Discord')+actionBtn('more','more','Más')+'</div>'+
- '<div class="cardOptions">'+primary('cardSend','link','Copiar enlace','copy')+B('jsonOut','Archivo JSON','choice')+'</div>'+
+ '<div class="cardOptions">'+primary('cardSend','link','Copiar enlace','copy')+B('jsonOut','Archivo JSON','choice')+(p?B('nextboxFile','.nextbox','choice'):'')+'</div>'+
  '<small id="cardStatus"></small></div>');
  paintCard()
 }
@@ -185,20 +185,26 @@ function sendCard(target){
  const withImage=!['copy','link'].includes(target);
  if(withImage&&d.loading)return toast('Espera a que se carguen las portadas.');
  if(withImage&&d.layout==='words'&&(!d.text.trim()||d.text.trim().split(/\n+/).length>10))return toast('Usa entre 1 y 10 líneas.');
- if(!fitsShare(sharedSelection))return shareJson();
- if(new TextEncoder().encode(JSON.stringify(d.selection)).length>240000)return toast('Selección muy grande. Comparte el archivo JSON.');
+ if(!fitsShare(sharedSelection))return shareJson(true);
+ if(new TextEncoder().encode(JSON.stringify(d.selection)).length>240000)return fileInstead();
  d.pending={target,image:withImage?$('#shareArt').toDataURL('image/jpeg',.93).split(',')[1]:''};
  if(d.link)return finishCard({token:d.token,link:d.link});
  d.busy=true;paintCard();
  send('createLink',{token:d.token,selection:d.selection})
+}
+function fileInstead(){
+ show('fileShare','Compartir playlist','<p>Esta lista no cabe en un enlace directo. El archivo conserva los títulos y el orden. Puedes abrirlo en Perfil → Aplicación → Abrir playlist o tema.</p>'+
+ action('nextboxFile','upload','Compartir archivo .nextbox')+action('jsonOut','share','Compartir archivo JSON')+shortOption())
+}
+function shortOption(){
+ return shortLinks?action('shortConfirm','link','Crear enlace corto','','Publicar una copia durante 7 días'):''
 }
 function finishCard(v){
  const d=cardDraft;
  if(dialog!=='sharing'||!d||!d.pending||v.token!==d.token)return;
  const pending=d.pending;d.pending=null;d.busy=false;paintCard();
  if(v.fileRequired){
-  $('#cardStatus').textContent='La playlist es demasiado larga para un enlace. Envía el archivo e impórtalo con Abrir playlist o tema.';
-  return
+  return fileInstead()
  }
  if(!shareKey(v.link||''))return toast('No se pudo crear el enlace. Inténtalo de nuevo.');
  d.link=v.link;send('sendCard',{...pending,link:d.link})
@@ -206,6 +212,13 @@ function finishCard(v){
 document.addEventListener('input',e=>{if(e.target.id==='shareQuote'&&cardDraft){cardDraft.text=e.target.value;paintCard()}});
 const shareActions={
  cardLayout(v){cardDraft.layout=v;cardPanel()},cardTone(v){cardDraft.tone=v;paintCard();for(const el of $$('.cardTones button'))el.innerHTML=el.dataset.a===v?icon('check',false,17):''},
+ shortConfirm(){
+  show('shortConfirm','Crear enlace corto','<p>Se subirán el nombre de la lista y los datos públicos de las canciones. Cualquiera con el enlace podrá verlos durante 7 días.</p>'+primary('shortCreate','link','Publicar y copiar')+action('close','back','Cancelar'))
+ },
+ shortCreate(){
+  if(!shortLinks||dialog!=='shortConfirm'||!fitsShare(sharedSelection))return;
+  close();send('shortCreate',{data:sharedSelection})
+ },
  cardSend:sendCard,retryShare:()=>openShared(incomingShare.id),
  listenShared:i=>start(incomingShare.songs,+i||0),
  keepShared:()=>createPlaylist(incomingShare.songs,incomingShare.name)
