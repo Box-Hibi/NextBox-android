@@ -1,0 +1,80 @@
+name: Nextbox Connect QR privado
+on:
+  push:
+    branches: [fix/NextQR]
+    paths: ['.github/workflows/connect-qr.yml']
+permissions:
+  contents: write
+jobs:
+  preview:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973"
+      - name: Prepare local engines
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"
+          for attempt in 1 2 3; do
+            if node tools/prepare.mjs 2>&1 | tee "$RUNNER_TEMP/prepare.log"; then break; fi
+            if [[ $attempt == 3 ]] || ! grep -Eq 'HTTP (429|5[0-9]{2})|fetch failed|ECONNRESET|ETIMEDOUT' "$RUNNER_TEMP/prepare.log"; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        id: radio
+        with:
+          path: app/local/assets/air
+          key: pulso-v2-${{ hashFiles('tools/voicebank.py', 'tools/prepare.mjs') }}
+      - name: Render local radio spots
+        if: steps.radio.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
+          python3 -m pip install --quiet onnxruntime==1.22.0 'numpy<2.4'
+          curl -fsSL --retry 3 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model.onnx' -o /tmp/kokoro-render.onnx
+          echo "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb  /tmp/kokoro-render.onnx" | sha256sum -c -
+          python3 tools/voicebank.py
+      - name: Pack and verify offline voice library
+        run: |
+          python3 -m pip install -q imageio-ffmpeg==0.6.0
+          python3 tools/pack-voice.py
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Crear APK aislado para probar el vínculo
+        run: |
+          set -eu
+          sed -i "s/nyxLabel: 'Nextbox'/nyxLabel: 'Nextbox QR'/;s/2.1.0-beta.29/2.1.0-beta.29-qr/" app/build.gradle
+          gradle -PnyxPreview :app:assembleRelease --no-daemon
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          export PW=$(openssl rand -hex 24)
+          key="$RUNNER_TEMP/qr.p12"
+          trap 'rm -f "$key"' EXIT
+          keytool -genkeypair -keystore "$key" -alias testqr -storepass:env PW -keypass:env PW -keyalg RSA -keysize 3072 -validity 3650 -dname CN=NextboxQR
+          "$sdk/apksigner" sign --ks "$key" --ks-pass env:PW --out Nextbox-QR.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$sdk/apksigner" verify Nextbox-QR.apk
+          "$sdk/aapt" dump badging Nextbox-QR.apk > info
+          grep "^package: name='io.github.boxhibi.nyxbox.preview.nextbox'" info
+          unzip -p Nextbox-QR.apk assets/connect.js | grep -q 'certificate:'
+          sha256sum Nextbox-QR.apk
+      - name: Subir prueba privada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "connect-qr-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" Nextbox-QR.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Nextbox QR · Prueba independiente de Android' --notes "Instalación independiente para probar Connect. Firma temporal, datos separados. SHA256 $(sha256sum Nextbox-QR.apk)"
+          gh release view "connect-qr-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --repo "$GITHUB_REPOSITORY" --json assets,url
