@@ -4,6 +4,8 @@ La beta 29 se puede compilar sin servicios externos. En ese caso, en Perfil → 
 
 ## Servidor y acceso
 
+Si el servicio ya está creado, configura sus variables desde Environment en Render y omite la creación del Blueprint. En el primer despliegue sin credenciales, solo funciona GET /health, que indica configured=false. El resto de las rutas responde 503. Configura todas las variables a la vez antes de activar la tienda.
+
 1. Crea un bucket privado en Cloudflare R2. Genera credenciales de lectura y escritura limitadas a ese bucket. Configura el borrado de objetos bajo `sessions/` a los 31 días. No actives acceso público.
 2. Registra Nextbox en el portal de Discord. Usa el Application ID como `DISCORD_CLIENT_ID`. Guarda `DISCORD_CLIENT_SECRET` solo en Render.
 3. En Render crea un Blueprint de la rama de prueba con la ruta `store/render.yaml`. Reserva el nombre de servicio disponible y usa su URL HTTPS, sin barra final, como `STORE_ORIGIN`. Completa `R2_ACCOUNT` (ID de cuenta), `R2_BUCKET` (nombre), `R2_KEY` (Access Key ID) y `R2_SECRET` (Secret Access Key). Usa Node 22 o posterior. El proceso necesita una sola instancia porque mantiene en memoria las autorizaciones pendientes durante cinco minutos y los comprobantes de retorno durante 90 segundos.

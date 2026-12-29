@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
-import {handler} from './server.mjs';
+import {handler,locked} from './server.mjs';
 test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, catálogo, caducidad y revocación',async t=>{
  const records=new Map();
  const storage={get:k=>records.get(k),put:(k,v)=>records.set(k,v),remove:k=>records.delete(k)};
@@ -39,4 +39,17 @@ test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, cat
  assert.equal((await call('/catalog',auth)).status,401);
  const expired=await login();[...records.values()].find(x=>x.until).until=0;
  assert.equal((await call('/catalog',expired)).status,401)
+});
+
+test('Store sin configurar solo sirve el estado y bloquea acceso a paquetes',async t=>{
+ const server=createServer(locked);
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port;
+ assert.deepEqual(await (await fetch(url+'/health')).json(),{ok:true,configured:false});
+ for(const path of ['/catalog','/link','/oauth/discord','/package/test','/session']){
+  const r=await fetch(url+path,{method:path==='/session'?'POST':'GET'});
+  assert.equal(r.status,503);
+  assert.deepEqual(await r.json(),{error:'store_locked'});
+ }
 });

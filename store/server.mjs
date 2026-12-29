@@ -71,7 +71,17 @@ export function handler({origin,client,secret,storage,request=fetch}){
   }catch{return reply(503,{error:'unavailable'})}
  }
 }
-if(import.meta.url===pathToFileURL(process.argv[1]).href){
+// A new private beta deployment can reserve a callback URL before OAuth is set up.
+// Never offer logins or catalog data while provisioning.
+export function locked(req,res){
+ const health=req.method==='GET'&&req.url==='/health';
+ res.writeHead(health?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});
+ res.end(JSON.stringify(health?{ok:true,configured:false}:{error:'store_locked'}));
+}
+async function start(){
+ if(!process.env.DISCORD_CLIENT_ID&&!process.env.DISCORD_CLIENT_SECRET&&!process.env.R2_KEY&&!process.env.R2_SECRET){
+  createServer(locked).listen(Number(process.env.PORT||10000));return
+ }
  const {STORE_ORIGIN:origin,DISCORD_CLIENT_ID:client,DISCORD_CLIENT_SECRET:secret,R2_ACCOUNT,R2_BUCKET:Bucket,R2_KEY,R2_SECRET}=process.env;
  if(!/^https:\/\/[a-z0-9.-]+$/.test(origin)||!/^\d{15,22}$/.test(client)||!secret||!Bucket||!R2_KEY||!R2_SECRET||!/^[0-9a-f]{32}$/.test(R2_ACCOUNT))throw Error('Missing Store configuration');
  const {S3Client,GetObjectCommand,PutObjectCommand,DeleteObjectCommand}=await import('@aws-sdk/client-s3');
@@ -89,3 +99,4 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
  };
  createServer(handler({origin,client,secret,storage})).listen(Number(process.env.PORT||10000));
 }
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await start();
