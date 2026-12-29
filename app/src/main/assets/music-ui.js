@@ -11,7 +11,7 @@ function interfacePicker(){
 }
 function selectUI(mode){
  if(!['green','glass'].includes(mode)||greenUI()===(mode==='green')||!commitField('interfaceMode',mode))return;
- greenFilter='all';navPointer=null;sliding?.cancel();barNode.replaceChildren();
+ greenFilter='all';dockLens.reset();barNode.replaceChildren();
  draw(true);if(!player.hidden)full();looks();sheet.scrollTop=0
 }
 function greenAvatar(){return seasonAvatar()}

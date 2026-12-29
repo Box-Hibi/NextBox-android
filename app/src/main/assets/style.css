@@ -142,7 +142,7 @@ nav:before{content:"";position:absolute;left:5px;top:5px;bottom:5px;width:calc((
 #mini{border-radius:24px;padding:8px 12px 8px 8px;margin-bottom:7px;overflow:hidden;touch-action:none}
 .miniContent{gap:1px}.miniContent img{width:46px;height:46px;border-radius:min(var(--radius),16px)}
 .miniContent strong{font-size:14px;letter-spacing:-.35px}.miniContent small{margin-top:2px;font-size:12px;color:#ddd}
-#miniBar{position:absolute;bottom:0;left:3%;height:2px;border-radius:4px;background:var(--accent);transition:width .32s linear}
+#miniBar{position:absolute;bottom:0;left:3%;height:2px;width:94%;transform-origin:left;transform:scaleX(0);border-radius:4px;background:var(--accent);transition:transform .32s linear}
 .spinner{width:1em;height:1em;border-radius:50%;border:3px solid #fff4;border-top-color:white;animation:spin .74s linear infinite}
 
 /* Reproductor */

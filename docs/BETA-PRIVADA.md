@@ -1,6 +1,13 @@
-# Nextbox 2.1.0-beta.26
+# Nextbox 2.1.0-beta.27
 
-La rama de prueba es `nextbox-beta`. La aplicación conserva el paquete `io.github.boxhibi.nyxbox` y usa el código de versión 39. El APK firmado queda como archivo privado de Actions durante dos días. Si el almacenamiento de artefactos falla, el flujo guarda la misma compilación en un borrador privado. No se publica una actualización para los usuarios.
+La rama de prueba es `nextbox-beta`. La aplicación conserva el paquete `io.github.boxhibi.nyxbox` y usa el código de versión 40. El APK firmado queda como archivo privado de Actions durante dos días. Si el almacenamiento de artefactos falla, el flujo guarda la misma compilación en un borrador privado. No se publica una actualización para los usuarios.
+
+## Cambios de la beta 27
+
+- En Apariencia → Interfaz, prueba la gota y activa Liquid Glass máximo. El interruptor viene apagado. Se conservan las preferencias de desenfoque y navegación flotante.
+- El modo ligero, el contraste alto y la interfaz verde suspenden el efecto. Sin animación, el arrastre es directo.
+- Las filas conservan las reacciones, el menú, la marca verde y el progreso. Toca Seleccionar para descargar las canciones que faltan o borrar las copias guardadas. Una misma descarga se cuenta una vez aunque la canción aparezca varias veces.
+- Quitar de lista y Borrar descargas son acciones independientes. Los archivos originales del teléfono quedan fuera del borrado de descargas.
 
 ## Cambios de la beta 26
 

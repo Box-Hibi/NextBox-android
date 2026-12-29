@@ -569,8 +569,12 @@ const assert = require('node:assert/strict');
     await click('largeDownloads');
     assert.equal(await page.locator('#sheet .nbTransfer').count(),2);
     assert.equal(await page.locator('#sheet .nbTransfer strong').first().innerText(),'Lluvia');
-    await click('removeSaved',sample[1].id,'#sheet');
+    assert.equal(await page.locator('#sheet [data-do=removeSaved]').count(),0);
+    await click('selectDownloads',null,'#sheet');
+    await click('arrangeMark','0','#sheet');
+    await click('arrangeDeleteFiles',null,'#sheet');
     assert.deepEqual(await last(),['forgetDownloads',{ids:[sample[1].id]}]);
+    await value(()=>largeDownloads());
     await click('selectDownloads',null,'#sheet');
     await click('arrangeAll',null,'#sheet');
     await click('arrangeDeleteFiles',null,'#sheet');
@@ -1362,10 +1366,46 @@ const assert = require('node:assert/strict');
       assert.equal(await value(()=>JSON.stringify([queue,db.likes,db.lists,db.theme,db.style])),beforeTheme);
       console.log('OKTEST reversible interface, insets, three widths, touch gestures, download and play next');
     }
-    const regression26=await value(async()=>{
+    {
+      const before=await value(()=>{
+        const prior={lightMode:db.lightMode,highContrast:db.highContrast,blur:db.blur,dock:db.dock,motion:db.motion};
+        Object.assign(db,{lightMode:false,highContrast:false,blur:false,dock:false,motion:false});apply();looks('app');
+        return prior;
+      });
+      const toggle=page.locator('#sheet [role=switch][data-do=liquidMax]');
+      assert.equal(await toggle.getAttribute('aria-checked'),'false');
+      await click('glassDemo','0');
+      assert.ok(await value(()=>$('.waterDemo').dataset.tab==='0'&&tab==='user'&&!db.liquidMax));
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-checked'),'true');
+      assert.ok(await value(()=>glassMax.enabled()&&document.body.classList.contains('liquidMax')&&
+        !document.body.matches('.flat,.clear')&&JSON.parse(localStorage.getItem('nyx1')).liquidMax));
+      await value(()=>{commands.export()});
+      const copy=await value(()=>JSON.parse(commandsSent.filter(([k])=>k==='export').at(-1)[1].data));
+      assert.equal(copy.data.liquidMax,true);
+      assert.ok(await value(()=>{
+        for(const k of ['lightMode','highContrast']){
+          db[k]=true;apply();
+          if(document.body.classList.contains('liquidMax')||!db.liquidMax)return false;
+          db[k]=false;apply();
+        }
+        return glassMax.enabled()&&!motion();
+      }));
+      await value(()=>looks('app'));
+      await toggle.click();
+      assert.ok(await value(()=>!db.liquidMax&&document.body.matches('.flat.clear')));
+      assert.ok(await value(()=>{
+        const original=profileStore.save;
+        try{profileStore.save=()=>false;commands.liquidMax();return !db.liquidMax&&!document.body.matches('.liquidMax')}
+        finally{profileStore.save=original}
+      }));
+      await page.evaluate(saved=>{Object.assign(db,saved);close();apply()},before);
+      console.log('OKTEST Liquid Glass Max · preview, toggle, backup, rollback, reduced motion, prior settings');
+    }
+    const regression27=await value(async()=>{
       const track=n=>({kind:'song',id:'https://www.youtube.com/watch?v=Q'+String(n).padStart(10,'0'),artist:'Prueba',title:'Caso '+n,source:'YouTube',duration:180});
       const lastMessage=k=>commandsSent.filter(([key])=>key===k).at(-1)?.[1];
-      const expect=(ok,name)=>{if(!ok)throw Error('Beta 26 · '+name)};
+      const expect=(ok,name)=>{if(!ok)throw Error('Beta 27 · '+name)};
       const realSave=profileStore.save;
       db.motion=false;db.lightMode=true;db.started=true;db.uiLang='es';db.privateMode=false;
       close();hidePlayer(true);transfers.clear();availability.paused=[];
@@ -1396,9 +1436,36 @@ const assert = require('node:assert/strict');
       commands.filter('offline');commands.selectDownloads();
       commands.arrangeMark('1');commands.arrangeDeleteFiles();
       expect(JSON.stringify(lastMessage('forgetDownloads').ids)===JSON.stringify([track(2).id]),'only selected files');
-      commands.list('likes');const saveButton=main.querySelector('[data-do=saveTrack]');
-      expect(!!saveButton,'one-tap control');saveButton.click();
-      expect(lastMessage('downloadBatch').songs[0].id===saveButton.dataset.a&&!dialog,'single tap');
+      commands.list('likes');
+      expect(!main.querySelector('.fileSlot,.fileAction,[data-do=removeSaved],[data-do=saveTrack]'),'no inline actions');
+      commands.selectGroup();
+      const pick=sheet.querySelector('.pickRow[data-a="0"]');
+      expect(!!pick&&!sheet.querySelector('.pickAction'),'no action until selected');
+      pick.click();commands.arrangeMark('1');commands.arrangeMark('2');
+      expect(pick.isConnected&&pick.getAttribute('aria-pressed')==='true','row kept while selecting');
+      const fileCount=cmd=>sheet.querySelector('[data-do="'+cmd+'"] b')?.textContent;
+      expect(fileCount('arrangeDownload')==='1'&&fileCount('arrangeDeleteFiles')==='2','eligible files only');
+      sheet.querySelector('[data-do=arrangeDownload]').click();
+      expect(lastMessage('downloadBatch').songs.length===1&&lastMessage('downloadBatch').songs[0].id===track(1).id&&!dialog,'one tap in selection');
+      const mixed=[track(0),track(1),track(0),{...track(4),id:'content://test'},track(3),track(1)];
+      db.lists.push({name:'Prueba',tracks:mixed});
+      receive('transfer',{song:track(3),status:'paused'});
+      commands.playlist(db.lists.length-1);
+      expect(!main.querySelector('#plResults .fileAction,#plResults [data-do=saveTrack],#plResults [data-do=removeSaved]'),'clean playlist rows');
+      commands.plSelect();commands.arrangeAll();
+      expect(fileCount('arrangeDownload')==='1'&&fileCount('arrangeDeleteFiles')==='1'&&fileCount('arrangeRemoveMany')==='6','positions vs unique files');
+      $('#arrangeQuery').value='Caso 0';paintArrangement(true);
+      receive('transfer',{song:track(1),status:'active',bytes:1,total:10});
+      expect(!fileCount('arrangeDownload'),'already downloading even when hidden');
+      receive('transfer',{song:track(1),status:'cancelled'});
+      expect(fileCount('arrangeDownload')==='1','cancelled item available again');
+      $('#arrangeQuery').value='';paintArrangement(true);
+      commands.arrangeDeleteFiles();
+      expect(JSON.stringify(lastMessage('forgetDownloads').ids)===JSON.stringify([track(0).id])&&db.lists.at(-1).tracks.length===6,'exclude local, queued, duplicates and unselected');
+      expect(dialog==='arrange'&&!arrangement.selected.size,'cleared picks');
+      commands.arrangeAll();commands.arrangeDownload();
+      expect(lastMessage('downloadBatch').songs.length===1&&lastMessage('downloadBatch').songs[0].id===track(1).id,'only missing');
+      close();transfers.clear();navigate('library');
       receive('transfer',{song:track(1),status:'failed',problem:'space'});
       download([track(1),track(1),track(2)]);
       expect(lastMessage('downloadBatch').songs.length===1&&lastMessage('downloadBatch').songs[0].id===track(1).id,'retry failed batch');
@@ -1411,8 +1478,8 @@ const assert = require('node:assert/strict');
       expect(!!$('.queueRows [data-do=skip][data-a="1000"]'),'last item reachable');
       close();return true;
     });
-    assert.ok(regression26);
-    console.log('OKTEST beta 26 · offline actions, privacy, failed writes, sharing, saved playlists, long queues');
+    assert.ok(regression27);
+    console.log('OKTEST beta 27 · selected downloads, batch removal, privacy, failed writes, sharing, saved playlists, long queues');
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
   } finally { await browser.close(); }

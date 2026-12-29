@@ -1,0 +1,123 @@
+/* Liquid Glass Max. Keep the existing navigation touch targets. */
+.waterLens{display:none}
+body.amoled:not(.green) #sheet[data-view=looks] header{background:#000e}
+.waterOption{overflow:hidden;margin:0 0 20px;border-radius:25px;background:linear-gradient(150deg,#262934,#17181e 72%);box-shadow:inset 0 0 0 1px #ffffff15}
+.waterOption>[role=switch]{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px;min-height:65px}
+.waterOption>[role=switch] strong{font-size:16px;letter-spacing:-.32px}
+.waterOption>[role=switch] small{display:block;font-size:12.5px;color:#cbccd5;line-height:1.4;margin-top:4px}
+.waterOption>[role=switch]:active{transform:scale(.985)}
+.waterOption>[role=switch]:focus-visible{outline-offset:-4px}
+.waterOption .switch{flex:0 0 48px;border-radius:50px;padding:3px;box-shadow:inset 0 1px 2px #0003,0 1px #ffffff15}
+.waterOption .switch:before{width:24px;height:24px;box-shadow:0 1px 5px #0004}
+.waterOption .switch.on:before{background:#121317}
+.waterOption>[disabled]{cursor:default}
+.waterStage{
+ position:relative;display:grid;align-items:center;min-height:138px;padding:20px 14px;
+ background:
+  radial-gradient(ellipse 55% 110% at 27% 138%,#f8b492 0%,#bb567479 56%,transparent 76%),
+  radial-gradient(ellipse 90% 210% at 100% 130%,#132348 34%,#5580bb 50%,#b1dcf5 54%,#7e93be80 56%,transparent 79%),
+  radial-gradient(ellipse 67% 97% at 18% -45%,#fff 6%,#8ad4f8 47%,#4d7195 60%,transparent 82%),#11162b
+}
+.waterDemo{
+ position:relative;width:100%;display:flex;isolation:auto;z-index:0;touch-action:pan-y;
+ height:60px;border-radius:999px;padding:5px;border:1px solid transparent;text-shadow:0 1px 4px #0009
+}
+.waterTab{display:flex;align-items:center;justify-content:center;gap:3px;flex:1;min-width:0;flex-direction:column;
+ color:white;position:relative;z-index:1;touch-action:pan-y;border-radius:24px}
+.waterTab span{font-size:clamp(9px,2.65vw,12px);font-weight:600;line-height:1.14}
+.waterTab[aria-pressed=true] span{font-weight:750}
+.waterTab:active{transform:none}
+.waterDemo .liquid{position:absolute;inset:5px auto 5px 5px;width:calc((100% - 10px)/4);pointer-events:none;z-index:2}
+.waterDemo,body.liquidMax footer{
+ --rimLight:conic-gradient(from -8deg,#ffffff77,#fff9 8%,#ccf5ff60 15%,#fff1 19%,#ffffffa8 25%,#fff4 38%,#fff9 46%,#c9edff9c 55%,#fff2 62%,#ffffff90 74%,#fff3 80%,#fff9 91%,#ffffff77);
+ --waterFill:linear-gradient(118deg,#ddecff1c,transparent 33%,#c2ddff07 68%,#ffffff1d),#10162240;
+ --waterDepth:inset 0 1px 2px #fff4,inset 0 -1px 3px #b5deff30,inset 0 0 12px #e1e7ff12,0 4px 16px #0003;
+ --waterBlur:blur(9px) saturate(155%) brightness(.76)
+}
+/* A single backdrop root prevents a second copy of the refracted labels. */
+.waterDemo:before,body.liquidMax footer nav:before{
+ content:"";position:absolute;inset:-1px;width:auto;transform:none;border-radius:inherit;pointer-events:none;z-index:0;
+ background:var(--waterFill);box-shadow:var(--waterDepth);backdrop-filter:var(--waterBlur)
+}
+.waterDemo:after,.waterLens:after,body.liquidMax footer :is(nav,#mini:not(:empty),#radioDock):after{
+ content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+ padding:1.15px;background:var(--rimLight);
+ -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude
+}
+.waterDemo .waterLens,body.liquidMax footer nav .waterLens{
+ display:block;position:absolute;inset:-11px -3px;pointer-events:none;border-radius:100px;
+ background:radial-gradient(ellipse at var(--glint,24%) -28%,#fff4,transparent 48%),
+  linear-gradient(142deg,#e8f1ff19,transparent 44%,#a2a8c609 70%,#ffffff22),#b9d4ff07;
+ box-shadow:inset 0 1px 2px #ffffff70,inset 0 -2px 4px #bbceff36,inset 0 0 7px #f0faff23,0 3px 11px #0005;
+ transition:transform 270ms cubic-bezier(.16,.84,.23,1.34);
+ --rimLight:conic-gradient(from -28deg,
+  #fff9,#ffffffd4 4%,#c7fbffcc 8%,#abb5ff95 10%,#fff5 13%,#ffffff9c 21%,#fff2 30%,
+  #fff8 34%,#dbfaff7a 39%,#ffffffd3 47%,#fff3 52%,#fff9 57%,#ffcc75c4 60%,#ff607483 62%,#bce9ffc9 64%,
+  #fff3 68%,#ffffffa8 80%,#fff8 89%,#9edeffaa 91%,#ffdfb0aa 93%,#fff9 100%)
+}
+.waterLens:after{inset:0;padding:1.55px}
+.waterLens:before{
+ content:"";position:absolute;inset:0;border-radius:inherit;opacity:.8;
+ background:radial-gradient(ellipse 19% 8% at 69% 98%,#ffd38680,transparent),
+  radial-gradient(ellipse 20% 6% at 50% 0%,#e8fffc94,transparent),
+  radial-gradient(ellipse 7% 28% at 0 38%,#caeeff54,transparent)
+}
+.nbLensReady :is(.waterDemo,body.liquidMax footer nav) .waterLens{backdrop-filter:url(#nbOptics)}
+body:not(.still) :is(.waterDemo,nav).isDragging .waterLens{transform:scale(1.06,1.1)}
+body:not(.still) :is(.waterDemo,nav).isDragging .waterLens:before{opacity:1;filter:brightness(1.26)}
+body:not(.still) :is(.waterDemo,nav).isDragging :is(.waterTab,.navitem) span{text-shadow:-.55px 0 #84eaff9e,.55px 0 #ff9674b0,0 1px 4px #0009}
+body.still :is(.waterLens,.waterOption .switch,.waterOption .switch:before){transition:none}
+body.highContrast .waterOption{background:#070707;box-shadow:inset 0 0 0 1px #fff9}
+body.highContrast .waterOption small{color:#fff}
+@media(max-width:899px),(max-height:579px){
+ body.liquidMax footer{
+  background:linear-gradient(transparent,#0507130d 38%,#00000029);
+  padding:18px 13px max(13px,env(safe-area-inset-bottom))
+ }
+ body.liquidMax footer :is(nav,#mini:not(:empty),#radioDock){
+  border:1px solid transparent;border-radius:99px;
+  background:var(--waterFill);box-shadow:var(--waterDepth);backdrop-filter:var(--waterBlur);
+  text-shadow:0 1px 4px #000b;color:white
+ }
+ body.liquidMax footer #mini:not(:empty){
+  padding:7px 12px 7px 8px;margin-bottom:11px;
+  background:radial-gradient(ellipse 55% 160% at 2% 35%,var(--albumMist),transparent),var(--waterFill)
+ }
+ body.liquidMax footer #miniBar{height:2px;bottom:1px;box-shadow:0 0 5px var(--accent)}
+ body.liquidMax footer :is(nav,#mini:not(:empty),#radioDock):where(nav){
+  isolation:auto;z-index:1;backdrop-filter:none;background:none;box-shadow:none
+ }
+ body.liquidMax footer nav .liquid{border:none;background:none;box-shadow:none;z-index:2;overflow:visible}
+ body.liquidMax footer nav .liquid:before{content:none}
+ body.liquidMax footer nav .navitem{color:#f9fbff;position:relative}
+ body.liquidMax footer nav .navitem.active{color:#fff}
+ body.liquidMax footer nav .navitem.active svg{filter:drop-shadow(0 1px 3px #0004)}
+ body.liquidMax footer nav .navitem.active span{font-weight:750}
+ body.liquidMax footer nav .navitem:active{transform:none}
+ body.liquidMax .miniContent>.icon{filter:drop-shadow(0 1px 2px #0005)}
+ body.liquidMax:not(.still) .miniContent .icon:active{transform:scale(.87)}
+ @media(orientation:portrait){
+  body.liquidMax footer nav .navitem span{font-size:clamp(10px,2.84vw,12px)}
+  body.liquidMax footer nav .navitem svg{width:24px;height:24px}
+ }
+}
+@supports not (backdrop-filter:blur(1px)){
+ body.liquidMax footer,.waterDemo{--waterFill:linear-gradient(128deg,#2a2c39f2,#111522ed)}
+}
+@media(max-width:350px){
+ .waterStage{padding:16px 9px;min-height:114px}
+ .waterOption>[role=switch]{padding:13px 12px}
+ .waterOption>[role=switch] strong{font-size:15px}
+ .waterDemo{height:54px}
+ .waterTab svg{width:20px;height:20px}
+}
+@media(orientation:landscape) and (max-height:490px){
+ body.liquidMax footer nav .waterLens{inset:-7px -2px}
+}
+@media(min-width:900px) and (min-height:580px){
+ body.liquidMax footer nav:before,body.liquidMax footer :is(nav,#mini:not(:empty),#radioDock):after{content:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .waterLens,.waterOption .switch,.waterOption .switch:before{transition:none!important}
+}

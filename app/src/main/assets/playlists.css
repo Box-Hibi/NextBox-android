@@ -7,7 +7,8 @@
 .plTop .icon:not(.plPlay){background:#0003}
 .plPlay{background:var(--accent);color:#121217;box-shadow:0 5px 16px #0002}
 .plDetail.folded .plTop,.plDetail.finding .plTop{background:var(--base);box-shadow:0 -40px var(--base)}
-.plDetail:is(.folded,.finding) .plTop strong,.plDetail:is(.folded,.finding) .plTop .plPlay{visibility:visible}
+.plDetail.compactTitle .plBy{visibility:hidden}
+.plDetail:is(.folded,.finding,.compactTitle) .plTop strong,.plDetail:is(.folded,.finding) .plTop .plPlay{visibility:visible}
 .plDetail.finding .plCover{display:none}
 main .plDetail .plSearch{background:#ffffff16;min-height:44px;height:44px;margin:8px 0 18px;border-radius:14px;color:#fffe}
 .plSearch input::placeholder{color:#fffc}
@@ -109,9 +110,93 @@ main .plDetail .plSearch{background:#ffffff16;min-height:44px;height:44px;margin
 main.listPage{top:var(--safe);padding-top:0;scroll-padding-top:122px}
 main.listPage .plDetail{margin-top:0}
 main.listPage .plTop{top:0;margin-block:0;background:var(--base);box-shadow:none}
-main.listPage .plActions{top:calc(var(--bar) - 1px);margin-block:0}
+main.listPage .plActions{
+ top:calc(var(--bar) + 3px);display:flex;align-items:stretch;justify-content:space-evenly;
+ margin:10px -4px 14px;border-radius:25px;padding:5px 4px;gap:1px;
+ background:var(--card);box-shadow:var(--edge),0 4px 15px #0002
+}
+.plTool{display:flex;flex-direction:column;min-width:0;min-height:50px;flex:1;align-items:center;justify-content:center;
+ gap:4px;font-size:clamp(10px,2.85vw,12px);font-weight:600;letter-spacing:-.1px;line-height:1.16;border-radius:20px;text-align:center;color:#f6f5fc}
+.plTool>span{max-width:100%;overflow-wrap:anywhere}
+.plTool.sorted{color:var(--accent)}
+.plTool[data-do=plSelect]{color:var(--accent);background:#ffffff0f;flex:1.4}
+.plTool:active{background:#ffffff1f}
+#plResults .row{gap:2px;min-height:65px}
+#plResults .row .icon{width:39px}
+#plResults .plReaction{width:42px;min-width:42px}
+#plResults .row>.line{gap:12px;padding:5px 0}
+#plResults .plSwipe{border-radius:16px}
+#plResults .row.current>.line img{outline:1px solid #ffffff32;outline-offset:-1px}
+@media(max-width:355px){
+ #plResults .row>.line{gap:9px}
+ #plResults .row .icon{width:35px}
+ #plResults .plReaction{width:36px;min-width:36px}
+}
+@media(min-width:630px){
+ .plTool{flex-direction:row;gap:7px;min-height:43px;font-size:13px}
+ .plTool[data-do=plSelect]{flex:1.24}
+}
+@media(max-height:490px){
+ .plTool{min-height:42px;gap:2px}
+ .plTool svg{width:17px;height:17px}
+}
 .plSwipe .plReveal{width:max(0px,var(--pull,0px));pointer-events:none}
 .plSwipe .saveSide{inset:0 0 0 auto;width:max(0px,calc(-1 * var(--pull,0px)));background:#5d85da}
 .plSwipe.armed .saveSide{background:#88caff}
 .plSwipe .row>.line:active{transform:none}
 .plSwipe.pulling .row{will-change:transform}
+
+#sheet.isSelecting[data-view=arrange]{
+ position:relative;width:min(100%,650px);height:min(91dvh,825px);max-height:100%;border-radius:30px 30px 0 0;
+ background:var(--card);border:1px solid #ffffff19;border-bottom:0;
+ padding:10px clamp(11px,3.6vw,20px) max(12px,env(safe-area-inset-bottom))
+}
+#sheet.isSelecting:before{display:block;margin:0 auto 5px;height:4px;background:#ffffff42;flex:none}
+#sheet.isSelecting header{gap:6px;margin:0 0 7px}
+#sheet.isSelecting header h2{text-align:left;font-size:clamp(17px,4.7vw,22px);letter-spacing:-.55px}
+#sheet.isSelecting header>.icon{width:38px}
+.selectAll{color:var(--accent);font-size:14px;min-height:44px;min-width:50px;font-weight:650;text-align:center}
+.selectAll:disabled{opacity:.42}
+#sheet.isSelecting .field{margin:0 2px;min-height:46px;border-radius:24px}
+#sheet.isSelecting .field input::placeholder{color:var(--sub)}
+#sheet.isSelecting .nbArrangeCount{position:relative;flex:none;font-size:13px;padding:12px 8px 9px;line-height:1.35;letter-spacing:.02em;color:var(--sub)}
+#sheet.isSelecting #arrangeRows{padding:0 0 5px;scroll-padding:4px}
+#sheet.isSelecting .pickRow{
+ position:relative;width:100%;border:0;min-height:60px;height:auto;margin:2px 0;gap:11px;padding:7px 11px;
+ text-align:left;background:transparent;border-radius:17px;transition:background-color var(--motion),transform var(--motion)
+}
+#sheet.isSelecting .pickRow:active{transform:scale(.982)}
+.pickRow .grow>small{margin-top:3px}
+.pickRow .pickTime{color:var(--sub);font-variant-numeric:tabular-nums;font-size:12px}
+.pickCheck{display:grid;place-items:center;width:22px;height:22px;border:1.5px solid #ffffff52;border-radius:50%;flex:none}
+.pickCheck svg{opacity:0;transform:scale(.45);stroke-width:3;transition:transform var(--motion) cubic-bezier(.2,.95,.34,1.45),opacity var(--motion)}
+#sheet.isSelecting .pickRow[aria-pressed=true]{background-color:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff12}
+#sheet.isSelecting .pickRow[aria-pressed=true] .pickCheck{background:var(--accent);color:#101116;border-color:transparent}
+#sheet.isSelecting .pickRow[aria-pressed=true] .pickCheck svg{transform:scale(1);opacity:1}
+#sheet.isSelecting .nbArrangeFoot:not(:empty){display:grid;gap:5px;flex:none;justify-content:stretch;padding:10px 0 0;grid-template-columns:minmax(0,1fr)}
+.pickFiles{display:flex;align-items:stretch;gap:8px}
+.pickAction{
+ display:flex;align-items:center;justify-content:center;flex:1;min-width:0;gap:7px;min-height:48px;
+ padding:10px;border-radius:28px;text-align:center;font-size:13px;font-weight:650;line-height:1.2
+}
+.pickAction span{min-width:0;overflow-wrap:anywhere}
+.pickAction b{font-size:12px;line-height:1.2;min-width:21px;border-radius:18px;padding:4px 5px;background:#ffffff1a}
+.pickAction[data-do=arrangeDownload]{color:#15161a;background:var(--accent)}
+.pickAction[data-do=arrangeDownload] b{background:#0002}
+.pickAction[data-do=arrangeDeleteFiles]{flex:1.24;color:#ffb8be;background:#571f2c;box-shadow:inset 0 0 0 1px #ff637b48}
+.pickAction[data-do=arrangeRemoveMany]{min-height:44px;color:#e9e9f3}
+body.green .pickAction{border-radius:12px}
+body.highContrast .pickAction[data-do=arrangeDeleteFiles]{background:#951c30;color:#fff}
+body.highContrast .pickCheck{border-color:#fff}
+@media(max-width:370px){
+ #sheet.isSelecting .pickRow{gap:9px;padding-inline:7px}
+ .pickFiles{gap:5px}
+ .pickFiles .pickAction{gap:5px;padding:9px 7px}
+ .pickFiles .pickAction svg{width:17px;height:17px}
+}
+@media(max-height:490px){
+ #sheet.isSelecting[data-view=arrange]{height:100%;padding-block:6px;overflow:auto}
+ #sheet.isSelecting #arrangeRows{min-height:120px}
+ #sheet.isSelecting .nbArrangeCount{padding-block:4px}
+ #sheet.isSelecting .nbArrangeFoot:not(:empty){padding-top:4px;gap:2px}
+}

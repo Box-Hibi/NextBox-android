@@ -187,28 +187,99 @@ body.green #sheet[data-view=queue] header{background:#1d1d1d}
 .offlineMark.pending:before{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--base)}
 .offlineMark.paused:after{content:"";position:absolute;inset:5px;border-inline:1.5px solid white}
 
-/* Let the artwork behind the two floating bars supply their color. */
+body:not(.green,.clear,.lightMode,.highContrast){
+ --shine:linear-gradient(155deg,#ffffff20,transparent 29%,#ffffff04 69%,#ffffff12);
+ --rim:inset 0 1px 1px #ffffff45,inset 0 -1px 1px #e0e5ff24,inset 1px 0 #ffffff12,inset -1px 0 #ffffff0a;
+ --frost:blur(17px) saturate(175%);
+ --float:var(--rim),0 6px 19px #02030b45;
+ --haze:color-mix(in srgb,var(--accent) 11%,transparent);
+ --albumMist:color-mix(in srgb,var(--albumColor,var(--accent)) 24%,transparent)
+}
+body:not(.green,.clear,.lightMode,.highContrast) main :is(.plSearch,.plTop .icon:not(.plPlay),.tools>.icon,.shortcut,.prefTile){
+ background:var(--shine),#ffffff0a;box-shadow:var(--edge),inset 0 1px #ffffff16
+}
+body:not(.green,.clear,.lightMode,.highContrast) main .plSearch{border-radius:28px;min-height:46px}
+body:not(.green,.clear,.lightMode,.highContrast) .plPlay{box-shadow:inset 0 1px 2px #fff9,0 4px 19px var(--haze)}
+body:not(.green,.clear,.lightMode,.highContrast) .plPoster{box-shadow:0 18px 44px #0005,0 1px 0 #fff4,0 0 0 1px #fff3}
+body:not(.green,.clear,.lightMode,.highContrast) .plTool[data-do=plSelect]{background:var(--shine),var(--haze);box-shadow:var(--rim),0 3px 8px #0002}
+body:not(.green,.clear,.lightMode,.highContrast) :is(#plResults .plReaction span,.plBy .monogram){box-shadow:var(--edge)}
+body:not(.green,.clear,.lightMode,.highContrast) .plDetail .plTop strong{transition:opacity var(--motion),transform var(--motion);visibility:visible;opacity:0;transform:translateY(6px)}
+body:not(.green,.clear,.lightMode,.highContrast) .plDetail:is(.folded,.finding,.compactTitle) .plTop strong{opacity:1;transform:none}
+body:not(.green,.clear,.lightMode,.highContrast) main[data-page=library]>.choices .choice{
+ box-shadow:var(--edge);background:linear-gradient(155deg,#ffffff10,#ffffff03),#ffffff09
+}
+body:not(.green,.clear,.lightMode,.highContrast) main[data-page=library]>.choices .choice.active{box-shadow:var(--rim);color:var(--accent);background:var(--shine),var(--haze)}
+body:not(.green,.clear,.lightMode,.highContrast) :is(.transferCard,main .libQuick .quick){box-shadow:var(--rim)}
+body:not(.green,.clear,.lightMode,.highContrast) .transferCard{background:var(--shine),linear-gradient(105deg,var(--albumMist),transparent),#ffffff0d}
+body:not(.green,.clear,.lightMode,.highContrast) #sheet.isSelecting .pickRow[aria-pressed=true]{
+ background:linear-gradient(115deg,#ffffff0c,transparent 65%),var(--haze);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 29%,transparent)
+}
+body:not(.green,.clear,.lightMode,.highContrast) .pickAction[data-do=arrangeDeleteFiles]{
+ color:#ffb8bf;background:linear-gradient(145deg,#ff89942b,#fb40531e),#3b1c2980;box-shadow:inset 0 0 0 1px #ff829952,inset 0 1px #ffabb825
+}
+body:not(.green,.clear,.lightMode,.highContrast) .pickAction[data-do=arrangeDownload]{box-shadow:inset 0 1px 1px #fff9}
+body:not(.green,.clear,.lightMode,.highContrast) #sheet.isSelecting .field{box-shadow:inset 0 1px 2px #0002,inset 0 -1px #ffffff18}
 @supports (backdrop-filter:blur(1px)){
+ body:not(.green,.clear,.lightMode,.highContrast) main.listPage .plTop{
+  backdrop-filter:var(--frost);background:linear-gradient(#0a0b12a8,#10101855);box-shadow:inset 0 -1px #ffffff0d
+ }
+ body:not(.green,.clear,.lightMode,.highContrast) .plDetail:is(.folded,.finding) .plTop{background:#090b15b8}
+ body:not(.green,.clear,.lightMode,.highContrast) main.listPage .plActions{
+  backdrop-filter:var(--frost);box-shadow:var(--float);
+  background:var(--shine),linear-gradient(102deg,var(--haze),transparent 75%),#11121eca
+ }
+ body:not(.green,.clear,.lightMode,.highContrast) #sheet:is([data-view=menu],[data-view=plOrder],[data-view=edit],[data-view=arrange],[data-view=queue],[data-view=largeDownloads],[data-view=plReact]){
+  backdrop-filter:blur(19px) saturate(155%);
+  background:radial-gradient(ellipse 100% 42% at 15% 0%,var(--haze),transparent),linear-gradient(137deg,#ffffff0f,transparent 45%),#12131ed6;
+  box-shadow:var(--rim),0 -10px 32px #0003
+ }
+ body:not(.green,.clear,.lightMode,.highContrast) #sheet.isSelecting[data-view=arrange]{
+  background:radial-gradient(ellipse 105% 44% at 8% 0%,var(--haze),transparent),linear-gradient(140deg,#ffffff0e,transparent 43%),#10111bd9
+ }
  @media(max-width:899px),(max-height:579px){
-  body:not(.green,.clear,.flat,.lightMode,.highContrast) footer{background:linear-gradient(transparent,#05061020 40%,#05060c42);padding:20px 12px max(9px,env(safe-area-inset-bottom))}
+  body:not(.green,.clear,.flat,.lightMode,.highContrast) footer{background:linear-gradient(transparent,#05061018 45%,#05060c40);padding:18px 12px max(9px,env(safe-area-inset-bottom))}
   body:not(.green,.clear,.flat,.lightMode,.highContrast) footer :is(nav,#mini:not(:empty),#radioDock){
-   background:linear-gradient(158deg,#ffffff22,transparent 30%,#ffffff08 82%,#ffffff1a),#0b0c17a3;
-   backdrop-filter:saturate(190%) blur(14px) brightness(.96);
-   border:1px solid #ffffff30;box-shadow:inset 0 1px 1px #ffffff3d,inset 0 -1px 1px #bccbff20,0 5px 18px #0003;
-   border-radius:40px;color:#fff;text-shadow:0 1px 4px #0008}
-  body:not(.green,.clear,.flat,.lightMode,.highContrast) footer #mini:not(:empty){padding:7px 13px 7px 8px;margin-bottom:6px}
-  body:not(.green,.clear,.flat,.lightMode,.highContrast) .miniContent img{border-radius:50%;width:44px;height:44px}
-  body:not(.green,.clear,.flat,.lightMode,.highContrast) nav .navitem{color:#fffffff2}
+   background:var(--shine),radial-gradient(ellipse 90% 200% at 3% 0%,#afb4ff16,transparent 75%),#0a0d1a80;
+   backdrop-filter:blur(18px) saturate(190%) brightness(.82);
+   border:1px solid #ffffff29;box-shadow:var(--float);border-radius:40px;color:#fff;text-shadow:0 1px 4px #0007
+  }
+  body:not(.green,.clear,.flat,.lightMode,.highContrast) footer #mini:not(:empty){
+   background:var(--shine),radial-gradient(ellipse 80% 200% at 6% 10%,var(--albumMist),transparent 80%),#0a0d1a91;
+   padding:7px 12px 7px 8px;margin-bottom:7px
+  }
+  body:not(.green,.clear,.flat,.lightMode,.highContrast) .miniContent img{border-radius:50%;width:44px;height:44px;box-shadow:0 1px 6px #0004,0 0 0 1px #fff3}
+  body:not(.green,.clear,.flat,.lightMode,.highContrast) .miniContent small{color:#f3f4ffd9}
+  body:not(.green,.clear,.flat,.lightMode,.highContrast) #miniBar{bottom:1px;left:6%;width:88%;height:2px;box-shadow:0 0 7px var(--accent)}
+  body:not(.green,.clear,.flat,.lightMode,.highContrast) nav .navitem{color:#f0f2ffda}
   body:not(.green,.clear,.flat,.lightMode,.highContrast) nav .navitem.active{color:#fff}
   body:not(.green,.clear,.flat,.lightMode,.highContrast) nav .liquid{
-   background:linear-gradient(135deg,#ffffff30,#ffffff0d 60%,#ffffff18),color-mix(in srgb,var(--accent) 17%,transparent);
-   box-shadow:inset 0 1px 1px #ffffff78,inset 0 -1px 2px #ffffff3a,0 2px 9px #0002}
+   background:linear-gradient(152deg,#ffffff42,#ffffff09 50%,#ffffff2c),var(--haze);
+   border-color:#ffffff46;box-shadow:inset 0 1px 1px #ffffff98,inset 0 -1px 2px #ffffff47,0 2px 9px #0002
+  }
   body:not(.green,.clear,.flat,.lightMode,.highContrast) nav .liquid:before{
    content:"";position:absolute;inset:0;border-radius:inherit;
-   background:radial-gradient(ellipse at var(--glint,30%) 0%,#ffffff3d,transparent 55%);opacity:.3;transition:opacity var(--motion)}
+   background:radial-gradient(ellipse at var(--glint,28%) 0%,#ffffff58,transparent 58%);opacity:.55;transition:opacity var(--motion)
+  }
   body:not(.green,.clear,.flat,.lightMode,.highContrast) nav:active .liquid:before{opacity:1}
  }
 }
+body:not(.green,.clear,.lightMode,.highContrast) #player.paper{
+ background:radial-gradient(ellipse 80% 48% at 22% 12%,var(--albumMist),transparent),radial-gradient(ellipse 72% 39% at 97% 84%,#a2baff32,transparent),#f5f5f8
+}
+body:not(.green,.clear,.lightMode,.highContrast) #player.paper :is(.avSwitch,.lyricCard,.nextPreview){
+ background:linear-gradient(125deg,#ffffffa6,#ffffff52);box-shadow:inset 0 1px 1px #fff,inset 0 0 0 1px #ffffffa1,0 3px 14px #23274712
+}
+body:not(.green,.clear,.lightMode,.highContrast)[data-shape=glass] #player.paper .transport .playBtn{
+ color:#19191f;background:linear-gradient(147deg,#fffe,#ffffff70),var(--albumMist);box-shadow:inset 0 1px 1px white,inset 0 -2px 2px #fff9,0 6px 19px #1f22451f
+}
+body:not(.green,.clear,.lightMode,.highContrast) #player:not(.paper):not([data-style=green]):not([data-style=video]) :is(.lyricCard,.nextPreview,.avSwitch){
+ background:var(--shine),#1415245e;box-shadow:var(--rim)
+}
+body:not(.green,.clear,.lightMode,.highContrast)[data-shape=glass] #player:not(.paper) .transport .playBtn{background:var(--shine),#ffffff29;box-shadow:var(--float);color:white}
+body:not(.still,.lightMode) nav .navitem svg{transition:transform var(--motion) cubic-bezier(.22,.89,.33,1.45)}
+body:not(.still,.lightMode) nav .navitem.active svg{transform:translateY(-1px) scale(1.07)}
+body:not(.still,.lightMode) nav .navitem:active svg{transform:scale(.91)}
+body.still #miniBar{transition:none}
 
 /* Album-colored lyric stage. Keep the track identity visible in reading mode. */
 #sheet[data-view=lyrics]{padding-top:0;display:flex;flex-direction:column;overflow:hidden}
@@ -371,17 +442,7 @@ body[data-line=steps] #player #seek::-webkit-slider-thumb{width:5px;height:22px;
 .cardTarget[data-a=discord] .appBadge svg{background:#5865f2}
 .cardOptions{flex-wrap:wrap}
 
-/* The same two file actions are available in both layouts. */
-main .row:has(.fileAction){gap:4px}
-.fileSlot{display:contents}
-main .row .fileAction{width:42px;height:46px;flex:none;color:var(--sub)}
-main .row .fileAction.saved{color:var(--accent)}
 .downloadSelection{padding:8px 0;gap:12px}
-.nbArrangeRow.marked{background:color-mix(in srgb,var(--accent) 15%,transparent);border-radius:12px}
-.nbArrangeRow.marked [data-do=arrangeMark].icon{color:var(--accent)}
-#sheet .nbArrangeFoot [data-do=arrangeDeleteFiles]{background:#842f39;color:#fff;min-height:44px}
-#sheet .nbArrangeFoot:has([data-do=arrangeDeleteFiles]){flex-wrap:wrap;gap:6px}
-@media(max-width:440px){main .row:has(.fileAction) .duration{display:none}}
 
 #sheet[data-view=queue] .queueRows{overflow-anchor:none;display:block;box-sizing:content-box}
 #sheet[data-view=queue] .queueRows .row{height:70px;min-height:70px;margin:0;box-sizing:border-box}
