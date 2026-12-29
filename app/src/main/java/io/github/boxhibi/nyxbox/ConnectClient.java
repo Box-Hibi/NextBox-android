@@ -47,12 +47,12 @@ final class ConnectClient {
     void command(JSONObject a)throws Exception{
         switch(a.optString("action")){
             case "scan" -> {
-                new IntentIntegrator(host).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                new IntentIntegrator(host).setDesiredBarcodeFormats(java.util.Collections.singletonList("QR_CODE"))
                     .setPrompt("Escanea el QR de tu PC en Nextbox Connect")
                     .setOrientationLocked(false).setBeepEnabled(false).initiateScan();
             }
             case "forget" -> {
-                if(online)socket.send("{\"type\":\"unlink\"}");
+                if(online){socket.send("{\"type\":\"unlink\"}");socket.close(1000,"unlink");socket=null;}
                 prefs().edit().clear().apply();device="";reset();status("idle");
             }
             case "retry" -> {reset();retries=0;resume();}
@@ -104,7 +104,10 @@ final class ConnectClient {
             int port=qr.getInt("port");
             if(!"nextbox-connect-1".equals(qr.getString("format"))||!token(secret)||!pin.matches("[a-f0-9]{64}")||
                port<1024||port>65535||!ip.matches("[0-9]{1,3}([.][0-9]{1,3}){3}"))throw new IllegalArgumentException();
-            InetAddress addr=InetAddress.getByName(ip);
+            String[] parts=ip.split("[.]");
+            byte[] bytes=new byte[4];
+            for(int i=0;i<4;i++)bytes[i]=(byte)Integer.parseInt(parts[i]);
+            InetAddress addr=InetAddress.getByAddress(bytes);
             if(!addr.isSiteLocalAddress()||!addr.getHostAddress().equals(ip))throw new IllegalArgumentException();
             device=pair?"":qr.optString("name");
             status("connecting");

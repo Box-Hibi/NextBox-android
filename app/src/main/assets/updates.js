@@ -1,7 +1,7 @@
 'use strict';
 // A release only becomes actionable after the native version and channel checks.
 let releaseTimer,offeredCode=0;
-const releaseAvailable=()=>!bulletins.privateChannel&&bulletins.official&&!!bulletins.update&&Number.isSafeInteger(bulletins.release?.code);
+const releaseAvailable=()=>!bulletins.privateChannel&&!!bulletins.official&&!!bulletins.update&&Number.isSafeInteger(bulletins.release?.code);
 function offerRelease(){
  clearTimeout(releaseTimer);
  if(!releaseAvailable())return;

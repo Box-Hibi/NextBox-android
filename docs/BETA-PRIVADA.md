@@ -1,7 +1,22 @@
-# Nextbox 2.1.0-beta.27
+# Nextbox 2.1.0-beta.28
 
-La rama de prueba es `nextbox-beta`. La aplicación conserva el paquete `io.github.boxhibi.nyxbox` y usa el código de versión 40. El APK firmado queda como archivo privado de Actions durante dos días. Si el almacenamiento de artefactos falla, el flujo guarda la misma compilación en un borrador privado. No se publica una actualización para los usuarios.
+La rama de prueba es `nextbox-beta`. La aplicación conserva el paquete `io.github.boxhibi.nyxbox` y usa el código de versión 41. El APK firmado queda como archivo privado de Actions durante dos días. Si el almacenamiento de artefactos falla, el flujo guarda la misma compilación en un borrador privado. No se publica una actualización para los usuarios.
 
+## Cambios de la beta 28
+
+- Inicio en la vista Nextbox con recomendaciones disponibles. Desliza la portada, toca el logo de perfil o la campana y comprueba los accesos a Explora y Radio mundo. DJ Hibi permanece en el carrusel. Los modos rápido y verde mantienen su distribución.
+- Los paneles comunes se cierran con la barra superior, un deslizamiento hacia abajo, el exterior o Atrás. Las acciones de cancelar y las flechas de edición siguen disponibles.
+- Campana → Novedades de la beta muestra una vista de la versión instalada sin simular otra actualización. Usa Sin leer o Todas y abre las preferencias con los controles de la esquina superior derecha.
+- Perfil → Nextbox Connect. El contrato de la PC está en [NEXTBOX-CONNECT.md](NEXTBOX-CONNECT.md). Las acciones de PC aparecen al conectar. Para una canción abre su menú y pulsa Nextbox Connect.
+- Compartir playlist → Exportar archivo .nextbox. El destinatario puede importarlo desde Perfil → Aplicación → Abrir playlist o tema. También acepta JSON anterior. Los enlaces que superan el límite ofrecen el archivo. Una lista de más de 1.000 pistas o 500.000 bytes se divide en partes. Se omiten archivos locales sin enlace público.
+
+### Preparación de la distribución futura
+
+La rama de pruebas no publica avisos, APK ni playlists en servicios abiertos. La actualización pública requiere un origen accesible sin credenciales. Para mantener el código privado, usa un repositorio de distribución público de Box-Hibi y compila la edición estable con `-PnextboxReleaseRepo=Box-Hibi/NOMBRE`. Mantén el mismo paquete y firma y aumenta versionCode. No actives esa propiedad en la beta. Los clientes anteriores sin este panel necesitarán instalar una versión compatible.
+
+Publica Nextbox.apk en una release vX.Y.Z del repositorio de distribución. Prepara news/X.Y.Z.json con una lista notes de hasta ocho textos y una portada opcional news/X.Y.Z.webp. Ejecuta tools/notices.mjs release con VERSION, CODE, DIGEST (SHA-256 hexadecimal del APK) y NEXTBOX_RELEASE_REPO. Publica el feed y la portada en main del mismo repositorio de distribución cuando el APK ya esté disponible. La aplicación conserva los controles de firma, versión y hash. Al abrirse consulta la caché y refresca si han pasado 15 minutos. Más tarde aplaza ese código 24 horas y la campana sigue disponible.
+
+Los enlaces cortos públicos son opcionales. Integra playlistRoutes de tools/playlist-worker.mjs en el Worker existente indicado en ShareLinks.HOST, con el manejador previo como tercer argumento para las rutas antiguas. Configura LISTS (KV) y LIST_RATE (limitador por IP), revisa cuotas y privacidad y prueba POST /v2/list, GET /v1/item/:id y /s/:id. Solo después compila con -PnextboxShortLinks. Se requiere confirmación antes de publicar y las copias caducan a los siete días. Sin esa configuración, usa archivos o transferencia local.
 ## Cambios de la beta 27
 
 - En Apariencia → Interfaz, prueba la gota y activa Liquid Glass máximo. El interruptor viene apagado. Se conservan las preferencias de desenfoque y navegación flotante.

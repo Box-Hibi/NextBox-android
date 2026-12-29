@@ -3351,7 +3351,7 @@ function receive(name,v){
    return
  }
  if(socialEvent(name,v))return;
- if(name==='foreground'){setActive(v);if(v){offeredCode=0;offerRelease()}if(v){syncSurface();if(!player.hidden)requestAnimationFrame(videoBox)}return}
+ if(name==='foreground'){setActive(v);if(v){offeredCode=0;offerRelease();syncSurface();if(!player.hidden)requestAnimationFrame(videoBox)}return}
  if(name==='picture'){
   if(!profilePic(v.url))return;
   if(v.id==='avatar'){if(!commitField('photo',v.url))return}
