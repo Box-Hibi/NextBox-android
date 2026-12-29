@@ -1,6 +1,11 @@
-# Nextbox 2.1.0-beta.28
+# Nextbox 2.1.0-beta.29
 
-La rama de prueba es `nextbox-beta`. La aplicación conserva el paquete `io.github.boxhibi.nyxbox` y usa el código de versión 41. El APK firmado queda como archivo privado de Actions durante dos días. Si el almacenamiento de artefactos falla, el flujo guarda la misma compilación en un borrador privado. No se publica una actualización para los usuarios.
+La rama de prueba es `nextbox-beta`. La aplicación conserva el paquete `io.github.boxhibi.nyxbox` y usa el código de versión 42. El APK firmado queda como archivo privado de Actions durante dos días. Si el almacenamiento de artefactos falla, el flujo guarda la misma compilación en un borrador privado. No se publica una actualización para los usuarios.
+
+## Cambios de la beta 29
+
+- Inicio permite hasta 24 vídeos musicales, 20 álbumes y colecciones, 18 canciones de selección rápida y 16 de descubrimiento. Las filas adicionales dependen del catálogo. Las búsquedas complementarias se omiten en redes medidas y en los modos de ahorro.
+- Perfil → Apariencia → Interfaz → Nextbox Store. El catálogo está vacío y el acceso con Discord se mantiene cerrado hasta configurar el servidor. La publicación de actividad musical requiere además el SDK oficial. Consulta la [guía de activación](../store/README.md).
 
 ## Cambios de la beta 28
 
