@@ -66,7 +66,15 @@ function storeEvent(v){
  const prior=shop.linked;
  shop=v;shopBusy=false;shopError=v.error||'';
  if(!v.linked){shopList=[];shopFilter='';shopSelected='';shopTab='new'}
- if(Array.isArray(v.items))shopList=v.items.filter(shopMeta).slice(0,100);
+ if(v.linked&&Array.isArray(v.items)){
+  const updated=v.items.filter(shopMeta).slice(0,100);
+  const same=JSON.stringify(updated)===JSON.stringify(shopList);
+  shopList=updated;
+  if(prior&&dialog==='store'&&document.getElementById('shopRows')?.querySelector('.shopItem')&&!shopError){
+   if(!same)$('#shopRows').innerHTML=shopRows();
+   return
+  }
+ }
  if(v.linked&&!prior&&dialog==='store'&&!v.items&&!v.error)return shopActions.storeOpen();
  if(dialog==='store'||dialog==='shopDetail'&&(!shop.linked||shopError))storeView();
  if(dialog==='looks'&&lookArea==='app')looks('app');
@@ -105,3 +113,10 @@ const shopActions={
  }
 };
 document.addEventListener('input',e=>{if(shop.linked&&e.target.id==='shopQuery'){shopFilter=e.target.value;$('#shopRows').innerHTML=shopRows()}});
+
+// Only refresh a visible, unlocked store. Keep search and scroll state intact.
+setInterval(()=>{
+ if(foreground&&!document.hidden&&dialog==='store'&&shop.linked&&!shopBusy&&!shopFilter&&document.activeElement?.id!=='shopQuery'){
+  shopBusy=true;send('store',{op:'catalog'})
+ }
+},60000);

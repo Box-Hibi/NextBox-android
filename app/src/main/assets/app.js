@@ -266,7 +266,8 @@ function playlistArt(t){
  if(t.kind!=='list'||t.source!=='YouTube')return t;
  const group=feed.extra?.find(g=>g.parent===t.id||g.title===t.title);
  const song=group?.items.find(s=>s.cover);
- return {...t,cover:song?.cover||t.cover||'',unopened:!song&&!t.cover};
+ const cover=song?.cover||(/^https:\/\/|^art\//.test(t.cover||'')?t.cover:'');
+ return {...t,cover,unopened:!cover};
 }
 function feedCard(t,cmd='feature',wide=false){
  const preview=playlistArt(t);
