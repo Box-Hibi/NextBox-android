@@ -1528,6 +1528,28 @@ const assert = require('node:assert/strict');
     assert.equal((await last())[1].data.tracks.length,99);
     await click('close');
     console.log('OKTEST beta 28 · update reminder, private channel, PC search, transport, 99 tracks and file fallback');
+    await value(()=>{navigate('user');commands.storeOpen()});
+    assert.equal(await page.locator('#shopRows').count(),0);
+    await click('storeLogin');assert.deepEqual(await last(),['store',{op:'login'}]);
+    const testPack={id:'regression',format:'nextui-1',name:'Test',accent:'#fee381',version:1,sections:['picks'],shortcuts:['pcOpen'],navigation:['home','library','search','user'],icons:'fine',player:'disc',density:'normal'};
+    await call('store',{linked:true,username:'Test',items:[testPack]});
+    await click('storeDetail','regression');await click('storeInstall','regression');
+    await call('store',{type:'pack',id:'regression',pack:testPack});
+    await click('applyPack','regression');
+    assert.ok(await value(()=>activePack().id==='regression'&&!readPack({...activePack(),shortcuts:['clearHistory']})));
+    await value(()=>{
+      close();db.hideClips=false;db.hideAlbums=false;
+      const items=Array.from({length:124},(_,i)=>({kind:i>=110?'list':'song',clip:i<28,id:'https://www.youtube.com/watch?v='+String(i).padStart(11,'0'),artist:'Artista '+i,title:'Tema '+i,source:'YouTube',cover:'https://lh3.googleusercontent.com/art'+i}));
+      feed={home:[{title:'Test',items}]};navigate('home')
+    });
+    assert.equal(await page.locator('.movie').count(),24);
+    assert.equal(await page.locator('.quickRail .pick').count(),18);
+    assert.ok(await page.locator('main .rail .card').count()>=60);
+    assert.equal(await page.locator('.shopShort [data-do=pcOpen]').count(),1);
+    await value(()=>{commands.removePack('regression');receive('store',{linked:false})});
+    assert.equal(await page.locator('#shopRows').count(),0);
+    assert.ok(await value(()=>db.interfaceMode==='glass'&&!installedUI.length));
+    console.log('OKTEST beta 29 · locked shop, install, apply, uninstall, safe actions, expanded home');
     console.log('OKTEST beta 27 · selected downloads, batch removal, privacy, failed writes, sharing, saved playlists, long queues');
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');

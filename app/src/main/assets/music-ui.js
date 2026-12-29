@@ -4,13 +4,13 @@ const greenUI=()=>db.interfaceMode==='green';
 let greenFilter='all';
 function interfacePicker(){
  const card=(id,name,sub)=>B('selectUI','<span aria-hidden="true" class="layoutDemo '+id+'"><i></i><i></i><i></i><i></i></span><strong>'+name+'</strong><small>'+sub+'</small>'+
-  (greenUI()===(id==='green')?icon('check',false,18):''),'layoutOption',id,name)
-  .replace('<button ','<button aria-pressed="'+(greenUI()===(id==='green'))+'" ');
+  (db.interfaceMode===id?icon('check',false,18):''),'layoutOption',id,name)
+  .replace('<button ','<button aria-pressed="'+(db.interfaceMode===id)+'" ');
  return section(tr('Interfaz','Interface'))+'<div class="layoutPicker">'+card('glass','Nextbox',tr('Cristal líquido','Liquid glass'))+
-  card('green',tr('Estilo Spotify','Spotify style'),tr('Oscuro y verde','Dark and green'))+'</div>'
+  card('green',tr('Estilo Spotify','Spotify style'),tr('Oscuro y verde','Dark and green'))+installedCards()+'</div>'+storeEntry()
 }
 function selectUI(mode){
- if(!['green','glass'].includes(mode)||greenUI()===(mode==='green')||!commitField('interfaceMode',mode))return;
+ if(!['green','glass'].includes(mode)||db.interfaceMode===mode||!commitField('interfaceMode',mode))return;
  greenFilter='all';dockLens.reset();barNode.replaceChildren();
  draw(true);if(!player.hidden)full();looks();sheet.scrollTop=0
 }
@@ -27,7 +27,7 @@ function shortcutIcon(world){
  '<path d="M9 5h14v22H9zM4 10v12M28 10v12"/><path d="m14 12 6 4-6 4Z" fill="currentColor"/>';
  return '<span class="shortcutArt '+(world?'worldArt':'clipArt')+'"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9" aria-hidden="true">'+shape+'</svg></span>'
 }
-function greenHome({recent,allTracks,clips,discover,picks,shelves,warning,genresGrid,emptyHome}){
+function greenHome({recent,allTracks,clips,discover,picks,shelves,more,warning,genresGrid,emptyHome}){
  const tags={all:ui('Todo'),music:tr('Música','Music'),...(!db.hideClips?{video:tr('Videos','Videos')}:{}),radio:'Radio'};
  if(!Object.hasOwn(tags,greenFilter))greenFilter='all';
  const top='<header class="greenHead">'+greenAvatar()+'<div class="choices grow">'+Object.entries(tags).map(([id,label])=>choice('greenTab',label,id,greenFilter===id)).join('')+'</div>'+
@@ -57,7 +57,7 @@ function greenHome({recent,allTracks,clips,discover,picks,shelves,warning,genres
  const first=greenFilter==='music'?[...gridItems,...extras,flow,dj]:[...gridItems.slice(0,6),...extras].slice(0,6).concat([explore,fm]);
  const jump=grid(first.slice(0,8));
  const back=collection(tr('Escuchado recientemente','Recently played'),again.slice(0,10),'recent');
- return top+jump+warning+emptyHome+mixes()+back+discover+shelves+picks+(greenFilter==='all'?clips:'')+offline+genresGrid
+ return top+jump+warning+emptyHome+mixes()+back+discover+shelves+picks+(greenFilter==='all'?clips:'')+more+offline+genresGrid
 }
 function greenLibrary(){
  const names={likes:tr('Tus me gusta','Liked Songs'),offline:ui('Descargas'),history:ui('Historial'),top:ui('Más sonadas')};

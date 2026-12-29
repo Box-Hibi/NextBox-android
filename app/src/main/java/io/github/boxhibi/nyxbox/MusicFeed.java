@@ -10,7 +10,7 @@ import java.util.*;
 /** Read public Music shelves without a login. No curated or synthetic fallback list. */
 final class MusicFeed {
     static final String REGION="EC";
-    static final int LIMIT=160;
+    static final int LIMIT=240;
     private static JSONObject request(String endpoint,JSONObject body) throws Exception {
         return request(endpoint,body,REGION,"es");
     }

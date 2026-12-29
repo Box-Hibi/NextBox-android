@@ -26,6 +26,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     final PlaylistImport importing=new PlaylistImport(this);
     final Hibi hibi=new Hibi(this);
     final HibiMic mic=new HibiMic(this);
+    final NextStore store=new NextStore(this);
     final ConnectClient pc=new ConnectClient(this);
     final SharedPreferences.OnSharedPreferenceChangeListener newsListener=(p,key)->{
         if(this.visible&&this.ready&&!"last".equals(key))sendNews();
@@ -40,6 +41,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     private void acceptIntent(Intent i){
         if(i!=null&&Intent.ACTION_VIEW.equals(i.getAction())){
+            if(store.accept(i.getData())){i.setData(null);return;}
             openingShare=ShareLinks.parse(i.getData());
             if(openingShare!=null){i.setData(null);deliverShare();}
         }
@@ -215,7 +217,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);event("shortLinks",BuildConfig.SHORT_LINKS);pc.resume();deliverShare();deck.browser.replayFavorites();deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
+            event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);event("shortLinks",BuildConfig.SHORT_LINKS);store.status();pc.resume();deliverShare();deck.browser.replayFavorites();deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -326,7 +328,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         dropCurtain();importing.cancel();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null&&deck.ui==this){deck.ui=null;deck.leaveExplore();deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
-        pc.stop();io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
+        store.destroy();pc.stop();io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
     }
     @Override public void onBackPressed(){goBack();}
     void goBack(){if(!ready){moveTaskToBack(true);return;}web.evaluateJavascript("window.backNyx && window.backNyx()",val->{if(!"true".equals(val))moveTaskToBack(true);});}
@@ -431,6 +433,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                                 }catch(Exception ex){main.post(()->event("toast","No se pudo abrir el documento local"));}
                             });
                         }
+                        case "store" -> store.command(a);
                         case "pc" -> pc.command(a);
                         case "newsRefresh" -> News.refresh(MainActivity.this);
                         case "newsOpt" -> {

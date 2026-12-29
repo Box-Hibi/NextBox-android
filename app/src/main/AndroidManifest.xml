@@ -52,6 +52,12 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="nextbox" android:host="open"/>
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="nextbox" android:host="store" android:path="/complete"/>
+            </intent-filter>
         </activity>
         <provider android:name=".ShareFile" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true">
         </provider>

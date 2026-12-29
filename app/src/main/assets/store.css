@@ -1,0 +1,10 @@
+.shopLock{text-align:center;padding:32px 8px}
+.shopLock>svg{width:96px;height:96px;color:#27dfcf}
+.shopLock p,.shopLock small{color:var(--sub);line-height:1.5}
+#sheet .shopDiscord{background:#5865f2;color:white;width:100%;margin:26px 0 16px}
+#sheet[data-view=store] .field{margin:18px 0}
+#shopRows{margin:16px 0;min-height:106px}
+.packDemo{display:grid;place-items:center;height:88px;width:100%;border-radius:14px;margin-bottom:10px;color:white;background:linear-gradient(145deg,var(--pack),#13131e)}
+.shopItem .packDemo{height:60px;width:65px;margin:0}
+.shopShort{margin-block:12px}
+.layoutOption strong{overflow-wrap:anywhere}

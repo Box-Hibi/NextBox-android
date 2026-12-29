@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: nextbox-store
+    runtime: node
+    plan: free
+    rootDir: store
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: STORE_ORIGIN
+        sync: false
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: R2_ACCOUNT
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_KEY
+        sync: false
+      - key: R2_SECRET
+        sync: false

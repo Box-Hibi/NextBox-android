@@ -19,7 +19,7 @@ function releasePanel(preview=false){
  if(!preview&&!releaseAvailable())return readInbox();
  const r=preview?{}:bulletins.release;
  if(!preview)offeredCode=r.code;
- const beta=['Nuevo Inicio con recomendaciones en portada.','Nextbox Connect para vincular tu PC.','Comparte playlists largas como archivo.','Filtra las notificaciones sin leer.'];
+ const beta=['Más canciones, vídeos y colecciones en Inicio.','Nextbox Store en Perfil y Apariencia.','Acceso con Discord pendiente de configuración.'];
  const notes=preview?beta:Array.isArray(r.notes)&&r.notes.length?r.notes:[tr('Consulta los cambios en la bandeja de notificaciones.','See your inbox for release notes.')];
  const banner=!preview&&r.banner&&/^https:\/\/raw\.githubusercontent\.com\/Box-Hibi\/[\w.-]+\/main\/news\/[\w.-]+\.webp$/.test(r.banner)?'<img alt="" src="'+esc(r.banner)+'">':'';
  show(preview?'betaNotes':'release',preview?tr('Novedades de la beta','Beta highlights'):tr('Actualización disponible','Update available'),

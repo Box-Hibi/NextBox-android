@@ -17,8 +17,11 @@ android {
         buildConfigField 'boolean', 'PRIVATE_CHANNEL', channelRepo ? 'false' : 'true'
         buildConfigField 'String', 'RELEASE_REPO', '"' + (channelRepo ?: 'Box-Hibi/NyxBox') + '"'
         buildConfigField 'boolean', 'SHORT_LINKS', project.hasProperty('nextboxShortLinks') ? 'true' : 'false'
-        versionCode 41
-        versionName "2.1.0-beta.28"
+        def shop = project.findProperty('nextboxStore') ?: ''
+        if (shop && !(shop ==~ /https:\/\/[a-z0-9.-]+/)) throw new GradleException('URL de tienda no válida')
+        buildConfigField 'String', 'STORE_ORIGIN', '"' + shop + '"'
+        versionCode 42
+        versionName "2.1.0-beta.29"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')
