@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
-import {handler,locked,verifyStorage} from './server.mjs';
+import {handler,locked,verifyStorage,seedDuo} from './server.mjs';
 test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, catálogo, caducidad y revocación',async t=>{
  const records=new Map();
  const storage={get:k=>records.get(k),put:(k,v)=>records.set(k,v),remove:k=>records.delete(k)};
@@ -71,4 +71,34 @@ test('La comprobación de R2 limpia solo su propio objeto incluso si falla la le
  await verifyStorage(storage);
  await assert.rejects(verifyStorage({...storage,get:()=>null}));
  assert.deepEqual([...records.keys()],['catalog.json']);
+});
+
+test('Menta y Coral: subir antes del catálogo, no pisar el contenido existente',async()=>{
+ const map=new Map(),storage={get:key=>map.get(key),create(key,v){assert.ok(!map.has(key));map.set(key,v)}};
+ assert.equal(await seedDuo(storage),true);
+ const [item]=map.get('catalog.json').items;
+ assert.equal(item.id,'menta-coral');
+ assert.equal(map.get('packages/menta-coral/1.nextui').layout,'duo');
+ assert.equal(await seedDuo(storage),true);
+ map.set('catalog.json',{items:[{id:'another'}]});
+ assert.equal(await seedDuo(storage),false);
+ assert.deepEqual(map.get('catalog.json').items,[{id:'another'}])
+});
+test('Discord: dos intentos no se pisan, se identifica el rechazo sin filtrar secretos',async t=>{
+ const server=createServer(handler({origin:'https://test.invalid',client:'app',secret:'sensitive',storage:{},request:async (url,options)=>{
+   assert.equal(url,'https://discord.com/api/oauth2/token');
+   assert.equal(options.body.has('client_secret'),false);
+   assert.ok(options.headers.Authorization.startsWith('Basic '));
+   return Response.json({error:'invalid_client'},{status:401})
+ }}));
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>server.close());
+ const call=(path,cookie='')=>fetch('http://127.0.0.1:'+server.address().port+path,{headers:{accept:'text/html',cookie},redirect:'manual'});
+ const begin=async()=>{const result=await call('/link?proof='+'f'.repeat(64));
+ return {cookie:result.headers.get('set-cookie').split(';')[0],state:new URL(result.headers.get('location')).searchParams.get('state')}};
+ const a=await begin(),b=await begin(),both=a.cookie+'; '+b.cookie;
+ const path='/oauth/discord?code=private-value&state='+b.state;
+ assert.match(await (await call(path,a.cookie)).text(),/callback · cookie/);
+ const html=await (await call(path,both)).text();
+ assert.match(html,/token · config/);assert.doesNotMatch(html,/private-value|sensitive|nextbox:\/\//);
+ assert.match(await (await call('/oauth/discord?error=access_denied&state='+a.state,both)).text(),/Permiso cancelado/);
 });

@@ -6,7 +6,7 @@ const send=(cmd,data={})=>window.Nyx?.send(cmd,JSON.stringify(data));
 const real=t=>t&&typeof t.id==='string'&&!t.id.startsWith('demo:');
 const videoKey=t=>t?.id?.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/)?.[1]||'';
 const videoCapable=t=>!!videoKey(t)&&t?.source==='YouTube';
-let appVersion='2.1.0-beta.30';
+let appVersion='2.1.0-beta.31';
 let db={interfaceMode:'glass',liquidMax:false,iconPack:'classic',skipStyle:'double',name:'',discovery:'new',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
 const profileStore=nextboxProfile(window.Nyx,localStorage,message=>setTimeout(()=>toast(message),0));
 profileStore.load(db);
@@ -59,6 +59,7 @@ function animate(el,frames,ms=340,delay=0){
  return el.animate(frames,{duration:ms*db.tempo,delay,easing:'cubic-bezier(.18,.78,.19,1)',fill:'backwards'});
 }
 function apply(){
+ duoInit();
  document.body.classList.toggle('green',greenUI());
  document.body.classList.toggle('amoled',!!db.amoled);document.body.classList.toggle('highContrast',!!db.highContrast);
  document.body.classList.toggle('lightMode',!!db.lightMode);
@@ -1097,7 +1098,7 @@ function morph(open){
  flip=animate(player,open?[{transform:down},{transform:rest}]:[{transform:start},{transform:down}],open?330:260);
  if(!open)flip.onfinish=finishFold;
 }
-function syncSurface(){send('surface',{light:!player.hidden&&player.classList.contains('paper')&&!dialog,motion:motion()})}
+function syncSurface(){send('surface',{light:!dialog&&(player.hidden?duoOn()&&!stationVisible()&&!exploration:player.classList.contains('paper')||duoOn()&&player.dataset.style==='classic'),motion:motion()})}
 function finishFold(){
  const wasVisible=!player.hidden;folding=false;player.style.transform='';player.hidden=true;player.innerHTML='';syncSurface();videoBox();if(wasVisible&&tab==='home'&&!page()&&db.started)draw();
 }
@@ -1167,7 +1168,7 @@ function full(change=false){
  <div class="top">${I('minimize','down','Minimizar')}${`<div class="avSwitch" style="visibility:${state.video||videoCapable(t)?'visible':'hidden'}">${B('audioOnly',tr('Canción','Song'),!state.video?'selected':'')+B('videoOnly',tr('Vídeo','Video'),state.video?'selected':'')}</div>`}${light?like:''}${B('dj',hibiImage(),'djKey','','DJ Hibi')}${state.video?I('screenOptions','tune','Ajustar vídeo'):I('nowMenu','more','Opciones')}</div>
  <div id="cover" class="${style}${state.playing?' running':''}">${artwork(t,true)+sleeve(style)}</div>
  <div class="playerInfo"><div class="line trackBar"><div class="grow"><div class="trackTitle cut">${esc(t.title)}</div>${B('artist',esc(t.artist),'artist cut')}</div>${light?'':like}</div>
- <div class="timeline"><canvas id="barSeek" aria-hidden="true"></canvas><input id="seek" aria-label="Posición" type="range" min="0" max="1000" step="1" value="0">
+ <div class="timeline">${duoOn()&&!state.video?duoWave():''}<canvas id="barSeek" aria-hidden="true"></canvas><input id="seek" aria-label="Posición" type="range" min="0" max="1000" step="1" value="0">
  <div class="meta"><span id="pos"></span>${volumeButton()}<button id="retry" data-do="toggle" ${state.error?'':'hidden'}>Reintentar</button><span id="duration"></span></div></div>
  <div class="transport">${transport()}</div></div>
  <div class="dock">${B('lyrics',icon('lyrics',false,21)+'<strong class="cut" id="verse"></strong>'+icon('expand',false,16),'lyricCard','','Letra')}
@@ -1219,6 +1220,7 @@ function progress(){
  if($('#seek')&&!rangeHeld){
    const el=$('#seek');el.value=Math.round(ratio*1000);el.style.setProperty('--progress',ratio*100+'%');
    el.style.setProperty('--buffered',bufferedFraction()*100+'%');
+   if(duoOn())duoProgress(el);
    const label=time(state.ms/1000)+' '+tr('de','of')+' '+time(d/1000);
    if(el.getAttribute('aria-valuetext')!==label)el.setAttribute('aria-valuetext',label);
    const pos=$('#pos'),duration=$('#duration'),at=time(state.ms/1000),end=time(d/1000);
@@ -2931,6 +2933,7 @@ function setActive(v){
 document.addEventListener('visibilitychange',()=>setActive(!document.hidden));
 
 const commands={
+ duoMix,
  liquidMax:glassMax.toggle,
  selectUI,greenTab(key){greenFilter=key;draw(true)},
  flowAt(value){if(dialog==='flow'&&flowDraft?.tracks[+value])start(flowDraft.tracks,+value)},
@@ -3276,7 +3279,7 @@ document.addEventListener('input',e=>{
   el.style.setProperty('--progress',100*db.radius/44+'%');apply();
  }
  if(el.id==='seek'){
-  rangeHeld=true;el.style.setProperty('--progress',el.value/10+'%');
+  rangeHeld=true;el.style.setProperty('--progress',el.value/10+'%');if(duoOn())duoProgress(el);
   $('#pos').textContent=time((state.dur||current().duration*1000)*el.value/1000000);
  }
  if(el.id==='query'){

@@ -10,19 +10,25 @@ function readPack(p){
     !['classic','fine','bold'].includes(p.icons)||!['roomy','normal','tight'].includes(p.density)||
     !['ripple','turntable','green','round','frost','immersive','classic','vinyl','poster','disc','compact'].includes(p.player))return null;
  const {id,name,accent,version,sections,shortcuts,navigation,icons,density,player,format}=p;
- return {id,name,accent,version,sections,shortcuts,navigation,icons,density,player,format}
+ const layout=id==='menta-coral'&&p.layout==='duo'?'duo':undefined;
+ return {id,name,accent,version,sections,shortcuts,navigation,icons,density,player,format,layout}
 }
 let installedUI=[],shop={linked:false},shopList=[],shopTab='new',shopSelected='',shopBusy=false,shopError='',shopFilter='',presenceKey='';
 try{installedUI=JSON.parse(localStorage.getItem('nb-installed')||'[]').slice(0,60).map(readPack).filter(Boolean)}catch{}
 const activePack=()=>installedUI.find(p=>db.interfaceMode==='pack:'+p.id);
 function packNavigation(){return (activePack()?.navigation||Object.keys(nav)).map(k=>[k,nav[k]])}
 function packHome(parts){
+ if(duoOn())return duoHome(parts);
  const p=activePack(),sections=[...new Set([...p.sections,...shopSections])];
  const shortcuts=p.shortcuts.map(k=>B(k,icon(shopButtons[k][0],false,17)+esc(shopButtons[k][1]),'choice line')).join('');
  return parts.board+parts.warning+(shortcuts?'<div class="choices shopShort">'+shortcuts+'</div>':'')+parts.emptyHome+sections.map(k=>parts[k]).join('')
 }
+function packPreview(p,large=false){
+ if(p.id==='menta-coral')return '<span class="packDemo duoDemo" style="--duo-djs:'+esc(duoArt())+'">'+(large?icon('disc',false,36):'')+'</span>';
+ return '<span class="packDemo" style="--pack:'+p.accent+'">'+icon('grid',false,large?42:23)+'</span>'
+}
 function installedCards(){
- return installedUI.map(p=>B('applyPack','<span class="packDemo" style="--pack:'+p.accent+'">'+icon(p.player==='vinyl'?'disc':'music')+'</span><strong>'+esc(p.name)+'</strong><small>Descargada · v'+p.version+'</small>','layoutOption',p.id).replace('<button ','<button aria-pressed="'+(p===activePack())+'" ')).join('')
+ return installedUI.map(p=>B('applyPack',packPreview(p)+'<strong>'+esc(p.name)+'</strong><small>Descargada · v'+p.version+'</small>','layoutOption',p.id).replace('<button ','<button aria-pressed="'+(p===activePack())+'" ')).join('')
 }
 function presenceAction(){
  return shop.linked&&shop.rpc?action('storePresence','music','Mostrar música en Discord','',shop.presence?'Activado':'Desactivado'):''
@@ -36,14 +42,14 @@ function saveInstalled(list){
  try{localStorage.setItem('nb-installed',JSON.stringify(list));installedUI=list;return true}catch{toast('No hay espacio para guardar la interfaz.')}
 }
 function redrawPack(){
- dockLens.reset();barNode.replaceChildren();draw(true);if(!player.hidden)full()
+ dockLens.reset();barNode.replaceChildren();draw(true);if(!player.hidden)full();else syncSurface()
 }
 function shopRows(){
  const list=(shopTab==='installed'?installedUI:shopList).filter(p=>p.name.toLowerCase().includes(shopFilter.toLowerCase()));
  if(shopTab==='popular')list.sort((a,b)=>(+b.popularity||0)-(+a.popularity||0));
  return list.map(p=>{
   const local=installedUI.find(t=>t.id===p.id);
-  return B('storeDetail','<span class="packDemo" style="--pack:'+p.accent+'">'+icon('grid')+'</span>'+title(p.name,local?(local.version<p.version?'Actualizar':'Instalada'):'Versión '+p.version)+icon('arrow'),'action shopItem',p.id)
+  return B('storeDetail',packPreview(p)+title(p.name,local?(local.version<p.version?'Actualizar':'Instalada'):'Versión '+p.version)+icon('arrow'),'action shopItem',p.id)
  }).join('')||'<p class="sub">'+(shopFilter?'Sin resultados':shopTab==='installed'?'Todavía no has instalado interfaces.':'Aún no hay interfaces publicadas.')+'</p>'
 }
 function storeView(){
@@ -103,7 +109,7 @@ const shopActions={
   const p=shopList.find(x=>x.id===id),local=installedUI.find(x=>x.id===id);
   if(!p&&!local)return;
   shopSelected=id;
-  show('shopDetail',(p||local).name,'<div class="packDemo" style="--pack:'+(p||local).accent+'">'+icon('grid',false,42)+'</div>'+
+  show('shopDetail',(p||local).name,packPreview(p||local,true)+
    '<p>'+esc(String(p?.description||'').slice(0,320))+'</p>'+
    (p&&(!local||local.version<p.version)?primary('storeInstall','download',local?'Actualizar':'Instalar',id):'')+
    (local?action('applyPack','check','Aplicar',id)+action('removePack','trash','Desinstalar',id):''))

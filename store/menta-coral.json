@@ -1,0 +1,32 @@
+{
+  "id": "menta-coral",
+  "name": "Menta y Coral",
+  "version": 1,
+  "format": "nextui-1",
+  "accent": "#85e1cd",
+  "sections": [
+    "old",
+    "picks",
+    "discover",
+    "clips",
+    "shelves",
+    "more",
+    "genresGrid"
+  ],
+  "shortcuts": [
+    "explore",
+    "openWorld"
+  ],
+  "navigation": [
+    "home",
+    "search",
+    "library",
+    "user"
+  ],
+  "density": "normal",
+  "icons": "classic",
+  "player": "classic",
+  "layout": "duo",
+  "minCode": 44,
+  "description": "Menta y Coral en la cabina. Portadas de vinilo, barra de ondas, controles expresivos y una biblioteca ilustrada. Requiere Nextbox beta 31 o posterior."
+}
