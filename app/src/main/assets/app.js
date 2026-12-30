@@ -6,7 +6,7 @@ const send=(cmd,data={})=>window.Nyx?.send(cmd,JSON.stringify(data));
 const real=t=>t&&typeof t.id==='string'&&!t.id.startsWith('demo:');
 const videoKey=t=>t?.id?.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/)?.[1]||'';
 const videoCapable=t=>!!videoKey(t)&&t?.source==='YouTube';
-let appVersion='2.1.0-beta.31';
+let appVersion='2.1.0-beta.32';
 let db={interfaceMode:'glass',liquidMax:false,iconPack:'classic',skipStyle:'double',name:'',discovery:'new',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
 const profileStore=nextboxProfile(window.Nyx,localStorage,message=>setTimeout(()=>toast(message),0));
 profileStore.load(db);
@@ -67,7 +67,7 @@ function apply(){
  document.body.dataset.density=activePack()?.density||db.density||'normal';document.body.dataset.deck=db.deckMode||'panel';
  document.body.dataset.icons=activePack()?.icons||db.iconPack;player.dataset.skip=db.skipStyle;
  player.style.setProperty('--radius',db.radius+'px');player.style.setProperty('--accent',playerAccent());
- const water=glassMax.enabled();
+ const water=!duoOn()&&glassMax.enabled();
  document.body.classList.toggle('liquidMax',water);
  if(water)glassMax.optics();
  const root=document.documentElement.style;
@@ -629,7 +629,7 @@ function home(){
  const dj=B('dj',hibiImage()+stationHeading()+icon('play',true,17),'stationOffline');
  const warning=feedError&&featured.length&&!requests.size?B('refresh',icon('sync',false,16)+'Actualizar selección','cacheNotice'):'';
  if(greenUI())return greenHome({recent,allTracks,clips,discover,picks,shelves,more,warning,genresGrid,emptyHome});
- if(activePack())return packHome({board:featured.length?board+tabs:mast+board+dj,warning,old,emptyHome,discover,picks,clips,shelves,more,genresGrid});
+ if(activePack())return packHome({featured,recent,board:featured.length?board+tabs:mast+board+dj,warning,old,emptyHome,discover,picks,clips,shelves,more,genresGrid});
  if(db.homeStyle==='quick')return mast+dj+warning+old+(quick?section('Selección rápida','shelf','quick')+wall(quickTracks.slice(0,18)):'')+emptyHome+discover+clips+shelves+more+genresGrid;
  return (featured.length?board+tabs:mast+board+dj)+warning+old+emptyHome+discover+picks+clips+shelves+more+genresGrid;
 }

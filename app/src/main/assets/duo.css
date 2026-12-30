@@ -1,13 +1,13 @@
 /* Menta y Coral. Selectors stay local to the downloaded layout. */
-body.duo{--ink:#142036;--mint:#85e1cd;--coral:#ff9279;--cream:#fffcf4;--border:1.6px solid var(--ink);--shade:0 2px 0 var(--ink);--head:var(--duo-coral-zzz);--marker:var(--duo-mint-zzz)}
-body.duo.isPlaying{--head:var(--duo-coral);--marker:var(--duo-mint)}
+body.duo{--ink:#142036;--mint:#85e1cd;--coral:#ff9279;--cream:#fffcf4;--border:1.6px solid var(--ink);--shade:0 2px 0 var(--ink);--duo-djs:url(duo-dj.webp);--faces:url(duo-faces.webp);--expression:100%;--head:var(--faces) var(--expression) 0%/200% 200% no-repeat;--marker:var(--faces) var(--expression) 100%/200% 200% no-repeat}
+body.duo.isPlaying{--expression:0%}
 body.duo #main{background:var(--cream);color:var(--ink);--sub:#58616b;--base:var(--cream);--card:#f0ede6;--tint:#c6eee5;--accent:#05735f;--edge:inset 0 0 0 1px #15223620;color-scheme:light;padding-bottom:calc(156px + env(safe-area-inset-bottom))}
 .duo #main :is(header,h1,h2,strong,.row,.action,.prefTile,.pick,.field,input,.choice,.recentTile,.genre,.flowEntry,.playlistTool,.plBy){color:var(--ink)}
 .duo #main :is(h1,h2,.brand){letter-spacing:-.05em;font-weight:850}
 .duo #main :is(.sub,small,.duration,.section .moreSection){color:#505f6c}
 .duo #main :is(.row.current,.row.current strong,.active,.row .levels,.profileLinks svg,.plMain .icon){color:#046a5c}
 .duo #main :is(.choice,.field,.shortcut,.action,.prefTile,.flowEntry,.pick,.plActions,.plActions button){background:#f2efe8;box-shadow:none;border:1px solid #13213922}
-.duo #main .choice.active{background:var(--ink);color:var(--cream)}
+.duo #main .choice.active,.duo #main .choice.active span{background:var(--ink);color:var(--cream)!important}
 .duo #main .field{background:white;box-shadow:var(--shade);border:var(--border)}
 .duo #main input::placeholder{color:#52616d}
 .duo #main header{background:var(--cream);box-shadow:none;backdrop-filter:none}
@@ -17,7 +17,7 @@ body.duo #main{background:var(--cream);color:var(--ink);--sub:#58616b;--base:var
 .duo #main .duoHero,.duo #main .profile{isolation:isolate;position:relative;display:flex;align-items:center;overflow:hidden;background:radial-gradient(#15233520 .7px,transparent .95px) 0/5px 5px,linear-gradient(120deg,#cff8e7,#71d4bf);border:var(--border);border-radius:24px;box-shadow:0 3px var(--ink);height:clamp(172px,53vw,265px);padding:5%}
 .duoHero:after,.duo #main .profile:after{position:absolute;content:"";background:var(--duo-djs) right bottom/contain no-repeat;width:66%;height:96%;right:-2%;bottom:0;z-index:-1}
 .duoHero:before{content:"";position:absolute;z-index:-2;right:-8%;bottom:-35%;width:71%;aspect-ratio:1;border-radius:50%;background:repeating-linear-gradient(-12deg,#fff3cd 0 5%,#ffdfaa 5.1% 5.8%)}
-.duo #main .duoHero h1{font-size:clamp(36px,12vw,60px);font-weight:900;line-height:.91;letter-spacing:-.075em;margin:7px 0 13px}
+.duo #main .duoHero h1{font-size:clamp(34px,11.6vw,60px);font-weight:900;line-height:.91;letter-spacing:-.075em;margin:7px 0 13px}
 .duoHero b{font-size:10px;letter-spacing:1.4px}
 .duoGo,.duoQuick button{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700}
 .duo #main .duoGo{border-radius:40px;background:var(--ink);color:var(--cream);font-size:13px;padding:0 13px;height:36px}
@@ -25,8 +25,12 @@ body.duo #main{background:var(--cream);color:var(--ink);--sub:#58616b;--base:var
 .duo #main .duoQuick button{flex:1;min-width:0;border:var(--border);background:#ffd1c2;color:var(--ink);height:46px;box-shadow:var(--shade);border-radius:15px;font-size:clamp(12px,3.5vw,15px)}
 .duo #main .duoQuick button+button{background:#c9eff1}
 .duo #main .recentGrid{display:flex;overflow-x:auto;gap:12px;scroll-snap-type:x proximity;padding:0 0 3px;scrollbar-width:none}
-.duo #main .recentTile{display:block;flex:0 0 32%;min-width:0;height:auto;padding:0;text-align:left;background:none;box-shadow:none;border:0;border-radius:0;scroll-snap-align:start}
+.duo #main .recentTile{display:block;flex:0 0 clamp(94px,calc((100% - 24px)/3),170px);min-width:0;height:auto;padding:0;text-align:left;background:none;box-shadow:none;border:0;border-radius:0;scroll-snap-align:start}
 .duo #main .recentTile img{width:100%;height:auto;aspect-ratio:1;border-radius:15px;object-fit:cover;border:var(--border);margin-bottom:7px}
+.duo #main .duoPick img{width:46px;height:46px;border-radius:13px;border:var(--border)}
+.duo #main .duoPick .icon{color:var(--ink)}
+.duo #main .duoPick .icon.active{color:#d94e3e}
+.duo #main .shimmerList{opacity:.6;filter:invert(.85)}
 .duo #main .recentTile strong{font-size:14px;letter-spacing:-.025em}
 .duo #main :is(.recentTile,.action,.row) small{font-size:12px}
 .duo #main :is(.section h2,.moreSection){color:var(--ink);font-weight:850}
@@ -35,10 +39,13 @@ body.duo #main{background:var(--cream);color:var(--ink);--sub:#58616b;--base:var
 .duo #main :is(.libQuick .quick,.genre):nth-child(even){background:var(--mint)}
 .duo #main :is(.libQuick .quick,.genre):nth-child(4n+3){background:#cbc9f3}
 .duo #main :is(.libQuick .quick,.genre):nth-child(4n+4){background:#ffdd96}
+.duo #main .libQuick{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.duo #main .libQuick .quick{font-size:14px;color:var(--ink)}
+.duo #main .libQuick .quick svg{color:var(--ink)}
 .duo #main .libQuick .quick:nth-child(-n+2){display:flex;flex-direction:column;align-items:flex-start;justify-content:end;padding:13px;min-height:clamp(120px,35vw,180px)}
-.duo #main .libQuick .quick:nth-child(-n+2)>:not(span,small){display:none}
-.duo #main .libQuick .quick:nth-child(-n+2):before{content:"";background:var(--duo-mint) center/contain no-repeat;position:absolute;width:59%;height:67%;top:1%;right:-2%;transform:rotate(10deg)}
-.duo #main .libQuick .quick:nth-child(2):before{background-image:var(--duo-coral);transform:rotate(-8deg)}
+.duo #main .libQuick .quick:nth-child(-n+2)>:not(span,small),.duo #main .libQuick .quick:nth-child(-n+2) .mosaic{display:none}
+.duo #main .libQuick .quick:nth-child(-n+2):before{content:"";background:var(--faces) left bottom/200% 200% no-repeat;position:absolute;width:min(55%,96px);aspect-ratio:1;top:0;right:2%;transform:rotate(10deg)}
+.duo #main .libQuick .quick:nth-child(2):before{background-position:left top;transform:rotate(-8deg)}
 .duo #main .quick span{color:var(--ink);font-weight:750;text-shadow:none}
 .duo #main .genre span{color:var(--ink);text-shadow:none}
 .duo #main .profileHub{background:none;border:0;box-shadow:none;padding:0;color:var(--ink)}
@@ -55,7 +62,15 @@ body.duo #main{background:var(--cream);color:var(--ink);--sub:#58616b;--base:var
 .duo #main .plMain .plPlay{background:var(--mint);color:var(--ink);border:var(--border);box-shadow:var(--shade)}
 .duo #main .plActions button{color:var(--ink)}
 .duo #main .plMain :is(.sub,button){color:var(--ink)}
-.duo footer{background:linear-gradient(transparent 0,#fffcf4f5 35%,var(--cream) 65%);color:var(--ink)}
+body.duo footer{background:linear-gradient(transparent 0,#fffcf4f5 32%,var(--cream) 60%)!important;color:var(--ink);text-shadow:none}
+body.duo footer nav,body.duo footer #mini:not(:empty){backdrop-filter:none!important;text-shadow:none!important;border:0!important}
+body.duo footer nav{color:var(--ink)!important;background:none!important;box-shadow:none!important}
+body.duo footer nav .navitem{color:var(--ink)!important}
+body.duo footer nav .navitem svg{filter:none}
+body.duo footer nav:before,body.duo footer nav:after{content:none!important}
+body.duo footer #mini:not(:empty){background:var(--ink)!important;border-radius:20px!important;box-shadow:0 3px 7px #14203628!important;margin-bottom:5px!important}
+body.duo footer #mini .miniContent img{border-radius:12px}
+@media(min-width:900px) and (min-height:580px){body.duo footer{background:var(--cream)!important}body.duo footer nav .navitem{flex:none;flex-direction:column;height:70px}}
 .duo footer nav{background:transparent;border:0;box-shadow:none;backdrop-filter:none;height:59px;gap:3px;padding:6px 0}
 .duo footer nav .liquid{display:none}
 .duo footer nav .navitem{flex:1;color:var(--ink);flex-direction:row;gap:5px;height:41px}
@@ -66,14 +81,15 @@ body.duo #main{background:var(--cream);color:var(--ink);--sub:#58616b;--base:var
 .duo #mini small{color:#dae3ee}
 .duo #miniBar{background:linear-gradient(90deg,var(--mint),var(--coral))!important;height:3px}
 .duo #mini [data-do=toggle]>svg:not(.waitingCat),.duo #player[data-style=classic] .transport .playBtn>svg:not(.waitingCat){display:none}
-.duo #mini [data-do=toggle]:not(:has(.waitingCat)){background:var(--head) center/contain no-repeat}
+.duo #mini [data-do=toggle]:not(:has(.waitingCat)){background:var(--head)}
 .duo #sheet[data-view=queue] .row.current strong{color:var(--mint)}
 .duoDemo{background:var(--duo-djs) right 6% center/auto 100% no-repeat,#86dfce!important;color:#142036!important;justify-content:start!important;padding-left:7%}
 @media(max-width:365px){.duoQuick button svg:last-child{display:none}.duo #main .duoGo{padding:0 9px}.duo footer nav .navitem.active{flex:2.2}}
 
+body.duo #player[data-style=classic]:before{display:none}
 body.duo #player[data-style=classic]{--sub:#455463;--accent:#cb4b39;color:var(--ink);background:var(--cream)}
 .duo #player[data-style=classic] .ambient{display:none}
-.duo #player[data-style=classic] .transport .playBtn{height:clamp(62px,min(22vw,10vh),96px)!important;aspect-ratio:1;width:auto!important;border:2px solid var(--ink)!important;border-radius:50%!important;color:var(--ink);box-shadow:0 3px var(--ink)!important;background:var(--head) center 60%/100% 100% no-repeat var(--mint)!important}
+.duo #player[data-style=classic] .transport .playBtn{height:clamp(62px,min(22vw,10vh),96px)!important;aspect-ratio:1;width:auto!important;border:2px solid var(--ink)!important;border-radius:50%!important;color:var(--ink);box-shadow:0 3px var(--ink)!important;background:var(--head) var(--mint)!important}
 .duo.isPlaying #player[data-style=classic] .transport .playBtn{background-color:var(--coral)!important}
 .duo #player[data-style=classic] .transport .playBtn:has(.waitingCat){background-image:none!important}
 .duo #player[data-style=classic] .transport :is([data-do=prev],[data-do=next]){background:white;border:var(--border);box-shadow:var(--shade);border-radius:50%;width:min(14vw,6.6vh);height:min(14vw,6.6vh);color:var(--ink)}
@@ -83,14 +99,16 @@ body.duo #player[data-style=classic]{--sub:#455463;--accent:#cb4b39;color:var(--
 .duo #player[data-style=classic] .trackBar .icon.active{color:#e45643}
 .duo #player[data-style=classic] .top :is(.icon,.avSwitch),.duo #player[data-style=classic] .dock :is(.icon,.lyricCard){border:1.4px solid #16223765;background:var(--cream);box-shadow:none}
 .duo #player[data-style=classic] .avSwitch button.selected,.duo #player[data-style=classic] .dock [data-do=eq]{background:#b9f4e2}
+.duo #player[data-style=classic] .dock :is(.lyricCard,.icon),.duo #player[data-style=classic] .avSwitch{color:var(--ink);background:var(--cream)!important;box-shadow:none!important}
+.duo #player[data-style=classic] .dock .icon[data-do=eq]{background:#b9f4e2!important}
 .duo #player[data-style=classic] .dock .lyricCard:after{color:var(--ink)}
-.duo #player[data-style=classic] .nextPreview{border-radius:16px;color:var(--cream);background:var(--ink)}
+.duo #player[data-style=classic] .nextPreview{border-radius:16px;color:var(--cream);background:var(--ink)!important;box-shadow:none!important}
 .duo #player[data-style=classic] .nextPreview small{color:var(--mint)}
 .duo #player[data-style=classic] .timeline{position:relative}
 .duo #player[data-style=classic] #barSeek{display:none!important}
 .duo #player[data-style=classic] #seek{appearance:none;height:49px;position:relative;z-index:2;background:transparent;overflow:visible;margin:0;width:100%}
 .duo #player[data-style=classic] #seek::-webkit-slider-runnable-track{height:48px;box-shadow:none;background:none;-webkit-mask:none;animation:none;overflow:visible}
-.duo #player[data-style=classic] #seek::-webkit-slider-thumb{appearance:none;width:48px;height:48px;border-radius:0;box-shadow:none;margin:0;background:var(--marker) center/contain no-repeat;filter:drop-shadow(0 1px 1px #101b2755);transition:transform .12s}
+.duo #player[data-style=classic] #seek::-webkit-slider-thumb{appearance:none;width:48px;height:48px;border-radius:0;box-shadow:none;margin:0;background:var(--marker);filter:drop-shadow(0 1px 1px #101b2755);transition:transform .12s}
 .duo #player[data-style=classic] #seek:active::-webkit-slider-thumb{transform:translateY(-2px) scale(1.12)}
 .duoWave{position:absolute;top:0;left:22px;right:22px;height:49px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 .duoWave i{width:1%;background:#d5d5ce;border-radius:5px}
@@ -101,11 +119,11 @@ body.duo #player[data-style=classic]{--sub:#455463;--accent:#cb4b39;color:var(--
  .duo #player[data-style=classic] #cover.classic{width:min(58vw,26vh);aspect-ratio:1;overflow:visible;isolation:isolate;border-radius:10px;margin:clamp(18px,4vh,52px) auto clamp(28px,5.4vh,64px);left:-11%;rotate:-7deg;box-shadow:0 9px 14px #11232f45}
  .duo #player #cover.classic img{border-radius:9px;box-shadow:0 0 0 1.6px var(--ink)}
  .duo #player #cover.classic:after{content:"";position:absolute;top:-4%;left:25%;width:32%;height:10%;rotate:-9deg;background:repeating-linear-gradient(120deg,#ffd7b099 0 3px,transparent 3px 8px),#ff9c7eec;pointer-events:none}
- .duo #player[data-style=classic] .playerInfo{border-radius:30px 30px 0 0;border-top:2px solid var(--ink);background:var(--cream);flex:auto;min-height:228px;padding:10px 6%;gap:6px;justify-content:space-evenly}
+ body.duo #player[data-style=classic] .playerInfo{max-height:none;border-radius:30px 30px 0 0;border-top:2px solid var(--ink);background:var(--cream);flex:auto;min-height:228px;padding:10px 6%;gap:6px;justify-content:space-evenly}
  .duo #player[data-style=classic] :is(.dock,.deckPeek){background:var(--cream);margin:0}
  .duo #player[data-style=classic] .dock{height:57px;padding:4px 5% 9px;gap:7px}
  .duo #player[data-style=classic] .dock :is(.icon,.lyricCard){height:40px}
  .duo #player[data-style=classic] .trackTitle{font-size:clamp(21px,6.8vw,31px);letter-spacing:-.05em;font-weight:850}
 }
-@media(orientation:portrait) and (max-height:760px){.duo #player[data-style=classic] #cover.classic{width:min(48vw,22vh);margin-block:17px 24px}.duo #player[data-style=classic] .playerInfo{padding-block:5px}}
+@media(orientation:portrait) and (max-height:760px){.duo #player[data-style=classic] #cover.classic{width:min(48vw,22vh);margin-block:17px 24px}body.duo #player[data-style=classic] .playerInfo{padding-block:5px}}
 @media(orientation:landscape){.duo #player #cover.classic:before{display:none}}

@@ -1566,17 +1566,35 @@ const assert = require('node:assert/strict');
     await click('storeInstall','menta-coral');
     await call('store',{type:'pack',id:'menta-coral',pack:duoPack});
     await click('applyPack','menta-coral');
-    await value(()=>{close();navigate('home')});
+    await value(()=>{
+      close();db.liquidMax=true;db.lightMode=false;db.highContrast=false;
+      feed={home:[{items:feed.home[0].items.filter(t=>t.kind==='song'&&!t.clip).slice(0,6)}]};
+      navigate('home')
+    });
     assert.equal(await page.locator('body.duo main .duoHero').count(),1);
+    assert.equal(await page.locator('.duoPick').count(),6);
+    assert.ok(await value(()=>db.liquidMax&&!document.body.classList.contains('liquidMax')));
+    assert.ok(await value(async()=>{
+      const images=await Promise.all(['duo-dj.webp','duo-faces.webp'].map(async file=>{
+        const img=new Image();img.src=file;await img.decode();return img;
+      }));
+      return images.every(img=>img.naturalWidth>=480&&img.naturalWidth===img.naturalHeight)&&
+        getComputedStyle(document.querySelector('.duoHero'),'::after').backgroundImage.includes('duo-dj.webp')
+    }));
     await call('state',{...base,queue:sample,video:false,exploring:false});
     await value(()=>full());
     assert.equal(await page.locator('.duoWave i').count(),76);
-    const awake=await value(()=>getComputedStyle(document.body).getPropertyValue('--head'));
+    const face=()=>value(()=>getComputedStyle(document.querySelector('#player .transport .playBtn')).background);
+    const awake=await face();
+    assert.ok(awake.includes('duo-faces.webp'));
+    assert.ok(await value(()=>document.querySelectorAll('.duoWave .heard').length===19));
     await call('state',{...base,queue:sample,play:false,playing:false,video:false,exploring:false});
-    assert.ok(awake.includes('svg')&&awake!==await value(()=>getComputedStyle(document.body).getPropertyValue('--head')));
+    const asleep=await face();
+    assert.ok(asleep.includes('duo-faces.webp')&&awake!==asleep);
     await value(()=>{hidePlayer(true);navigate('library');commands.removePack('menta-coral');receive('store',{linked:false});close()});
     assert.ok(await value(()=>!document.body.classList.contains('duo')&&!activePack()));
-    console.log('OKTEST beta 31 · protected install, duo dashboard, vinyl, seek and pause, revert');
+    assert.ok(await value(()=>db.liquidMax&&document.body.classList.contains('liquidMax')));
+    console.log('OKTEST beta 32 · protected install, decoded art, featured songs, wave, pause, restore glass');
     console.log('OKTEST beta 30 · locked shop, Discord return, empty catalog, install, apply, uninstall, safe actions, expanded home');
     console.log('OKTEST beta 27 · selected downloads, batch removal, privacy, failed writes, sharing, saved playlists, long queues');
     assert.deepEqual(errors,[]);
