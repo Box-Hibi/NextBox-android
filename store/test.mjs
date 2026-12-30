@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
-import {handler,locked,verifyStorage,seedDuo} from './server.mjs';
+import {handler,locked,verifyStorage,seedDuo,discordGate} from './server.mjs';
 test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, catálogo, caducidad y revocación',async t=>{
  const records=new Map();
  const storage={get:k=>records.get(k),put:(k,v)=>records.set(k,v),remove:k=>records.delete(k)};
@@ -101,4 +101,16 @@ test('Discord: dos intentos no se pisan, se identifica el rechazo sin filtrar se
  const html=await (await call(path,both)).text();
  assert.match(html,/token · config/);assert.doesNotMatch(html,/private-value|sensitive|nextbox:\/\//);
  assert.match(await (await call('/oauth/discord?error=access_denied&state='+a.state,both)).text(),/Permiso cancelado/);
+});
+
+test('Discord: respeta la espera indicada y evita bucles en los reintentos',async()=>{
+ let now=0,calls=0;
+ const responses=[Response.json({retry_after:1.5},{status:429,headers:{'Retry-After':'2'}}),Response.json({ok:true}),Response.json({retry_after:130},{status:429}),Response.json({ok:true})];
+ const gate=discordGate(async()=>responses[calls++],()=>now,async ms=>{now+=ms});
+ assert.equal((await gate.ask('token',{})).status,200);
+ assert.equal(calls,2);assert.ok(now>=2000);
+ assert.equal(await gate.ask('token',{}),null);
+ assert.equal(await gate.ask('token',{}),null);
+ assert.equal(calls,3);assert.ok(gate.remaining()>=130);
+ now+=131000;assert.equal((await gate.ask('token',{})).status,200)
 });

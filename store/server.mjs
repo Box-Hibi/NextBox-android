@@ -20,10 +20,35 @@ const tokenURL='https://discord.com/api/oauth2/token';
 function clientHeaders(client,secret){
  return {Authorization:'Basic '+Buffer.from(client+':'+secret).toString('base64'),'Content-Type':'application/x-www-form-urlencoded','User-Agent':'NextboxStore/2.1 (+https://github.com/Box-Hibi/NyxBox)'};
 }
-function returnPage(res,status,ticket,reason='provider',stage='callback'){
+// A returned 429 is safe to defer. Never repeat an ambiguous timeout.
+export function discordGate(request,clock=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+ let until=0;
+ const remaining=()=>Math.max(0,Math.ceil((until-clock())/1000));
+ async function ask(url,options){
+  for(let attempt=0;attempt<2;attempt++){
+   if(remaining())return null;
+   const result=await request(url,{...options,signal:AbortSignal.timeout(15000)});
+   if(result.status!==429)return result;
+   const h=result.headers.get('retry-after')?.trim();
+   const body=await result.json().catch(()=>null);
+   const header=h&&!Number.isFinite(Number(h))?(Date.parse(h)-clock())/1000:Number(h);
+   const seconds=[header,Number(body?.retry_after)].filter(n=>Number.isFinite(n)&&n>0);
+   const ms=seconds.length?Math.max(1000,Math.ceil(Math.max(...seconds)*1000)+250):60000;
+   const wait=Number.isSafeInteger(ms)?ms:60000;
+   until=Math.max(until,clock()+wait);
+   console.warn('nextbox.discord backoff',remaining());
+   if(attempt||wait>12000)return null;
+   await sleep(wait)
+  }
+  return null
+ }
+ return {ask,remaining}
+}
+function returnPage(res,status,ticket,reason='provider',stage='callback',seconds=0){
  const nonce=random();
  const url=ticket?'nextbox://store/complete?ticket='+ticket:'';
- const [heading,caption]=ticket?['Vuelve a Nextbox','Si la tienda no se abre automáticamente, pulsa el botón para terminar de vincular Discord.']:issues[reason]||issues.provider;
+ const [heading,copy]=ticket?['Vuelve a Nextbox','Si la tienda no se abre automáticamente, pulsa el botón para terminar de vincular Discord.']:issues[reason]||issues.provider;
+ const caption=reason==='limited'&&seconds>0?'Discord limitó las solicitudes. Espera '+(seconds>=120?Math.ceil(seconds/60)+' minutos':seconds+' segundos')+' antes de volver a vincular desde Nextbox.':copy;
  const action=ticket?'<a href="'+url+'">Abrir Nextbox</a><script nonce="'+nonce+'">location.replace("'+url+'")</script>':'<small>NB · '+stage+' · '+reason+'</small>';
  res.writeHead(status,{
   'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',
@@ -39,6 +64,7 @@ function returnPage(res,status,ticket,reason='provider',stage='callback'){
 }
 export function handler({origin,client,secret,storage,request=fetch}){
  const pending=new Map(),tickets=new Map();
+ const gate=discordGate(request);
  const sweep=()=>{for(const map of [pending,tickets])for(const [k,v] of map)if(v.until<Date.now())map.delete(k)};
  const callback=origin+'/oauth/discord';
  return async(req,res)=>{
@@ -48,7 +74,7 @@ export function handler({origin,client,secret,storage,request=fetch}){
    if(browser&&status>=400){
     const reason=Object.hasOwn(issues,body.error)?body.error:'provider';
     console.warn('nextbox.oauth',stage,reason,status);
-    return returnPage(res,status,null,reason,stage)
+    return returnPage(res,status,null,reason,stage,gate.remaining())
    }
    res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',...headers});
    res.end(JSON.stringify(body));
@@ -61,6 +87,10 @@ export function handler({origin,client,secret,storage,request=fetch}){
     sweep();
     const proof=q.get('proof');
     if(!valid(proof)||pending.size>=2000)return reply(400,{});
+    if(gate.remaining()){
+     res.setHeader('Retry-After',String(gate.remaining()));
+     return returnPage(res,429,null,'limited','wait',gate.remaining())
+    }
     const state=random(),cookie=random();
     pending.set(state,{proof,cookie,until:Date.now()+300000});
     const params=new URLSearchParams({client_id:client,scope:'identify',response_type:'code',redirect_uri:callback,state,prompt:'consent'});
@@ -77,18 +107,20 @@ export function handler({origin,client,secret,storage,request=fetch}){
     if(q.get('error')==='access_denied')return reply(400,{error:'cancel'});
     if(!q.get('code'))return reply(400,{error:'code'});
     stage='token';
-    const auth=await request(tokenURL,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+    const auth=await gate.ask(tokenURL,{method:'POST',redirect:'error',
      headers:clientHeaders(client,secret),body:new URLSearchParams({grant_type:'authorization_code',code:q.get('code'),redirect_uri:callback})});
+    if(!auth)return reply(429,{error:'limited'});
     if(!auth.ok){
      const reason=(await auth.json().catch(()=>({})))?.error;
      console.warn('nextbox.exchange',auth.status);
-     return reply(403,{error:auth.status===429?'limited':reason==='invalid_client'||auth.status===401?'config':reason==='invalid_grant'?'code':'provider'})
+     return reply(403,{error:reason==='invalid_client'||auth.status===401?'config':reason==='invalid_grant'?'code':'provider'})
     }
     const access=(await auth.json())?.access_token;
     if(!access||typeof access!=='string')return reply(403,{error:'provider'});
     stage='profile';
-    const user=await request(discord+'/users/@me',{redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+access,'User-Agent':'NextboxStore/2.1 (+https://github.com/Box-Hibi/NyxBox)'}});
-    if(!user.ok)return reply(403,{error:user.status===429?'limited':'provider'});
+    const user=await gate.ask(discord+'/users/@me',{redirect:'error',headers:{Authorization:'Bearer '+access,'User-Agent':'NextboxStore/2.1 (+https://github.com/Box-Hibi/NyxBox)'}});
+    if(!user)return reply(429,{error:'limited'});
+    if(!user.ok)return reply(403,{error:'provider'});
     const {id,username}=await user.json();
     if(!/^\d{15,22}$/.test(id)||!username)return reply(403,{error:'provider'});
     const ticket=random();tickets.set(ticket,{proof:entry.proof,user:{id,username},until:Date.now()+90000});
@@ -154,24 +186,6 @@ export async function seedDuo(storage){
  console.info('nextbox.catalog',listed?'listed':'existing-index',id,version);
  return listed
 }
-// Validate the app credentials only on first publication. Never look up the
-// owner, store the test token or log response bodies.
-async function checkDiscord(client,secret){
- const headers=clientHeaders(client,secret);
- const post=(url,form)=>fetch(url,{method:'POST',redirect:'error',headers,signal:AbortSignal.timeout(9000),body:new URLSearchParams(form)});
- try{
-  const result=await post(tokenURL,{grant_type:'client_credentials',scope:'identify'});
-  if(!result.ok){
-   const error=(await result.json().catch(()=>({})))?.error;
-   console.warn('nextbox.discord preflight',result.status,error==='invalid_client'?'invalid_client':'provider');
-   return
-  }
-  const token=(await result.json()).access_token;
-  if(!token)return;
-  const revoked=await post(tokenURL+'/revoke',{token,token_type_hint:'access_token'});
-  console.info('nextbox.discord preflight accepted, revoke',revoked.status)
- }catch{console.warn('nextbox.discord preflight unavailable')}
-}
 async function start(){
  if(!process.env.DISCORD_CLIENT_ID&&!process.env.DISCORD_CLIENT_SECRET&&!process.env.R2_KEY&&!process.env.R2_SECRET){
   createServer(locked).listen(Number(process.env.PORT||10000));return
@@ -197,9 +211,7 @@ async function start(){
   remove:Key=>r2.send(new DeleteObjectCommand({Bucket,Key}))
  };
  try{await verifyStorage(storage)}catch{throw Error('Store private storage unavailable')}
- const firstInstall=!(await storage.get('packages/menta-coral/1.nextui'));
  await seedDuo(storage);
- if(firstInstall)await checkDiscord(client,secret);
  createServer(handler({origin,client,secret,storage})).listen(Number(process.env.PORT||10000));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await start();
