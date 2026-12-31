@@ -6,7 +6,7 @@ const send=(cmd,data={})=>window.Nyx?.send(cmd,JSON.stringify(data));
 const real=t=>t&&typeof t.id==='string'&&!t.id.startsWith('demo:');
 const videoKey=t=>t?.id?.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/)?.[1]||'';
 const videoCapable=t=>!!videoKey(t)&&t?.source==='YouTube';
-let appVersion='2.1.0-beta.32';
+let appVersion='2.1.0-beta.33';
 let db={interfaceMode:'glass',liquidMax:false,iconPack:'classic',skipStyle:'double',name:'',discovery:'new',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
 const profileStore=nextboxProfile(window.Nyx,localStorage,message=>setTimeout(()=>toast(message),0));
 profileStore.load(db);
@@ -59,6 +59,7 @@ function animate(el,frames,ms=340,delay=0){
  return el.animate(frames,{duration:ms*db.tempo,delay,easing:'cubic-bezier(.18,.78,.19,1)',fill:'backwards'});
 }
 function apply(){
+ if(connected)surfaceTheme();
  duoInit();
  document.body.classList.toggle('green',greenUI());
  document.body.classList.toggle('amoled',!!db.amoled);document.body.classList.toggle('highContrast',!!db.highContrast);
@@ -203,8 +204,8 @@ function rows(items,emptyText='Todavía no hay canciones aquí.'){
  visibleTracks=items;
  return items.length?items.slice(0,take).map((t,i)=>row(t,i)).join('')+(items.length>take?B('more','Mostrar más','choice'):''):empty('music',emptyText);
 }
-const trimmedName=()=>db.name.trim()||'Oyente';
-const avatar=()=>profilePic(db.photo)?artwork({cover:db.photo},false,'monogram'):`<span class="monogram tint${+db.avatar||0}">${esc(trimmedName().charAt(0).toUpperCase())}</span>`;
+const trimmedName=()=>shop.linked?(shop.displayName||shop.username||'Discord'):(db.name.trim()||'Oyente');
+const avatar=()=>shop.linked&&/^https:\/\/cdn\.discordapp\.com\/avatars\/\d{15,22}\/(a_)?[0-9a-f]{32}\.png\?size=256$/.test(shop.avatarUrl)?artwork({cover:shop.avatarUrl},false,'monogram'):!shop.linked&&profilePic(db.photo)?artwork({cover:db.photo},false,'monogram'):`<span class="monogram tint${+db.avatar||0}">${esc(trimmedName().charAt(0).toUpperCase())}</span>`;
 const supplemental=new Map();
 let feed={},requests=new Map(),feedSerial=120000,opening='',feedAttempted=false,feedError=false;
 try{
@@ -809,13 +810,12 @@ function detail(p){
 function user(){
  const top=popular(),mins=Math.floor(top.reduce((a,t)=>a+t.seconds,0)/60);
  const tile=(cmd,k,label,arg='')=>B(cmd,icon(k,false,24)+'<span>'+esc(ui(label))+'</span>','prefTile',arg);
- return '<div class="profileHub"><div class="profile"><button class="avatar" data-do="avatar" aria-label="Cambiar foto">'+avatar()+'</button>'+title(trimmedName(),tr('Mi cuenta','My account'))+I('rename','edit','Editar nombre')+'</div>'+
+ return '<div class="profileHub">'+profileIdentity()+
  '<div class="profileNumbers">'+[[mins,tr('Minutos','Minutes')],[top.length,ui('Canciones')],[db.likes.length,tr('Favoritas','Favorites')]].map(([v,k])=>'<div><b>'+v+'</b><small>'+k+'</small></div>').join('')+'</div>'+
  '<div class="profileLinks">'+B('replay',icon('disc',false,18)+'Replay','shortcut')+B('stats',icon('bars',false,18)+tr('Estadísticas','Statistics'),'shortcut')+'</div></div>'+
- '<div class="profileActions">'+B('flowPanel',icon('flow',false,26)+title('Nextbox Flow',tr('Elige tu mezcla','Choose your mix'))+icon('arrow',false,18),'flowEntry','personal')+
+ '<div class="profileActions">'+profileSocial()+B('flowPanel',icon('flow',false,26)+title('Nextbox Flow',tr('Elige tu mezcla','Choose your mix'))+icon('arrow',false,18),'flowEntry','personal')+
  '<div class="prefGrid">'+tile('eq','eq','Hibi Audio')+tile('looks','custom','Apariencia')+tile('playback','headphones','Reproducción')+tile('data','library',tr('Almacenamiento','Storage'))+tile('djSetup','disc','DJ Hibi')+tile('tasteSettings','headphones','Recomendaciones')+'</div></div>'+
  '<div class="profileGroups">'+section(tr('Ajustes','Settings'))+
- action('storeOpen','grid','Nextbox Store','',tr('Interfaces y Discord','Interfaces and Discord'))+
  action('pcOpen','custom','Nextbox Connect','',tr('Controlar la música de tu PC','Control music on your PC'))+
  action('settingsGroup','music',tr('Música y catálogo','Music and catalog'),'music',tr('Artistas, búsqueda y región','Artists, search and region'))+
  action('settingsGroup','tune',tr('Aplicación','App'),'app',tr('Temas, idiomas y controles','Themes, languages and controls'))+
@@ -911,7 +911,7 @@ function legalFile(doc){
 }
 function welcome(){
  $('footer').hidden=true;
- main.innerHTML=`<div class="splash"><div class="line brand">${logo}Nextbox</div><div class="welcomeNote">${icon('headphones',false,90)}</div><h1>¿Cómo te<br>llamamos?</h1><p>Puedes cambiar tu nombre en Perfil.</p><label class="field nameInput"><input id="nick" maxlength="28" placeholder="Tu nombre (opcional)" enterkeyhint="done"></label>${primary('begin','arrow','Entrar a Nextbox')}${B('legalCenter','Privacidad y condiciones','legalLink')}</div>`;
+ main.innerHTML=`<div class="splash"><div class="line brand">${logo}Nextbox</div><div class="welcomeNote">${icon('headphones',false,90)}</div><h1>¿Cómo te<br>llamamos?</h1><p>Puedes cambiar tu nombre en Perfil.</p><label class="field nameInput"><input id="nick" maxlength="28" placeholder="Tu nombre (opcional)" enterkeyhint="done"></label>${primary('begin','arrow','Continuar sin cuenta')+(shop.linked?B('useDiscord','Continuar como '+esc(trimmedName()),'primary shopDiscord'):discordButton())}${B('legalCenter','Privacidad y condiciones','legalLink')}</div>`;
 }
 const nav={home:'Inicio',search:'Buscar',library:'Biblioteca',user:'Perfil'};
 function paintMain(html,reset){
@@ -1031,6 +1031,7 @@ function goBack(){
 
  if(['pcSearch','pcQueue'].includes(dialog)){pcPanel();return true}
  if(dialog==='shopDetail'){storeView();return true}
+ if(dialog==='overlay'){looks('app');return true}
  if(dialog==='betaNotes'){readInbox();return true}
  if(dialog==='inbox'&&inboxFilter==='prefs'){commands.inboxTab('all');return true}
  if(dialog==='largeDownloads'||dialog==='checkPartials'){dataView();return true}
@@ -1634,7 +1635,7 @@ function show(key,name,html){
  if(key!=='queue')queueWindow=null;
  dialog=key;sheet.dataset.view=key;shade.hidden=false; sheet.classList.remove('quiet');clearTimeout(quietTimer);
  const handle=()=>B('close','<span></span>','sheetHandle','',tr('Cerrar','Close'));
- const heading=key==='queue'?'<header>'+handle()+'<h2>'+esc(name)+'</h2></header>':
+ const heading=key==='store'||key==='shopDetail'?'':key==='queue'?'<header>'+handle()+'<h2>'+esc(name)+'</h2></header>':
   key==='inbox'?handle()+'<header><h2 class="grow">'+esc(name)+'</h2>'+I('inboxTab','tune',tr('Preferencias','Preferences'),'prefs',inboxFilter==='prefs')+'</header>':
   key==='lyrics'?handle():(key==='arrange'?'':handle())+`<header><h2 class="grow cut">${esc(name)}</h2></header>`;
  sheet.innerHTML=heading+html;
@@ -1919,7 +1920,7 @@ function looks(area){
  let content;
  if(lookArea==='app'){
   const packs=[['classic','Original'],['fine',tr('Fino','Light')],['bold',tr('Marcado','Bold')]];
-  content=glassMax.option()+interfacePicker()+'<div class="editBody">'+section(tr('Iconos de la app','App icons'))+
+  content=glassMax.option()+overlayOptions()+interfacePicker()+'<div class="editBody">'+section(tr('Iconos de la app','App icons'))+
    '<div class="iconPacks">'+packs.map(([id,name])=>B('iconPack','<span>'+['home','search','library'].map(key=>icon(key,false,20,id)).join('')+'</span>'+name,'palettePack'+(db.iconPack===id?' selected':''),id)).join('')+'</div>'+
    (greenUI()?'':modes('homeStyle'))+section(tr('Espaciado','Spacing'))+chips('density',{tight:'Compacto',normal:'Normal',roomy:'Amplio'},db.density||'normal')+
    section('Inicio')+setting('hideAlbums','Ocultar colecciones')+setting('hideClips','Ocultar vídeos')+'</div>'
@@ -2980,7 +2981,7 @@ const commands={
  erasePartials(){if(dialog==='checkPartials'){send('discardPartials');dataView()}},
  legalCenter,policy,rightsReview,draftReview,services(){services();send('availability')},appSettings(){send('appSettings')},gpl(){legalFile('gpl')},
  readNotice(){db.noticeRead=legalRevision;db.noticeTime=Date.now();if(save())legalCenter()},
- ...socialActions,...shareActions,...pcActions,...releaseActions,...shopActions,
+ ...socialActions,...shareActions,...pcActions,...releaseActions,...shopActions,...overlayActions,
  ...pulseActions,
  market(){show('market',tr('Región de Inicio','Home region'),'<p class="sub">'+tr('Ajusta las tendencias y sugerencias de Inicio. La disponibilidad depende del catálogo.','Choose the region for Home recommendations. Availability varies.')+'</p><div class="choices">'+Object.entries(markets).map(([id,label])=>choice('selectMarket',label,id,(db.market||'EC')===id)).join('')+'</div>')},
  selectMarket(id){if(!Object.prototype.hasOwnProperty.call(markets,id))return;db.market=id;save();requests.clear();supplemental.clear();feed={};artistFeed=0;localStorage.removeItem('nyx-feed-v1');close();draw();getFeed(true);freshArtists()},
@@ -3342,6 +3343,7 @@ document.addEventListener('touchend',e=>{
  settle(el);if(el!==player)settle(player);
 },{passive:true});
 function receive(name,v){
+ if(name==='overlays'){overlayEvent(v);return}
  if(name==='store'){storeEvent(v);return}
  if(name==='shortLinks'){shortLinks=v===true;return}
  if(name==='pc'){pcEvent(v);return}
@@ -3435,7 +3437,7 @@ function receive(name,v){
  if(['search','collection','station'].includes(name))polish(v.data?.tracks||v.data);
  if(name==='inset'){document.documentElement.style.setProperty('--safe',v+'px');return}
  if(name==='ready'){
-  connected=true;
+  connected=true;lastSurfaceColor='';surfaceTheme();
   if(!profileStore.readable())return toast(tr('No se pudo leer el perfil. Vuelve a abrir Nextbox.','Profile unavailable. Reopen Nextbox.'));
   if(db.pendingErase)send('clearStats',{operation:db.pendingErase});
   send('privateListening',{enabled:!!db.privateMode});syncVoiceIndex();getFeed();if(db.started)freshArtists();return}

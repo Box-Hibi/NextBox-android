@@ -8,3 +8,71 @@
 .shopItem .packDemo{height:60px;width:65px;margin:0}
 .shopShort{margin-block:12px}
 .layoutOption strong{overflow-wrap:anywhere}
+
+/* Account and marketplace */
+.discordHero,.accountArea{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+.discordHero{padding:18px 8px 24px;background:radial-gradient(ellipse at 50% 18%,#7572fa42,transparent 68%);border-radius:32px}
+.discordHero>strong{font-size:26px;max-width:100%;overflow-wrap:anywhere;text-align:center;letter-spacing:-.8px}
+.discordHero>small,.shopDiscord,.shopGet,.shopPoster b,.surfaceToggle,.surfaceRow{display:flex;align-items:center;justify-content:center;gap:8px}
+.discordHero>small{color:#a5a4ff;font-weight:600}
+.accountPic,.shopAvatar{position:relative;width:92px;height:92px;flex:none;border-radius:50%;box-shadow:0 0 0 2px #888afe;padding:3px}
+:is(.accountPic,.shopAvatar) .monogram{display:grid;place-items:center;object-fit:cover;width:100%;height:100%;border-radius:50%;font-size:32px}
+.accountPic i{position:absolute;bottom:0;right:0;padding:6px;background:#5865f2;color:white;display:flex;border-radius:50%;box-shadow:0 0 0 3px #101014}
+.shopAvatar{width:34px;height:34px;padding:1px}.shopAvatar .monogram{font-size:16px}
+.accountArea{margin:10px 0 16px;align-items:stretch}
+.accountArea>small,.presencePane small,.shopItem small,.soloPack p{color:var(--sub);line-height:1.45}
+.splash .shopDiscord,.accountArea .shopDiscord{background:#5865f2;color:white;border-radius:20px;min-height:49px;width:100%}
+.presencePane,.storeLink{padding:14px;border-radius:22px;background:linear-gradient(115deg,#8889fa20,#8889fa09);border:1px solid #8889fa2a}
+.presencePane .setting{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;font-weight:600;gap:12px}
+#presenceView{margin-top:9px}#presenceView .line{margin-top:9px}#presenceView img,.shopPlaying img{width:44px;height:44px;border-radius:13px;object-fit:cover}
+#presenceView progress{width:100%;height:5px;accent-color:#918fff}
+.storeLink{background:linear-gradient(100deg,#54e5c01c,#54e5c004);border-color:#54e5c024;width:100%;text-align:left}
+.shopLogo{background:#43e8bd20;color:#69e8c8;display:grid;place-items:center;border-radius:15px;height:42px;width:42px;flex:none}
+#sheet:is([data-view=store],[data-view=shopDetail]){--mint:#7df1ce;width:min(100%,640px);height:100%;max-height:100%;border:0;border-radius:0;background:radial-gradient(ellipse at 100% 0,#14322c,transparent 36%),#0a0c0e!important;color:white;--sub:#aab6b5;--accent:var(--mint);padding:12px clamp(15px,4vw,24px) 15px;display:flex;flex-direction:column;gap:0;overflow-x:hidden}
+#sheet:is([data-view=store],[data-view=shopDetail])>*{flex-shrink:0}
+.shopTop{min-height:52px;gap:6px;margin-left:-8px}
+#sheet .shopTop h2{font-size:clamp(18px,5vw,24px);letter-spacing:-.7px;margin:0}
+#sheet[data-view=store] .field{background:#ffffff0d;border:1px solid #ffffff11;border-radius:18px;height:48px;margin:14px 0}
+#shopQuery{color:white}
+.shopTabs{display:flex;gap:6px}
+.shopTabs button{flex:auto;min-width:0;font-weight:600;color:#aab6b5;background:#ffffff0c;border-radius:20px;padding:12px 3px;font-size:clamp(12px,3.4vw,15px)}
+.shopTabs button.selected,.shopGet,.shopPoster b{background:var(--mint);color:#06281e}
+#shopRows{flex:1 0 auto;margin:20px 0}
+.featurePack,.shopGrid article,.packSheet{position:relative;min-width:0}
+.shopItem{display:block;text-align:left;width:100%;overflow:hidden;border-radius:22px}
+.shopPoster,.packSheet,.duoPoster{position:relative;overflow:hidden;border-radius:24px;background:linear-gradient(124deg,#174543,#39897b 52%,#f59b84)}
+.duoPoster,.packArt{display:block;width:100%;aspect-ratio:1.18}
+.duoPoster{background-image:url(duo-dj.webp),linear-gradient(124deg,#2e7265,#ef937b);background-position:center;background-size:cover}
+.shopPoster{height:clamp(178px,49vw,254px);isolation:isolate}
+.shopPoster>span:first-child{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;width:60%;height:100%;padding:14px 0 14px 18px;background:linear-gradient(90deg,#052b29,#052b29c7 65%,transparent)}
+.shopPoster>span:first-child small{color:var(--mint);letter-spacing:1.8px;font-weight:bold;font-size:10px}
+.shopPoster>span:first-child strong{font-size:clamp(22px,6.9vw,34px);line-height:1.03;letter-spacing:-1px;overflow-wrap:anywhere;max-width:87%;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.shopPoster b,.shopGet{font-size:13px;font-weight:bold;border-radius:28px;padding:11px 14px}
+.shopPoster>:last-child{position:absolute;right:0;top:0;width:67%;height:100%;z-index:-1;border-radius:0;background-position:center}
+.wish{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:39px;height:39px;border-radius:50%;color:white;background:#0b1319b8;backdrop-filter:blur(12px);border:1px solid #ffffff26}
+.wish.saved{color:var(--mint)}
+.shopGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 13px}
+.shopGrid strong,.shopGrid small{display:block;margin:9px 3px 0;overflow-wrap:anywhere}.shopGrid small{margin-top:4px}.shopGrid .shopItem{border-radius:0}
+.soloPack h3{margin-bottom:0}.soloPack p,.shopError,#sheet[data-view=shopDetail]>p{line-height:1.5;overflow-wrap:anywhere}.shopError{color:#ffbaa5}
+.packArt{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;background:linear-gradient(155deg,var(--shopColor),#11151d 86%);border-radius:24px}
+.packArt img{width:45%;aspect-ratio:1;border-radius:16px;object-fit:cover;box-shadow:0 10px 18px #0005}.packArt i{height:3px;width:62%;border-radius:4px;background:linear-gradient(90deg,var(--shopColor) 42%,#fff6 42%)}.packArt b{display:flex;gap:14px}
+.packSheet{margin:14px 0}.packSheet>span{max-height:38vh;aspect-ratio:1.35}.packSheet img{max-height:22vh}.packSheet+h2{overflow-wrap:anywhere}
+#shopMusic{position:sticky;bottom:0;z-index:1}.shopPlaying{background:#192624f0;border:1px solid #cfffee38;border-radius:34px;padding:8px 10px;gap:4px;backdrop-filter:blur(18px);box-shadow:0 8px 18px #0007}.shopPlaying button{min-width:0;text-align:left}
+.surfaceToggle{font-weight:600;font-size:15px;width:100%;text-align:left;min-height:54px;justify-content:space-between;gap:14px}.surfaceToggle .switch{flex:none}
+.surfaceRow{background:#88888814;border-radius:19px;margin-bottom:7px;padding:2px 8px 2px 15px}.surfaceRow .icon{color:var(--accent);background:#88888818}
+.surfaceDemo{height:145px;border-radius:25px;background:radial-gradient(circle at 15% 15%,#6ad6c8,transparent 57%),radial-gradient(ellipse at 80% 88%,#f5b28d,transparent 50%),#363a57;display:grid;place-items:center;overflow:hidden}
+.surfaceDemo>div{width:69%;display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #ffffff64;box-shadow:inset 0 2px 4px #ffffff24,0 8px 19px #0004;padding:11px 13px;border-radius:28px;color:white;--sub:#fff9;min-width:0}
+.surfaceDemo img{width:34px;height:34px;border-radius:11px;object-fit:cover}.surfaceDemo.lens>div{width:126px;padding:5px 12px}.surfaceDemo.lens img{height:24px;width:24px}.surfaceDemo i{width:16px;height:16px;background:#000;border-radius:50%;box-shadow:0 0 0 2px #ffffff24}
+.surfaceRange{display:grid;grid-template-columns:1fr auto;gap:10px;padding:15px 0}.surfaceRange input{grid-column:1/-1;width:100%;accent-color:var(--accent)}.surfaceRange output{color:var(--accent)}
+
+#sheet .shopTabs button{text-align:center;display:flex;align-items:center;justify-content:center}
+#sheet .soloPack{margin:24px 0 4px}#sheet .soloPack h3{margin:0;font-size:19px}
+#sheet .soloPack p,#sheet[data-view=shopDetail]>p{margin:10px 0 18px;line-height:1.45;font-size:14px;color:var(--sub)}
+.shopTraits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:15px 0 22px}
+.shopTraits>div{padding:14px 8px;border-radius:18px;border:1px solid #ffffff12;background:#ffffff08;display:flex;align-items:center;flex-direction:column;gap:5px;text-align:center}
+.shopTraits svg{color:var(--mint);margin-bottom:5px}.shopTraits strong{font-size:13px}.shopTraits small{font-size:12px;color:var(--sub)}
+#sheet[data-view=shopDetail] .primary{background:var(--mint);color:#112921;min-height:48px;margin-top:auto}
+#sheet .surfaceDemo+p{margin:14px 0;line-height:1.5}
+#sheet .surfaceToggle .switch:before{box-shadow:none}
+#sheet .surfaceToggle[aria-checked=false] .switch{background:#81889580}
+.shopPoster>span:first-child{background:linear-gradient(90deg,#052b29,#052b29d9 71%,transparent)}

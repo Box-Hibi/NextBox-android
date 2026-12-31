@@ -147,6 +147,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     Vault vault;
     Mixer mix;
     Crossfade crossfade;
+    final DiscordPresence activityShare=new DiscordPresence(this);
     final FloatControls bubble=new FloatControls(this);
     final VerseWidget.Sync verses=new VerseWidget.Sync(this);
     SharedPreferences prefs;
@@ -1117,7 +1118,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     private void setPrivate(boolean enabled){
         if(privateListening==enabled)return;
         if(enabled)trackListening(true);
-        historyEpoch++;resetClock();privateListening=enabled;
+        historyEpoch++;resetClock();privateListening=enabled;activityShare.sync();
         prefs.edit().putBoolean("privateListening",enabled).apply();
         if(!enabled){trackListening(false);requestSignals();}
     }
@@ -1223,6 +1224,8 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         flowQueue=queueIds();
     }
     @Override public void onEvents(Player p,Player.Events events){
+        if(events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,
+                Player.EVENT_MEDIA_METADATA_CHANGED,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,Player.EVENT_PLAYBACK_STATE_CHANGED))activityShare.sync();
         if(flowQueue!=null&&events.contains(Player.EVENT_TIMELINE_CHANGED)&&!flowQueue.equals(queueIds()))stopFlow();
         if(events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_TIMELINE_CHANGED,
                 Player.EVENT_REPEAT_MODE_CHANGED,Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
@@ -1880,6 +1883,6 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
         libraryRevision++;libraryIO.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);
-        browser.close();bubble.close();verses.stop();art.stop();screen.release();releaseFx();meter.close();player.removeListener(this);session.release();player.release();super.onDestroy();
+        activityShare.clear();browser.close();bubble.close();verses.stop();art.stop();screen.release();releaseFx();meter.close();player.removeListener(this);session.release();player.release();super.onDestroy();
     }
 }

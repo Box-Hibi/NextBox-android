@@ -82,6 +82,11 @@ export function handler({origin,client,secret,storage,request=fetch}){
   try{
    const {pathname:p,searchParams:q}=new URL(req.url,origin);
    const get=req.method==='GET',post=req.method==='POST';
+   if(get&&p==='/nextbox.png'){
+    const logo=await readFile(new URL('./nextbox.png',import.meta.url));
+    res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=86400','X-Content-Type-Options':'nosniff'});
+    return res.end(logo)
+   }
    if(get&&p==='/health')return reply(200,{ok:true});
    if(get&&p==='/link'){
     sweep();
@@ -121,9 +126,12 @@ export function handler({origin,client,secret,storage,request=fetch}){
     const user=await gate.ask(discord+'/users/@me',{redirect:'error',headers:{Authorization:'Bearer '+access,'User-Agent':'NextboxStore/2.1 (+https://github.com/Box-Hibi/NyxBox)'}});
     if(!user)return reply(429,{error:'limited'});
     if(!user.ok)return reply(403,{error:'provider'});
-    const {id,username}=await user.json();
+    const {id,username,global_name,avatar}=await user.json();
     if(!/^\d{15,22}$/.test(id)||!username)return reply(403,{error:'provider'});
-    const ticket=random();tickets.set(ticket,{proof:entry.proof,user:{id,username},until:Date.now()+90000});
+    const displayName=typeof global_name==='string'&&global_name.trim()?global_name.trim().slice(0,64):username;
+    const avatarUrl=typeof avatar==='string'&&/^(a_)?[a-f0-9]{32}$/.test(avatar)
+     ?'https://cdn.discordapp.com/avatars/'+id+'/'+avatar+'.png?size=256':'';
+    const ticket=random();tickets.set(ticket,{proof:entry.proof,user:{id,username,displayName,avatarUrl},until:Date.now()+90000});
     if(browser)return returnPage(res,200,ticket);
     return reply(302,{}, {Location:'nextbox://store/complete?ticket='+ticket});
    }
@@ -143,7 +151,7 @@ export function handler({origin,client,secret,storage,request=fetch}){
    if(post&&p==='/unlink'){await storage.remove(key);return reply(200,{})}
    if(get&&p==='/catalog'){
     const list=await storage.get('catalog.json');
-    return reply(200,{username:account.username,items:list?.items??[]})
+    return reply(200,{username:account.username,displayName:account.displayName||account.username,avatarUrl:account.avatarUrl||"",items:list?.items??[]})
    }
    const match=p.match(/^\/package\/([a-z0-9_-]{1,40})$/);
    if(get&&match){

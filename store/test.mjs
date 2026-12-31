@@ -6,11 +6,14 @@ import {handler,locked,verifyStorage,seedDuo,discordGate} from './server.mjs';
 test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, catálogo, caducidad y revocación',async t=>{
  const records=new Map();
  const storage={get:k=>records.get(k),put:(k,v)=>records.set(k,v),remove:k=>records.delete(k)};
- const request=async url=>Response.json(url.endsWith('/token')?{access_token:'private'}:{id:'123456789123456789',username:'Test'});
+ const request=async url=>Response.json(url.endsWith('/token')?{access_token:'private'}:{id:'123456789123456789',username:'Test',global_name:'Nombre visible',avatar:'a_'+'b'.repeat(32)});
  const server=createServer(handler({origin:'https://example.invalid',client:'1234',secret:'neverreturned',storage,request}));
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  t.after(()=>server.close());
  const call=(path,headers={},method='GET')=>fetch('http://127.0.0.1:'+server.address().port+path,{headers,method,redirect:'manual'});
+ const logo=await call('/nextbox.png');
+ assert.equal(logo.headers.get('Content-Type'),'image/png');
+ assert.equal(Buffer.from(await logo.arrayBuffer()).toString('hex',0,8),'89504e470d0a1a0a');
  assert.equal((await call('/catalog')).status,401);
  assert.equal((await call('/package/test')).status,401);
  const login=async(browser=false)=>{
@@ -38,6 +41,8 @@ test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, cat
   const session=await (await exchange(key)).json();
   assert.equal((await exchange(key)).status,401);
   assert.ok(session.session&&!session.access_token);
+  assert.equal(session.displayName,'Nombre visible');
+  assert.equal(session.avatarUrl,'https://cdn.discordapp.com/avatars/123456789123456789/a_'+'b'.repeat(32)+'.png?size=256');
   return {authorization:'Bearer '+session.session}
  };
  const auth=await login();

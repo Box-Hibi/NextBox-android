@@ -11,9 +11,9 @@ import org.json.*;
 final class NextStore {
     private final MainActivity host;
     private final String origin=BuildConfig.STORE_ORIGIN;
-    private final DiscordPresence presence=new DiscordPresence();
+    private boolean supported(){return host.deck!=null&&host.deck.activityShare.available();}
     private int epoch;
-    private boolean openStore;
+    private boolean openStore,profileLogin,exchanging;
     NextStore(MainActivity h){host=h;}
     private SharedPreferences prefs(){return host.getSharedPreferences("next-store-v1",0);}
     private String session(){return prefs().getString("session","");}
@@ -21,38 +21,42 @@ final class NextStore {
         return String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,data));
     }
     private boolean linked(){return !origin.isEmpty()&&origin.equals(prefs().getString("origin",""))&&!session().isEmpty()&&prefs().getLong("expires",0)>System.currentTimeMillis();}
-    private boolean enabled(){return linked()&&prefs().getBoolean("presence",false)&&presence.available();}
+    private boolean enabled(){return linked()&&prefs().getBoolean("presence",false)&&supported();}
     void status(){status(null,null);}
     private void status(String error,JSONArray items){
         try{
-            if(!enabled())presence.clear();
+            if(host.deck!=null)host.deck.activityShare.configure(host,enabled(),prefs().getLong("expires",0));
             JSONObject o=new JSONObject().put("linked",linked()).put("configured",!origin.isEmpty()).put("error",error)
-                .put("username",linked()?prefs().getString("name",""):"").put("rpc",presence.available()).put("presence",enabled());
-            if(linked()&&items!=null)o.put("items",items);
+                .put("username",linked()?prefs().getString("name",""):"").put("rpc",supported()).put("presence",enabled());
+            if(linked()){
+                o.put("displayName",prefs().getString("displayName","")).put("avatarUrl",prefs().getString("avatarUrl",""));
+                if(items!=null)o.put("items",items);
+                if(host.ready&&profileLogin){o.put("profileLogin",true);profileLogin=false;}
+            }
             if(openStore&&host.ready&&linked()){o.put("openStore",true);openStore=false;}
             host.event("store",o);
         }catch(Exception ignored){}
     }
-    void destroy(){epoch++;presence.clear();}
+    void destroy(){epoch++;}
     boolean accept(Uri uri){
         if(uri==null||!"nextbox".equals(uri.getScheme())||!"store".equals(uri.getAuthority())||!"/complete".equals(uri.getPath()))return false;
         String ticket=uri.getQueryParameter("ticket"),key=prefs().getString("proof","");
         if(origin.isEmpty()||ticket==null||!ticket.matches("[0-9a-f]{64}")||key.isEmpty()||prefs().getLong("until",0)<System.currentTimeMillis())return true;
         prefs().edit().remove("proof").apply();
-        request("/session",ticket,key,null);
+        exchanging=true;request("/session",ticket,key,null);
         return true;
     }
     void command(JSONObject a)throws Exception{
         String op=a.optString("op");
-        if(op.equals("clear")){presence.clear();return;}
-        if(op.equals("activity")){if(enabled())presence.update(a);else presence.clear();return;}
         if(origin.isEmpty()){
             status(op.equals("login")?"La vinculación aún no está habilitada en esta beta.":null,null);return;
         }
+        if(exchanging)return;
         if(op.equals("login")){
+            if(linked()){status();return;}
             byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);
             String key=hex(bytes);
-            prefs().edit().putString("proof",key).putLong("until",System.currentTimeMillis()+390000).apply();
+            prefs().edit().putBoolean("fromProfile",a.optBoolean("profile")).putString("proof",key).putLong("until",System.currentTimeMillis()+390000).apply();
             String proof=hex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
             try{host.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(origin+"/link?proof="+proof)));}
             catch(ActivityNotFoundException e){prefs().edit().remove("proof").apply();status("Abre un navegador en el teléfono para vincular Discord.",null);}
@@ -68,7 +72,7 @@ final class NextStore {
             case "unlink" -> {
                 String token=session();prefs().edit().clear().apply();status();request("/unlink",token,"",null);
             }
-            case "presence" -> {prefs().edit().putBoolean("presence",a.optBoolean("enabled")&&presence.available()).apply();status();}
+            case "presence" -> {prefs().edit().putBoolean("presence",a.optBoolean("enabled")&&supported()).apply();status();}
         }
     }
     private void request(String path,String bearer,String verifier,String id){
@@ -87,25 +91,33 @@ final class NextStore {
                     throw new java.io.IOException();
                 }
                 if(code==401){
-                    host.main.post(()->{if(ticket!=epoch)return;if(verifier.isEmpty())prefs().edit().clear().apply();status("Vuelve a vincular Discord.",null);});return;
+                    host.main.post(()->{if(ticket!=epoch)return;exchanging=false;if(verifier.isEmpty())prefs().edit().clear().apply();status("Vuelve a vincular Discord.",null);});return;
                 }
                 if(code!=200)throw new java.io.IOException();
                 JSONObject data=new JSONObject(Catalog.text(c.getInputStream(),500000));
                 host.main.post(()->{
                     if(ticket!=epoch)return;
+                    exchanging=false;
                     try{
                         if(path.equals("/session")){
                             String token=data.getString("session");if(!token.matches("[0-9a-f]{64}"))throw new JSONException("session");
-                            prefs().edit().putString("session",token).putString("origin",origin).putBoolean("presence",false)
+                            profileLogin=prefs().getBoolean("fromProfile",false);
+                            prefs().edit().remove("fromProfile").putString("session",token)
+                                .putString("displayName",data.optString("displayName",data.getString("username")))
+                                .putString("avatarUrl",data.optString("avatarUrl","")).putString("origin",origin).putBoolean("presence",false)
                                 .putLong("expires",System.currentTimeMillis()+2591900000L).putString("name",data.getString("username")).apply();
-                            openStore=true;status();host.event("toast","Discord vinculado");
+                            openStore=!profileLogin;status();host.event("toast","Discord vinculado");
                         }else if(id!=null&&linked()){
                             host.event("store",new JSONObject().put("type","pack").put("id",id).put("pack",data));
-                        }else status(null,data.getJSONArray("items"));
+                        }else{
+                            if(data.has("avatarUrl"))prefs().edit().putString("avatarUrl",data.optString("avatarUrl",""))
+                                .putString("displayName",data.optString("displayName",prefs().getString("name",""))).apply();
+                            status(null,data.getJSONArray("items"));
+                        }
                     }catch(Exception e){status("Respuesta de tienda no válida.",null);}
                 });
             }catch(Exception e){
-                host.main.post(()->{if(ticket==epoch)status(path.equals("/unlink")?"Cuenta eliminada del teléfono. No se pudo cerrar la sesión remota.":"No se pudo conectar con la tienda. Intenta de nuevo.",null);});
+                host.main.post(()->{if(ticket==epoch){exchanging=false;status(path.equals("/unlink")?"Cuenta eliminada del teléfono. No se pudo cerrar la sesión remota.":"No se pudo conectar con la tienda. Intenta de nuevo.",null);}});
             }finally{if(c!=null)c.disconnect();}
         });
     }

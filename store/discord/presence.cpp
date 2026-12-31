@@ -1,4 +1,4 @@
-// Optional NDK library. Link with the official Discord Social SDK for Android.
+// Called exclusively from the player looper. Never pass OAuth credentials to RPC.
 #include <jni.h>
 #include <memory>
 #include <string>
@@ -9,6 +9,8 @@
 #endif
 namespace {
 std::shared_ptr<discordpp::Client> client;
+int generation=0;
+int result=0;
 std::string utf8(JNIEnv* env,jbyteArray data) {
     auto n=env->GetArrayLength(data);
     std::string out(n,'\0');
@@ -27,18 +29,23 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_boxhibi_nyxbox_DiscordPresence_
     a.SetDetails(utf8(env,title));
     a.SetState(utf8(env,artist));
     discordpp::ActivityAssets assets;
-    assets.SetLargeImage("nextbox");
+    assets.SetLargeImage("https://nextbox-store.onrender.com/nextbox.png");
     assets.SetLargeText("Nextbox");
     a.SetAssets(assets);
     discordpp::ActivityTimestamps times;
     times.SetStart(start);
     if(end>start)times.SetEnd(end);
     a.SetTimestamps(times);
-    client->UpdateRichPresence(a,[](const discordpp::ClientResult&){});
+    const int request=++generation;
+    result=0;
+    client->UpdateRichPresence(a,[request](const discordpp::ClientResult& r){
+        if(generation==request)result=r.Successful()?1:-1;
+    });
 }
-extern "C" JNIEXPORT void JNICALL Java_io_github_boxhibi_nyxbox_DiscordPresence_pump(JNIEnv*,jclass){
-    discordpp::RunCallbacks();
+extern "C" JNIEXPORT jint JNICALL Java_io_github_boxhibi_nyxbox_DiscordPresence_pump(JNIEnv*,jclass){
+    discordpp::RunCallbacks();return result;
 }
 extern "C" JNIEXPORT void JNICALL Java_io_github_boxhibi_nyxbox_DiscordPresence_release(JNIEnv*,jclass){
-    client.reset();
+    ++generation;result=0;
+    if(client){client->ClearRichPresence();discordpp::RunCallbacks();client.reset();}
 }

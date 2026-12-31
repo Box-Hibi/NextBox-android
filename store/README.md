@@ -35,7 +35,9 @@ Los cuatro primeros campos deben coincidir con el catálogo. Solo se admiten con
 
 ## Actividad musical opcional
 
-La APK de prueba no incluye el SDK de Discord. Hay un adaptador JNI experimental en `discord/` que requiere compilar y validar con el SDK oficial para Android compatible con Rich Presence. Registra el recurso gráfico `nextbox`. Integra el SDK y su inicialización Android según la versión elegida. Usa CMake con el toolchain del NDK por ABI y configura `NEXTBOX_APP_ID`, `DISCORD_INCLUDE` y `DISCORD_LIBRARY` (ruta al binario nativo). Empaqueta libnextbox_presence.so y sus bibliotecas de ejecución en app/local/jni por ABI. Comprueba en un teléfono con Discord que la cuenta activa sea la esperada y que aparezcan logo, título, artista y tiempo al activar la opción. Verifica pausa, salto, privacidad, desvinculación y retorno desde segundo plano. La actualización depende del ciclo de vida de la vista Android. No se ha probado la presencia en segundo plano.
+La beta 33 integra el SDK oficial de Discord 1.11.25943. El AAR facilitado por el desarrollador se conserva como dependencia interna fragmentada en el repositorio privado. No redistribuir sus archivos ni publicar el árbol privado. El paso habitual `node tools/prepare.mjs` comprueba la suma de la dependencia, extrae las cabeceras y enlaza el adaptador en las cuatro arquitecturas. El APK solo incluye el runtime y el adaptador.
+
+Para usarlo, vincula Discord y activa «Mostrar lo que escucho» en Perfil. Comprueba la cuenta iniciada en la app de Discord de Android, que es quien publica la actividad. La sesión de tienda no autoriza por sí sola a publicar. Verifica el perfil desde otra cuenta al cambiar de pista, saltar, pausar, salir de Nextbox y activar sesión privada. El logo se sirve en `/nextbox.png` sin datos del usuario.
 
 ## Pruebas
 

@@ -353,14 +353,17 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             });
             until(()->deck.player.isPlaying()&&deck.player.getCurrentPosition()>=1600,"Sin reproducción privada");
             ui(()->{
-                var panel=new FloatControls(deck);
+                System.loadLibrary("discord_partner_sdk");
+                System.loadLibrary("nextbox_presence");
+                var controls=new FloatControls(deck);
+                var panel=controls.floating;
                 panel.bar=new android.widget.LinearLayout(deck);
                 panel.bar.setOrientation(android.widget.LinearLayout.VERTICAL);
                 panel.params=new android.view.WindowManager.LayoutParams();
                 for(boolean wide:new boolean[]{false,true}){
                     panel.landscape=wide;
-                    panel.width=panel.dp(wide?740:320);panel.height=panel.dp(wide?285:720);
-                    panel.expanded=true;panel.layout(false);
+                    panel.width=controls.dp(wide?740:320);panel.height=controls.dp(wide?285:720);
+                    panel.expanded=true;panel.volOpen=true;panel.layout(false);
                     panel.params.x=20000;panel.params.y=20000;panel.fit();
                     if(panel.params.x+panel.params.width>panel.width||panel.params.y+panel.params.height>panel.height)
                         throw new AssertionError("Ventana fuera de los límites");
@@ -368,8 +371,23 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                     panel.volume.setProgress(27);
                     if(deck.mix.level()!=level)throw new AssertionError("Volumen modificado por refresco");
                     panel.cover.performClick();
-                    if(panel.expanded||panel.params.width!=panel.dp(58))throw new AssertionError("Burbuja");
+                    if(panel.expanded||panel.params.width!=controls.dp(58))throw new AssertionError("Burbuja");
                 }
+                var island=controls.island;
+                island.bar=new android.widget.LinearLayout(deck);
+                island.bar.setOrientation(android.widget.LinearLayout.VERTICAL);
+                island.params=new android.view.WindowManager.LayoutParams();
+                island.width=controls.dp(358);island.height=controls.dp(760);
+                island.cx=island.width/2;island.cy=controls.dp(20);island.top=controls.dp(40);
+                island.layout(false);
+                if(Math.abs(island.params.x+island.params.width/2-island.cx)>1||island.params.y>island.cy)
+                    throw new AssertionError("La isla no coincide con la cámara");
+                island.open("now");
+                if(!island.expanded||panel.expanded||island.params.y<island.top)
+                    throw new AssertionError("Los controles invaden la cámara");
+                island.open("queue");
+                if(island.list.getCount()!=1)throw new AssertionError("Cola flotante");
+                island.collapse();controls.close();
                 return null;
             });
             ui(()->{

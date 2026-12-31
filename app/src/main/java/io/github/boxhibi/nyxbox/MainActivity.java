@@ -68,7 +68,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     private JSONObject pendingListening,pendingBackup;
     private int importSequence;
     int seen=-1;
-    boolean watching,launchBubble,halo;
+    boolean watching,halo;
+    private String pendingOverlay;
     long lastHalo;
     void sampleBackdrop(){
         if(!halo||!texture.isAvailable()||texture.getVisibility()!=View.VISIBLE||!deck.player.isPlaying()||SystemClock.elapsedRealtime()-lastHalo<1100)return;
@@ -213,10 +214,19 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         deck=((Deck.Link)binder).get();deck.ui=this;deck.screen.setVideoTextureView(texture);initial();
     }
     @Override public void onServiceDisconnected(ComponentName name){deck=null;seen=-1;}
+    private void overlayStatus(){
+        if(deck==null)return;
+        if(pendingOverlay!=null){
+            if(android.provider.Settings.canDrawOverlays(this))deck.bubble.setEnabled(pendingOverlay,true);
+            else event("toast","Permiso pendiente para mostrar controles sobre otras aplicaciones.");
+            pendingOverlay=null;
+        }
+        if(ready)event("overlays",deck.bubble.options());
+    }
     void initial(){
         if(!ready || deck==null)return;
         try{
-            event("state",deck.state(-1));seen=deck.rev;
+            overlayStatus();event("state",deck.state(-1));seen=deck.rev;
             event("availability",deck.availability.snapshot());deck.refreshLibrary();deck.requestStats(false);deck.requestSignals();event("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);event("ready",true);event("shortLinks",BuildConfig.SHORT_LINKS);store.status();pc.resume();deliverShare();deck.browser.replayFavorites();deck.replayPending();sendNews();if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
@@ -308,7 +318,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         event("foreground",true);
         if(deck!=null){
             deck.backgroundVideo(false);deck.bubble.background(false);
-            if(launchBubble){launchBubble=false;deck.bubble.enable(android.provider.Settings.canDrawOverlays(this));}
+            overlayStatus();
         }
         monitor(watching);main.removeCallbacks(tick);tick.run();revealFrame();wasStopped=false;mic.resume();
     }
@@ -398,11 +408,21 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         }
                         case "cancelImport" -> importing.cancel();
                         case "search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
-                        case "bubble" -> {
-                            if(a.optBoolean("on")&&!android.provider.Settings.canDrawOverlays(MainActivity.this)){
-                                launchBubble=true;
-                                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
-                            }else deck.bubble.enable(a.optBoolean("on"));
+                        case "overlayTheme" -> deck.bubble.theme(a.optString("color"));
+                        case "bubble","overlays" -> {
+                            String id=cmd.equals("bubble")?"floating":a.optString("id");
+                            if(!"floating".equals(id)&&!"island".equals(id))return;
+                            String key=cmd.equals("bubble")?"on":a.optString("key");
+                            boolean value=a.optBoolean(cmd.equals("bubble")?"on":"value");
+                            if(key.equals("on")&&value&&!android.provider.Settings.canDrawOverlays(MainActivity.this)){
+                                pendingOverlay=id;
+                                try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
+                                catch(RuntimeException failed){pendingOverlay=null;event("toast","Activa Mostrar sobre otras apps en los ajustes de Android.");}
+                            }else{
+                                if(key.equals("on"))deck.bubble.setEnabled(id,value);
+                                else deck.bubble.setting(id,key,a);
+                                overlayStatus();
+                            }
                         }
                         case "verseData" -> deck.verses.accept(a);
                         case "micModel" -> {

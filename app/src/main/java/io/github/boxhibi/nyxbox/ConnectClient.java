@@ -41,7 +41,7 @@ final class ConnectClient {
         stopped=false;
         if(socket!=null){status(status);if(online)socket.send("{\"type\":\"state\"}");return;}
         String peer=prefs().getString("peer",null);
-        if(peer==null){status("idle");return;}
+        if(peer==null){status(wantsPair&&!status.equals("connecting")?status:"idle");return;}
         connect(peer,false);
     }
     void command(JSONObject a)throws Exception{
@@ -53,7 +53,7 @@ final class ConnectClient {
             }
             case "forget" -> {
                 if(online){socket.send("{\"type\":\"unlink\"}");socket.close(1000,"unlink");socket=null;}
-                prefs().edit().clear().apply();device="";reset();status("idle");
+                prefs().edit().clear().apply();device="";wantsPair=false;reset();status("idle");
             }
             case "retry" -> {reset();retries=0;resume();}
             case "status" -> status(status);
@@ -80,7 +80,7 @@ final class ConnectClient {
     }
     private static boolean token(String s){return s.matches("[a-zA-Z0-9_-]{32,128}");}
     // Trust the exact certificate photographed on the PC. OkHttp still checks its IP SAN.
-    private static X509TrustManager pinned(String pin){
+    private static X509TrustManager pinned(String pin,java.util.concurrent.atomic.AtomicBoolean mismatch){
         return new X509TrustManager(){
             public X509Certificate[] getAcceptedIssuers(){return new X509Certificate[0];}
             public void checkClientTrusted(X509Certificate[] chain,String auth)throws CertificateException{throw new CertificateException();}
@@ -90,12 +90,25 @@ final class ConnectClient {
                 try{
                     byte[] digest=MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded());
                     String hex=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,digest));
-                    if(!hex.equals(pin))throw new CertificateException();
+                    if(!hex.equals(pin)){mismatch.set(true);throw new CertificateException("QR fingerprint mismatch");}
                 }catch(java.security.NoSuchAlgorithmException e){throw new CertificateException(e);}
             }
         };
     }
+    private static String failure(Throwable t,boolean mismatch){
+        if(mismatch)return "certificate";
+        for(Throwable cause=t;cause!=null;cause=cause.getCause()){
+            if(cause instanceof java.security.cert.CertificateExpiredException ||
+               cause instanceof java.security.cert.CertificateNotYetValidException)return "clock";
+            if(cause instanceof javax.net.ssl.SSLPeerUnverifiedException)return "address";
+            if(cause instanceof java.net.SocketTimeoutException)return "timeout";
+        }
+        return t instanceof javax.net.ssl.SSLException?"tls":"offline";
+    }
     private void connect(String raw,boolean pair){
+        connect(raw,pair,false);
+    }
+    private void connect(String raw,boolean pair,boolean compatibility){
         reset();wantsPair=pair;
         try{
             if(raw.length()>1024)throw new IllegalArgumentException();
@@ -111,27 +124,41 @@ final class ConnectClient {
             if(!addr.isSiteLocalAddress()||!addr.getHostAddress().equals(ip))throw new IllegalArgumentException();
             device=pair?"":qr.optString("name");
             status("connecting");
-            X509TrustManager trust=pinned(pin);
+            var mismatch=new java.util.concurrent.atomic.AtomicBoolean();
+            X509TrustManager trust=pinned(pin,mismatch);
             SSLContext tls=SSLContext.getInstance("TLS");tls.init(null,new TrustManager[]{trust},null);
-            OkHttpClient client=new OkHttpClient.Builder().sslSocketFactory(tls.getSocketFactory(),trust)
+            OkHttpClient.Builder builder=new OkHttpClient.Builder().sslSocketFactory(tls.getSocketFactory(),trust)
                 .proxy(Proxy.NO_PROXY).followRedirects(false).retryOnConnectionFailure(false)
-                .connectTimeout(7,TimeUnit.SECONDS).pingInterval(20,TimeUnit.SECONDS).build();
+                .connectTimeout(7,TimeUnit.SECONDS).pingInterval(45,TimeUnit.SECONDS);
+            // Retry a failed TLS negotiation once before sending a pairing token.
+            // Keep both the QR pin and OkHttp's IP verifier on both attempts.
+            if(compatibility)builder.connectionSpecs(java.util.Collections.singletonList(
+                new ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(TlsVersion.TLS_1_2).build()));
+            OkHttpClient client=builder.build();
             Request request=new Request.Builder().url("wss://"+ip+":"+port+"/nextbox/v1").build();
             socket=client.newWebSocket(request,new WebSocketListener(){
+                private volatile boolean opened;
                 @Override public void onOpen(WebSocket ws,Response r){
+                    opened=true;
                     ws.send("{\"type\":\""+(pair?"pair":"resume")+"\",\"token\":\""+secret+"\"}");
                 }
                 @Override public void onMessage(WebSocket ws,String msg){
                     host.main.post(()->{if(ws==socket)message(qr,msg);});
                 }
                 @Override public void onFailure(WebSocket ws,Throwable t,Response r){
-                    host.main.post(()->{if(ws==socket)failed(t instanceof javax.net.ssl.SSLException?"certificate":"offline");});
+                    host.main.post(()->{
+                        if(ws!=socket)return;
+                        String reason=failure(t,mismatch.get());
+                        if(!opened&&!compatibility&&reason.equals("tls")&&!stopped){
+                            connect(raw,pair,true);
+                        }else failed(reason);
+                    });
                 }
                 @Override public void onClosing(WebSocket ws,int code,String reason){
                     host.main.post(()->{if(ws==socket)failed(code==1008?"denied":"offline");});
                 }
             });
-            host.main.postDelayed(timeout,20000);
+            host.main.postDelayed(timeout,pair?55000:20000);
         }catch(Exception e){failed("invalid");}
     }
     private void message(JSONObject qr,String text){

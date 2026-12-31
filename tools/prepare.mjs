@@ -1,4 +1,5 @@
 // Run before Gradle with Node 20+ and Android NDK r27.
+import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {createReadStream,createWriteStream,existsSync,mkdirSync,renameSync,rmSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -43,6 +44,22 @@ if(!process.argv.includes('--verify-only')){
  const host={win32:'windows-x86_64',darwin:'darwin-x86_64',linux:'linux-x86_64'}[process.platform];
  const ndk=process.env.ANDROID_NDK_HOME||join(process.env.ANDROID_HOME,'ndk','27.0.12077973');
  const clang=join(ndk,'toolchains','llvm','prebuilt',host,'bin',process.platform==='win32'?'clang++.exe':'clang++');
+ // Private build input. Only the linked runtime is shipped in the APK.
+ const src='app/vendor/discord',aar=root+'/discord_partner_sdk.aar',extracted=native+'/social';
+ const parts=readdirSync(src).filter(name=>/^sdk\.part-\d{2}$/.test(name)).sort();
+ writeFileSync(aar,Buffer.concat(parts.map(f=>readFileSync(src+'/'+f))));
+ if(await hash(aar)!=='4001D396EE59EE5883440811C965993E63B0C4B7C0010F0D164B84E8508ED978')throw Error('Discord Social SDK checksum');
+ mkdirSync(extracted,{recursive:true});
+ const jar=spawnSync('jar',['xf',fileURLToPath(new URL('../'+aar,import.meta.url)),'prefab/modules/discord_partner_sdk/include/','jni/'],{cwd:extracted,stdio:'inherit'});
+ if(jar.status!==0)throw jar.error||Error('Discord headers');
+ for(const [abi,target] of [['arm64-v8a','aarch64-linux-android26'],['armeabi-v7a','armv7a-linux-androideabi26'],['x86_64','x86_64-linux-android26'],['x86','i686-linux-android26']]){
+  const dir=root+'/jni/'+abi;
+  mkdirSync(dir,{recursive:true});
+  const link=spawnSync(clang,['--target='+target,'-std=c++17','-shared','-static-libstdc++','-fPIC','-fvisibility=hidden','-DNDEBUG','-Os','-ffunction-sections','-fdata-sections',
+    '-DNEXTBOX_APP_ID=1587497026847768598ULL','-I'+extracted+'/prefab/modules/discord_partner_sdk/include','store/discord/presence.cpp',
+    extracted+'/jni/'+abi+'/libdiscord_partner_sdk.so','-landroid','-llog','-Wl,--gc-sections,--no-undefined','-Wl,-z,max-page-size=16384','-o',dir+'/libnextbox_presence.so'],{stdio:'inherit'});
+  if(link.status!==0)throw link.error||Error('Discord JNI '+abi);
+ }
  for(const [abi,target,lib] of [['arm64-v8a','aarch64-linux-android26','libcactus.a'],['armeabi-v7a','armv7a-linux-androideabi26','armv7.a']]){
   const dir=root+'/jni/'+abi;
   mkdirSync(dir,{recursive:true});

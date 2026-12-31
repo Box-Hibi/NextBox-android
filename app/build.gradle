@@ -20,8 +20,8 @@ android {
         def shop = project.hasProperty('nextboxStore') ? project.property('nextboxStore') : 'https://nextbox-store.onrender.com'
         if (shop && !(shop ==~ /https:\/\/[a-z0-9.-]+/)) throw new GradleException('URL de tienda no válida')
         buildConfigField 'String', 'STORE_ORIGIN', '"' + shop + '"'
-        versionCode 45
-        versionName "2.1.0-beta.32"
+        versionCode 46
+        versionName "2.1.0-beta.33"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')
@@ -49,7 +49,8 @@ dependencies {
     implementation 'com.google.firebase:firebase-config'
     implementation 'net.java.dev.jna:jna:5.18.1@aar'
     implementation 'com.alphacephei:vosk-android:0.3.75@aar'
-    implementation files('local/ort.aar')
+    implementation files('local/ort.aar', 'local/discord_partner_sdk.aar')
+    implementation 'androidx.browser:browser:1.8.0'
     implementation 'org.jsoup:jsoup:1.18.3'
     implementation 'androidx.annotation:annotation:1.9.1'
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.10'

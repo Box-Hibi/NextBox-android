@@ -22,6 +22,7 @@ public abstract class ProfileStore extends RoomDatabase {
         @Query("SELECT * FROM sections ORDER BY name,part") List<Piece> all();
         @Query("SELECT * FROM sections WHERE name IN ('preferred','followed','history','skips','finished','artistMix','discovery','hiddenTracks','hideClips') ORDER BY name,part") List<Piece> taste();
         @Query("SELECT data FROM sections WHERE name='@revision' AND part=0") String version();
+        @Query("SELECT * FROM sections WHERE name='lists' ORDER BY part") List<Piece> playlists();
         @Query("DELETE FROM sections WHERE name=:name") void drop(String name);
         @Insert void insert(Piece piece);
     }
@@ -49,6 +50,11 @@ public abstract class ProfileStore extends RoomDatabase {
         JSONObject result=new JSONObject();
         for(var entry:fields.entrySet())result.put(entry.getKey(),new JSONTokener(entry.getValue().toString()).nextValue());
         return result;
+    }
+    JSONArray playlists()throws JSONException{
+        StringBuilder data=new StringBuilder();
+        for(Piece piece:sections().playlists())data.append(piece.data);
+        return data.length()==0?new JSONArray():new JSONArray(data.toString());
     }
     String snapshot(){
         return runInTransaction(()->{
