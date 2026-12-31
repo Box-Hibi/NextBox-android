@@ -379,6 +379,19 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 island.params=new android.view.WindowManager.LayoutParams();
                 island.width=controls.dp(358);island.height=controls.dp(760);
                 island.cx=island.width/2;island.cy=controls.dp(20);island.top=controls.dp(40);
+                // Safe default for a crowded status bar. Verify the touch target without a cutout.
+                island.layout(false);
+                if(island.params.y<island.top||island.params.height<controls.dp(44))
+                    throw new AssertionError("La isla segura invade los iconos de Android");
+                if(!island.bar.performClick()||!island.expanded||island.params.y<island.top)
+                    throw new AssertionError("Toque de la isla bajo las notificaciones");
+                island.collapse();
+                // Opt into camera alignment with a real cutout width. Auto mode falls back
+                // below the bar if the camera cannot be located.
+                controls.prefs().edit().putBoolean("island.below",false).apply();
+                island.layout(false);
+                if(island.params.y<island.top)throw new AssertionError("Isla sin recorte detectado");
+                island.lens=controls.dp(20);
                 island.layout(false);
                 if(Math.abs(island.params.x+island.params.width/2-island.cx)>1||island.params.y>island.cy)
                     throw new AssertionError("La isla no coincide con la cámara");
@@ -391,7 +404,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                     throw new AssertionError("Los controles invaden la cámara");
                 island.open("queue");
                 if(island.list.getCount()!=1)throw new AssertionError("Cola flotante");
-                island.collapse();controls.close();
+                island.collapse();controls.prefs().edit().remove("island.below").apply();controls.close();
                 var songRows=new JSONArray().put(new JSONObject().put("id","track").put("title","No me olvides").put("artist","José"))
                     .put(new JSONObject().put("id","list").put("kind","list").put("title","No me olvides"));
                 var hits=new JSONArray();var seenIds=new java.util.HashSet<String>();
