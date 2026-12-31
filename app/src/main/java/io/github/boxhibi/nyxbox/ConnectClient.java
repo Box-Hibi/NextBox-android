@@ -19,7 +19,10 @@ import org.json.JSONObject;
 final class ConnectClient {
     private final MainActivity host;
     private WebSocket socket;
-    private boolean online, stopped, wantsPair;
+    private boolean online, stopped, wantsPair, scanning;
+    private static final int QR_FILE=19473;
+    private int scanTicket;
+    private String endpoint="", fingerprint="";
     private int retries;
     private String status="idle", device="";
     private final Runnable retry=()->resume();
@@ -29,16 +32,26 @@ final class ConnectClient {
     private void status(String state){
         status=state;
         try{host.event("pc",new JSONObject().put("type","connection").put("status",state)
-            .put("paired",prefs().contains("peer")).put("name",device));}catch(Exception ignored){}
+            .put("paired",prefs().contains("peer")).put("name",device)
+            .put("endpoint",endpoint).put("fingerprint",fingerprint).put("pairing",wantsPair));}catch(Exception ignored){}
     }
     private void reset(){
         host.main.removeCallbacks(retry);host.main.removeCallbacks(timeout);
         WebSocket old=socket;socket=null;online=false;
         if(old!=null)old.cancel();
     }
-    void stop(){stopped=true;reset();retries=0;}
+    void stop(){
+        stopped=true;
+        if(wantsPair&&!scanning&&socket!=null)status="interrupted";
+        reset();retries=0;
+    }
     void resume(){
         stopped=false;
+        if(scanning)return;
+        // A failed fresh QR must not be overwritten by the old PC during onResume.
+        if(socket==null&&wantsPair&&!status.equals("connecting")){
+            status(status);return;
+        }
         if(socket!=null){status(status);if(online)socket.send("{\"type\":\"state\"}");return;}
         String peer=prefs().getString("peer",null);
         if(peer==null){status(wantsPair&&!status.equals("connecting")?status:"idle");return;}
@@ -46,16 +59,24 @@ final class ConnectClient {
     }
     void command(JSONObject a)throws Exception{
         switch(a.optString("action")){
-            case "scan" -> {
-                new IntentIntegrator(host).setDesiredBarcodeFormats(java.util.Collections.singletonList("QR_CODE"))
+            case "scan","scanFile" -> {
+                reset();scanTicket++;scanning=true;wantsPair=true;retries=0;
+                device=endpoint=fingerprint="";
+                status("scanning");
+                try{
+                    if(a.optString("action").equals("scanFile")){
+                        host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),QR_FILE);
+                    }else new IntentIntegrator(host).setDesiredBarcodeFormats(java.util.Collections.singletonList("QR_CODE"))
                     .setPrompt("Escanea el QR de tu PC en Nextbox Connect")
                     .setOrientationLocked(false).setBeepEnabled(false).initiateScan();
+                }catch(RuntimeException e){scanning=false;failed("scanner");}
             }
             case "forget" -> {
                 if(online){socket.send("{\"type\":\"unlink\"}");socket.close(1000,"unlink");socket=null;}
-                prefs().edit().clear().apply();device="";wantsPair=false;reset();status("idle");
+                prefs().edit().clear().apply();device=endpoint=fingerprint="";scanning=false;scanTicket++;wantsPair=false;reset();status("idle");
             }
-            case "retry" -> {reset();retries=0;resume();}
+            case "retry" -> {scanning=false;scanTicket++;wantsPair=false;reset();retries=0;resume();}
             case "status" -> status(status);
             case "send" -> {
                 JSONObject msg=a.getJSONObject("message");
@@ -66,11 +87,55 @@ final class ConnectClient {
             }
         }
     }
+    // Decode locally with a bounded bitmap. The file and pairing token never enter the WebView.
+    private String readQr(android.net.Uri uri)throws Exception{
+        var opts=new android.graphics.BitmapFactory.Options();opts.inJustDecodeBounds=true;
+        var resolver=host.getContentResolver();
+        try(var in=resolver.openInputStream(uri)){android.graphics.BitmapFactory.decodeStream(in,null,opts);}
+        int edge=Math.max(opts.outWidth,opts.outHeight);
+        if(edge>16384||Math.min(opts.outWidth,opts.outHeight)<44)return null;
+        opts.inSampleSize=1;
+        while(edge/opts.inSampleSize>1600)opts.inSampleSize*=2;
+        opts.inJustDecodeBounds=false;
+        android.graphics.Bitmap image;
+        try(var in=resolver.openInputStream(uri)){image=android.graphics.BitmapFactory.decodeStream(in,null,opts);}
+        if(image==null)return null;
+        try{
+            int w=image.getWidth(),h=image.getHeight();
+            if(w>1600||h>1600)return null;
+            int[] pixels=new int[w*h];image.getPixels(pixels,0,w,0,0,w,h);
+            var src=new com.google.zxing.RGBLuminanceSource(w,h,pixels);
+            var bitmap=new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(src));
+            return new com.google.zxing.qrcode.QRCodeReader().decode(bitmap,java.util.Collections.singletonMap(
+                com.google.zxing.DecodeHintType.TRY_HARDER,Boolean.TRUE)).getText();
+        }finally{image.recycle();}
+    }
     boolean scanned(int code,int result,Intent data){
+        if(code==QR_FILE){
+            var uri=data==null?null:data.getData();
+            if(result!=android.app.Activity.RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
+                scanning=false;wantsPair=false;return true;
+            }
+            stopped=false;scanning=true;wantsPair=true;
+            final int ticket=++scanTicket;status("reading");
+            host.io.execute(()->{
+                String value=null;
+                try{value=readQr(uri);}catch(Exception ignored){}
+                String text=value;
+                host.main.post(()->{
+                    if(ticket!=scanTicket||host.isDestroyed())return;
+                    scanning=false;
+                    if(stopped||text==null){failed("image");return;}
+                    retries=0;connect(text,true);
+                });
+            });
+            return true;
+        }
         var scan=IntentIntegrator.parseActivityResult(code,result,data);
         if(scan==null)return false;
-        String raw=scan.getContents();
+        String raw=scan.getContents();scanning=false;
         if(raw!=null){stopped=false;retries=0;connect(raw,true);}
+        else wantsPair=false;
         return true;
     }
     private void failed(String reason){
@@ -109,7 +174,7 @@ final class ConnectClient {
         connect(raw,pair,false);
     }
     private void connect(String raw,boolean pair,boolean compatibility){
-        reset();wantsPair=pair;
+        reset();wantsPair=pair;endpoint=fingerprint="";
         try{
             if(raw.length()>1024)throw new IllegalArgumentException();
             JSONObject qr=new JSONObject(raw);
@@ -122,6 +187,7 @@ final class ConnectClient {
             for(int i=0;i<4;i++)bytes[i]=(byte)Integer.parseInt(parts[i]);
             InetAddress addr=InetAddress.getByAddress(bytes);
             if(!addr.isSiteLocalAddress()||!addr.getHostAddress().equals(ip))throw new IllegalArgumentException();
+            endpoint=ip+":"+port;fingerprint=pin.substring(0,12);
             device=pair?"":qr.optString("name");
             status("connecting");
             var mismatch=new java.util.concurrent.atomic.AtomicBoolean();
@@ -140,7 +206,11 @@ final class ConnectClient {
                 private volatile boolean opened;
                 @Override public void onOpen(WebSocket ws,Response r){
                     opened=true;
-                    ws.send("{\"type\":\""+(pair?"pair":"resume")+"\",\"token\":\""+secret+"\"}");
+                    host.main.post(()->{
+                        if(ws!=socket||stopped){ws.cancel();return;}
+                        if(!ws.send("{\"type\":\""+(pair?"pair":"resume")+"\",\"token\":\""+secret+"\"}")){failed("offline");return;}
+                        if(pair)status("approval");
+                    });
                 }
                 @Override public void onMessage(WebSocket ws,String msg){
                     host.main.post(()->{if(ws==socket)message(qr,msg);});

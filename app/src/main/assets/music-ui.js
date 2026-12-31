@@ -10,7 +10,7 @@ function interfacePicker(){
   card('green',tr('Estilo Spotify','Spotify style'),tr('Oscuro y verde','Dark and green'))+installedCards()+'</div>'+storeEntry()
 }
 function selectUI(mode){
- if(!['green','glass'].includes(mode)||db.interfaceMode===mode||!commitField('interfaceMode',mode))return;
+ if(!['green','glass'].includes(mode)||db.interfaceMode===mode||!changeInterface(mode))return;
  greenFilter='all';dockLens.reset();barNode.replaceChildren();
  draw(true);if(!player.hidden)full();looks();sheet.scrollTop=0
 }

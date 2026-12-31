@@ -10,18 +10,28 @@ const pcSend=(type,args={})=>{
 };
 function pcName(){return pcLink.name||'PC'}
 function pcPanel(){
- const messages={idle:'Abre Nextbox Connect en la PC. Conecta ambos dispositivos a la misma red y escanea el QR de tu pantalla.',connecting:'Vinculando… Si aparece una solicitud en tu PC, pulsa Permitir.',offline:'No se encontró la PC en esta red.',denied:'La PC rechazó el acceso. Usa un QR nuevo.',certificate:'La huella no coincide. Verifica que sea tu PC y escanea un QR nuevo en su pantalla.',clock:'Certificado fuera de vigencia. Revisa la fecha y hora de ambos equipos.',address:'El certificado no corresponde a esta dirección. Revisa la red elegida en la PC.',tls:'No se pudo establecer la conexión segura. Comprueba la versión de Nextbox y la red privada.',invalid:'El código o la respuesta de la PC no es compatible.',timeout:'La PC no respondió a tiempo.'};
+ const messages={
+ scanning:'Lee el QR que acabas de generar en tu PC.',
+ reading:'Leyendo el QR en el teléfono…',
+ approval:'Comprueba la dirección y la huella en la PC. Si coinciden, pulsa Permitir en la PC antes de 35 segundos.',
+ interrupted:'Se interrumpió la vinculación. Genera un QR nuevo y deja abierta esta pantalla.',
+ image:'No se pudo leer la imagen. Elige una captura nítida con el QR completo de tu propia PC.',
+ scanner:'No se pudo abrir el lector. Prueba con una imagen local del QR.',
+ idle:'Abre Nextbox Connect en la PC. Conecta ambos dispositivos a la misma red y escanea el QR de tu pantalla.',connecting:'Conectando con la PC…',offline:'No se encontró la PC. Usa la misma red local y revisa la dirección elegida en Nextbox Connect.',denied:pcLink.pairing?'La PC rechazó la solicitud o venció el QR. Genera uno nuevo y aprueba el acceso en la PC.':'La PC rechazó la sesión guardada. Cierra otras sesiones y vuelve a vincular.',certificate:'La identidad no coincide. No se envió la clave. Comprueba la dirección y la huella en tu PC antes de volver a vincular.',clock:'Certificado fuera de vigencia. Revisa la fecha y hora de ambos equipos.',address:'El certificado no corresponde a esta dirección. Revisa la red elegida en la PC.',tls:'No se pudo establecer la conexión segura. Comprueba la versión de Nextbox y la red privada.',invalid:'El código o la respuesta de la PC no es compatible.',timeout:'La PC no respondió a tiempo. Verifica la red y que Nextbox Connect esté abierto.'};
  const control=(cmd,key,label)=>B('pcControl',icon(key,false,26),'icon',cmd,label);
- const live='<div class="pcStatus">'+icon('custom')+esc('Conectado a '+pcName())+'</div>'+
+ const detail=pcLink.endpoint&&pcLink.fingerprint?'<div class="pcEndpoint"><b>'+esc(pcLink.endpoint)+'</b><span>Huella esperada · '+esc(pcLink.fingerprint)+'</span></div>':'';
+ const busy=['scanning','reading','approval','connecting'].includes(pcLink.status);
+ const live='<div class="pcStatus">'+icon('monitorMusic')+esc('Conectado a '+pcName())+'</div>'+
  '<div id="pcArt"></div><h3 id="pcTitle"></h3><p id="pcArtist"></p>'+
  '<input type="range" id="pcSeek" min="0" max="1000" aria-label="Posición en PC"><div class="meta"><span id="pcPos"></span><span id="pcDuration"></span></div>'+
  '<div class="pcControls">'+control('shuffle','shuffle','Aleatorio')+control('previous','prev','Anterior')+control('toggle','play','Reproducir')+control('next','next','Siguiente')+control('repeat','repeat','Repetición')+'</div>'+
  '<label class="line pcVolume">Volumen<input type="range" id="pcVolume" min="0" max="100"><span></span></label>'+
  action('pcSearch','search','Buscar en PC')+action('pcQueue','queue','Cola de la PC');
- show('connect','Nextbox Connect',(pcOnline()?live:'<p class="sub" role="status">'+esc(messages[pcLink.status]||messages.offline)+'</p>')+
- (!pcOnline()&&pcLink.paired&&pcLink.status!=='connecting'?action('pcRetry','sync','Volver a conectar','',pcName()):'')+
- action('pcScan','grid',pcLink.paired?'Vincular otra PC por QR':'Vincular por QR')+
- (pcLink.paired?action('pcForget','minus','Desvincular PC'):''));
+ show('connect','Nextbox Connect',(pcOnline()?live:'<p class="sub" role="status">'+esc(messages[pcLink.status]||messages.offline)+'</p>'+detail)+
+ (!pcOnline()&&pcLink.paired&&!busy?action('pcRetry','sync','Volver a conectar','',pcName()):'')+
+ (busy?'':action('pcScan','qrScan',pcLink.paired?'Vincular otra PC por QR':'Vincular por QR')+
+ action('pcScanFile','custom','Leer QR desde una imagen','','Solo de tu PC · No compartas el QR'))+
+ (pcLink.paired?action('pcForget','unlink','Desvincular PC'):''));
  if(pcOnline())paintPc()
 }
 function paintPc(){
@@ -95,7 +105,7 @@ function pcListPanel(){
   action('pcListSend','play','Reproducir en PC','playList','Sin guardar la lista')+
   action('pcListSend','download','Enviar a PC','saveList','Guardar en su biblioteca')+
   action('pcListSend','queue','Añadir a la cola','enqueue','Al final de la cola de la PC')):
-  action('pcOpen','custom','Nextbox Connect','','Vincular una PC');
+  action('pcOpen','monitorMusic','Nextbox Connect','','Vincular una PC');
  show('shareList','Compartir playlist','<div class="line pcListHead">'+mosaic(pl.tracks)+title(pl.name,count+' canciones')+'</div>'+
   (count>publicCount?'<p class="sub">Se omiten '+(count-publicCount)+' pistas locales o sin enlace público.</p>':'')+
   remote+'<h3>Otras opciones</h3>'+action('pcListCard','share','Compartir tarjeta o enlace')+(shortLinks?action('pcShort','link','Crear enlace corto'):'')+
@@ -111,7 +121,7 @@ function pcTransfer(type,pl){
  if(dialog==='shareList')pcListPanel();else pcPanel()
 }
 const pcActions={
- pcOpen:pcPanel,pcScan:()=>send('pc',{action:'scan'}),pcRetry:()=>send('pc',{action:'retry'}),
+ pcOpen:pcPanel,pcScanFile:()=>send('pc',{action:'scanFile'}),pcScan:()=>send('pc',{action:'scan'}),pcRetry:()=>send('pc',{action:'retry'}),
  pcForget:()=>send('pc',{action:'forget'}),pcSearch,
  pcControl(cmd){
   if(cmd==='toggle')return pcSend(pcNow.playing?'pause':'play');

@@ -2,7 +2,36 @@
 // Only local assets. The downloaded manifest can select a layout, never inject markup.
 const duoArt=()=>'url("duo-dj.webp")';
 const duoOn=()=>activePack()?.layout==='duo'&&activePack().id==='menta-coral';
-function duoInit(){document.body.classList.toggle('duo',duoOn())}
+// A player can use a downloaded skin even if Home still uses a stock interface.
+const kitKeys=['shape','skipStyle','lineStyle'];
+const kitPack=id=>installedUI.find(p=>'pack:'+p.id===id);
+function playerChoice(key){
+ const custom=db.playerKit?.[key];
+ if(key==='style'){
+  if(custom==='stock')return db.style;
+  if(kitPack(custom))return custom;
+  return activePack()?db.interfaceMode:db.style
+ }
+ if(!kitKeys.includes(key)||custom==='stock')return db[key];
+ if(kitPack(custom)?.layout==='duo')return custom;
+ const look=playerChoice('style');
+ return kitPack(look)?.layout==='duo'?look:db[key]
+}
+function playerLook(){
+ const choice=playerChoice('style');
+ return kitPack(choice)?.player||db.style
+}
+const useDuo=key=>playerChoice(key)==='pack:menta-coral';
+function duoInit(){
+ for(const [name,on] of Object.entries({duo:duoOn(),duoPlayer:useDuo('style'),duoPlay:useDuo('shape'),duoSkip:useDuo('skipStyle'),duoWaveOn:useDuo('lineStyle')}))
+  document.body.classList.toggle(name,on)
+}
+function changeInterface(mode){
+ const old=db.interfaceMode,kit=db.playerKit;
+ db.interfaceMode=mode;db.playerKit={};
+ if(profileStore.save(db,['interfaceMode','playerKit']))return true;
+ db.interfaceMode=old;db.playerKit=kit;return false
+}
 function duoFeatures({featured,recent}){
  // The standard carousel reserves its first six songs. Keep them reachable below the illustrated header.
  const seen=new Set(recent.slice(0,6).map(mixKey));

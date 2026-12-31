@@ -7,7 +7,7 @@ import com.discord.socialsdk.DiscordSocialSdkInit;
 
 /** Publish from the media session, including when the WebView is paused. Main looper only. */
 final class DiscordPresence {
-    private static native void publish(byte[] title,byte[] artist,long start,long end);
+    private static native void publish(byte[] title,byte[] artist,byte[] cover,long start,long end);
     private static native int pump();
     private static native void release();
     private final Deck d;
@@ -31,6 +31,28 @@ final class DiscordPresence {
         while(s.getBytes(StandardCharsets.UTF_8).length>120)s=s.substring(0,s.offsetByCodePoints(s.length(),-1));
         return s.getBytes(StandardCharsets.UTF_8);
     }
+    // Use the public thumbnail from the queue, never a local media URI or signed query.
+    static String artwork(String source,String id){
+        try{
+            java.net.URI uri=java.net.URI.create(source);
+            String host=uri.getHost();
+            if(host!=null&&"https".equalsIgnoreCase(uri.getScheme())&&uri.getRawUserInfo()==null&&uri.getPort()==-1
+                    &&host.toLowerCase(java.util.Locale.ROOT).matches("([a-z0-9-]+\\.)*(ytimg\\.com|googleusercontent\\.com|ggpht\\.com|sndcdn\\.com|bcbits\\.com|mzstatic\\.com|scdn\\.co)")){
+                String path=uri.getRawPath();
+                if(path!=null&&path.length()>1&&path.length()+host.length()+8<=512)
+                    return "https://"+host+path;
+            }
+        }catch(IllegalArgumentException ignored){}
+        if(id!=null){
+            var m=java.util.regex.Pattern.compile("^https://(?:(?:(?:www|music|m)\\.)?youtube\\.com/(?:watch\\?v=|shorts/)|youtu\\.be/)([\\w-]{11})(?:[?&#].*)?$").matcher(id);
+            if(m.matches())return "https://i.ytimg.com/vi/"+m.group(1)+"/hqdefault.jpg";
+        }
+        return "";
+    }
+    private String artwork(){
+        try{return artwork(d.at(d.player.getCurrentMediaItemIndex()).optString("cover"),d.current());}
+        catch(Exception ignored){return "";}
+    }
     private void unavailable(){
         clear();ready=false;failed=true;
         d.notifyUi("No se pudo iniciar la actividad de Discord en este dispositivo.");
@@ -46,10 +68,11 @@ final class DiscordPresence {
         long pos=Math.max(0,p.getCurrentPosition()),dur=p.getDuration();
         double rate=Math.max(.05,p.getPlaybackParameters().speed);
         long start=now-Math.round(pos/rate);
-        String key=d.current()+"\n"+title+"\n"+artist+"\n"+dur+"\n"+rate;
+        String cover=artwork();
+        String key=cover+"\n"+d.current()+"\n"+title+"\n"+artist+"\n"+dur+"\n"+rate;
         if(running&&key.equals(last)&&Math.abs(start-since)<1500)return;
         try{
-            publish(utf8(title),utf8(artist),start,dur>pos?start+Math.round(dur/rate):0);
+            publish(utf8(title),utf8(artist),cover.getBytes(StandardCharsets.UTF_8),start,dur>pos?start+Math.round(dur/rate):0);
             last=key;since=start;ticks=0;nextRetry=SystemClock.elapsedRealtime()+45000;
             if(!running){running=true;d.main.post(tick);}
         }catch(RuntimeException|LinkageError e){unavailable();}

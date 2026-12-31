@@ -19,7 +19,7 @@ std::string utf8(JNIEnv* env,jbyteArray data) {
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_io_github_boxhibi_nyxbox_DiscordPresence_publish(
-    JNIEnv* env,jclass,jbyteArray title,jbyteArray artist,jlong start,jlong end) {
+    JNIEnv* env,jclass,jbyteArray title,jbyteArray artist,jbyteArray cover,jlong start,jlong end) {
     if(!client){
         client=std::make_shared<discordpp::Client>();
         client->SetApplicationId(NEXTBOX_APP_ID);
@@ -29,8 +29,17 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_boxhibi_nyxbox_DiscordPresence_
     a.SetDetails(utf8(env,title));
     a.SetState(utf8(env,artist));
     discordpp::ActivityAssets assets;
-    assets.SetLargeImage("https://nextbox-store.onrender.com/nextbox.png");
-    assets.SetLargeText("Nextbox");
+    const std::string logo="https://nextbox-store.onrender.com/nextbox.png";
+    const auto art=utf8(env,cover);
+    if(art.empty()){
+        assets.SetLargeImage(logo);
+        assets.SetLargeText("Nextbox");
+    }else{
+        assets.SetLargeImage(art);
+        assets.SetLargeText(utf8(env,title));
+        assets.SetSmallImage(logo);
+        assets.SetSmallText("Nextbox");
+    }
     a.SetAssets(assets);
     discordpp::ActivityTimestamps times;
     times.SetStart(start);

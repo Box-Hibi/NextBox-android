@@ -1,8 +1,13 @@
 'use strict';
 const shopSections=['old','discover','picks','clips','shelves','more','genresGrid'];
-const shopButtons={explore:['explore','Explora'],openWorld:['disc','Radio mundo'],pcOpen:['custom','PC'],inbox:['grid','Avisos'],looks:['tune','Apariencia'],dj:['music','DJ Hibi']};
+const shopButtons={explore:['explore','Explora'],openWorld:['disc','Radio mundo'],pcOpen:['monitorMusic','PC'],inbox:['grid','Avisos'],looks:['tune','Apariencia'],dj:['music','DJ Hibi']};
 const shopId=id=>typeof id==='string'&&/^[a-z0-9_-]{1,40}$/.test(id);
 const shopMeta=p=>shopId(p?.id)&&typeof p.name==='string'&&p.name.trim().length>0&&p.name.length<=55&&Number.isSafeInteger(p.version)&&p.version>0&&typeof p.accent==='string'&&/^#[a-f0-9]{6}$/i.test(p.accent);
+function migrateStyle(key){
+ if(key==='vinyl'||key==='disc')return 'turntable';
+ if(key==='classic'||key==='compact'||key==='frost')return 'immersive';
+ return key
+}
 function readPack(p){
  const order=(a,keys)=>Array.isArray(a)&&a.length<=keys.length&&new Set(a).size===a.length&&a.every(k=>keys.includes(k));
  if(!shopMeta(p)||p.format!=='nextui-1'||!order(p.sections,shopSections)||!order(p.shortcuts,Object.keys(shopButtons))||
@@ -11,7 +16,7 @@ function readPack(p){
     !['ripple','turntable','green','round','frost','immersive','classic','vinyl','poster','disc','compact'].includes(p.player))return null;
  const {id,name,accent,version,sections,shortcuts,navigation,icons,density,player,format}=p;
  const layout=id==='menta-coral'&&p.layout==='duo'?'duo':undefined;
- return {id,name,accent,version,sections,shortcuts,navigation,icons,density,player,format,layout}
+ return {id,name,accent,version,sections,shortcuts,navigation,icons,density,player:layout==='duo'?'classic':migrateStyle(player),format,layout}
 }
 let installedUI=[],shop={linked:false},shopList=[],shopTab='new',shopSelected='',shopBusy=false,shopError='',shopFilter='';
 try{installedUI=JSON.parse(localStorage.getItem('nb-installed')||'[]').slice(0,60).map(readPack).filter(Boolean)}catch{}
@@ -34,7 +39,7 @@ function presenceAction(){
  return shop.linked&&shop.rpc?action('storePresence','music','Mostrar música en Discord','',shop.presence?'Activado':'Desactivado'):''
 }
 function storeEntry(){
- return action('storeOpen','grid','Nextbox Store','',shop.linked?'@'+shop.username:'Vincular Discord')+
+ return action('storeOpen','storeBag','Nextbox Store','',shop.linked?'@'+shop.username:'Vincular Discord')+
   presenceAction()
 }
 function saveInstalled(list){
@@ -61,8 +66,8 @@ function profileSocial(){
  const status=shop.rpc?B('storePresence','Mostrar lo que escucho<span class="switch '+(shop.presence?'on':'')+'"></span>','setting').replace('<button ','<button role="switch" aria-checked="'+!!shop.presence+'" '):'<strong>Actividad en Discord</strong>';
  return '<div class="accountArea">'+(shop.linked?'<div class="presencePane">'+status+'<div id="presenceView">'+presenceView()+'</div></div>':
  discordButton()+'<small>Conserva tu música local y usa el nombre y la foto de Discord para abrir la tienda.</small>')+
- B('storeOpen','<span class="shopLogo">'+icon('grid')+'</span>'+title('Nextbox Store',shop.linked?'Explora interfaces':'Requiere Discord')+icon('arrow',false,18),'line storeLink')+
- (shop.linked?action('manageProfile','user','Administrar cuenta'):'')+'</div>'
+ B('storeOpen','<span class="shopLogo">'+icon('storeBag')+'</span>'+title('Nextbox Store',shop.linked?'Explora interfaces':'Requiere Discord')+icon('arrow',false,18),'line storeLink')+
+ (shop.linked?action('manageProfile','accountEdit','Administrar cuenta'):'')+'</div>'
 }
 let savedThemes=[];
 try{savedThemes=JSON.parse(localStorage.getItem('nb-wishes')||'[]').filter(shopId).slice(-100)}catch{}
@@ -129,7 +134,7 @@ function storeEvent(v){
   const p=readPack(v.pack),entry=shopList.find(x=>x.id===v.id);
   if(!p||p.id!==v.id||p.version!==entry?.version||p.name!==entry.name||p.accent!==entry.accent)return toast('Paquete inválido. Actualiza el catálogo.');
   if(!saveInstalled([p,...installedUI.filter(x=>x.id!==p.id)]))return;
-  if(activePack()?.id===p.id)redrawPack();
+  if(activePack()?.id===p.id||Object.values(db.playerKit||{}).includes('pack:'+p.id))redrawPack();
   looks('app');toast('Interfaz instalada. Puedes elegirla en Apariencia.');return
  }
  const prior=shop.linked,identity=[prior,shop.username,shop.displayName,shop.avatarUrl,shop.rpc,shop.presence].join('|');
@@ -160,11 +165,10 @@ function storeEvent(v){
 function syncDiscord(t){updateStorePreview(t)}
 const shopActions={
  useDiscord(){if(shop.linked)chooseArtists()},
- useDiscord(){if(shop.linked)chooseArtists()},
  profileLogin(){send('store',{op:'login',profile:true})},
  manageProfile(){
   if(!shop.linked)return;
-  show('account','Administrar cuenta',profileIdentity()+'<p class="sub">Al desvincular volverás a tu perfil local. Tus canciones y listas seguirán en el teléfono.</p>'+action('storeUnlink','minus','Desvincular Discord')+action('close','back','Volver'))
+  show('account','Administrar cuenta',profileIdentity()+'<p class="sub">Al desvincular volverás a tu perfil local. Tus canciones y listas seguirán en el teléfono.</p>'+action('storeUnlink','unlink','Desvincular Discord')+action('close','back','Volver'))
  },
  shopBack:storeView,
  shopNow(){close();full()},
@@ -193,10 +197,13 @@ const shopActions={
    (local?action('applyPack','check','Aplicar',id)+action('removePack','trash','Desinstalar',id):''))
  },
  storeInstall(id){if(shop.linked&&shopSelected===id&&dialog==='shopDetail'&&!shopBusy){shopBusy=true;const btn=sheet.querySelector('[data-do=storeInstall]');if(btn){btn.disabled=true;btn.textContent='Instalando…'}send('store',{op:'install',id})}},
- applyPack(id){if(installedUI.some(p=>p.id===id)&&commitField('interfaceMode','pack:'+id)){redrawPack();looks('app')}},
+ applyPack(id){if(installedUI.some(p=>p.id===id)&&changeInterface('pack:'+id)){redrawPack();looks('app')}},
  removePack(id){
-  if(activePack()?.id===id&&!commitField('interfaceMode','glass'))return;
-  if(saveInstalled(installedUI.filter(p=>p.id!==id))){redrawPack();storeView()}
+  if(activePack()?.id===id&&!changeInterface('glass'))return;
+  if(saveInstalled(installedUI.filter(p=>p.id!==id))){
+   for(const key of Object.keys(db.playerKit||{}))if(db.playerKit[key]==='pack:'+id)delete db.playerKit[key];
+   save();redrawPack();storeView()
+  }
  }
 };
 document.addEventListener('input',e=>{if(shop.linked&&e.target.id==='shopQuery'){shopFilter=e.target.value;$('#shopRows').innerHTML=shopRows()}});

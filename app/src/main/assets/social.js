@@ -199,7 +199,7 @@ function shareJson(nextbox=false){
 function receiveJson(doc){
  try{
   const data=JSON.parse(doc.text);
-  if(data.format==='nyx-theme-1'&&validTheme(data))return previewTheme(data);
+  if(data.format==='nyx-theme-1'){data.style=migrateStyle(data.style);if(validTheme(data))return previewTheme(data)}
   if(data.format!=='nyx-playlist-1'||!Array.isArray(data.tracks)||data.tracks.length>1000)throw Error();
   const songs=data.tracks.map(exportTrack).filter(Boolean);
   if(!songs.length)throw Error();
@@ -217,8 +217,9 @@ function stripTheme(t){
 }
 function themeGallery(data){
  if(dialog!=='themes')return;
- const received=Array.isArray(data?.themes)?data.themes.slice(0,60).filter(validTheme):[];
- themes16=received.length?received:communitySeed.themes;
+ const compatible=t=>({...t,style:migrateStyle(t?.style)});
+ const received=Array.isArray(data?.themes)?data.themes.slice(0,60).map(compatible).filter(validTheme):[];
+ themes16=received.length?received:communitySeed.themes.map(compatible);
  show('themes','Temas',`<p class="sub">${received.length?'Catálogo de GitHub':'Colección incluida'}</p><div class="themeGrid">${themes16.map((t,i)=>B('preview16',`<i style="background:${t.theme}">${icon('play',true,23)}</i><strong>${esc(t.name)}</strong><small>${esc(skins[t.style])}</small>`,'tile16',i)).join('')}</div>`+action('sendTheme','share','Compartir mi tema'))
 }
 function previewTheme(t){
@@ -312,7 +313,7 @@ const socialActions={
  sendTheme(){sharedSelection=stripTheme({...db,name:'Mi tema'});sharePanel('Mi tema','Color, fondo, botones y reproductor')},
  preview16(i){previewTheme(themes16[i])},
  apply16(){if(!validTheme(pendingTheme))return;
-  const patch={colorMode:'manual',dynamic:pendingTheme.backdrop==='art'};
+  const patch={playerKit:{style:'stock'},colorMode:'manual',dynamic:pendingTheme.backdrop==='art'};
   for(const k of ['theme','style','lineStyle','shape','backdrop'])patch[k]=pendingTheme[k];
   if(!profileStore.save({...db,...patch},Object.keys(patch)))return;
   Object.assign(db,patch);apply();close();draw();if(!player.hidden)full();toast('Tema guardado')}

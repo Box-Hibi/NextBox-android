@@ -382,12 +382,26 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 island.layout(false);
                 if(Math.abs(island.params.x+island.params.width/2-island.cx)>1||island.params.y>island.cy)
                     throw new AssertionError("La isla no coincide con la cámara");
-                island.open("now");
+                if(island.params.width>controls.dp(86)||island.params.height+island.params.y<island.top+controls.dp(22))
+                    throw new AssertionError("La zona táctil no sale de la barra de estado");
+                if(!island.bar.performLongClick()||!island.expanded)throw new AssertionError("Pulsación larga de la isla");
+                island.collapse();
+                if(!island.bar.performClick())throw new AssertionError("Toque de la isla");
                 if(!island.expanded||panel.expanded||island.params.y<island.top)
                     throw new AssertionError("Los controles invaden la cámara");
                 island.open("queue");
                 if(island.list.getCount()!=1)throw new AssertionError("Cola flotante");
                 island.collapse();controls.close();
+                var songRows=new JSONArray().put(new JSONObject().put("id","track").put("title","No me olvides").put("artist","José"))
+                    .put(new JSONObject().put("id","list").put("kind","list").put("title","No me olvides"));
+                var hits=new JSONArray();var seenIds=new java.util.HashSet<String>();
+                FloatControls.appendSongs(hits,seenIds,songRows,FloatControls.words("JOSE no").split(" "));
+                FloatControls.appendSongs(hits,seenIds,songRows,null);
+                if(hits.length()!=1||!"track".equals(hits.getJSONObject(0).getString("id")))throw new AssertionError("Búsqueda flotante");
+                if(!DiscordPresence.artwork("file:///sdcard/cover.jpg","local").isEmpty()||
+                    !DiscordPresence.artwork("https://i.ytimg.com.invalid/c.jpg","local").isEmpty()||
+                    !DiscordPresence.artwork("https://i.ytimg.com/c.jpg?private=1","local").equals("https://i.ytimg.com/c.jpg"))
+                    throw new AssertionError("Portada privada o inválida");
                 return null;
             });
             ui(()->{
