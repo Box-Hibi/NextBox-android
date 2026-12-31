@@ -1,0 +1,16 @@
+{
+  "id":"orbita-chrome",
+  "name":"Órbita Chrome",
+  "version":1,
+  "format":"nextui-1",
+  "minCode":48,
+  "layout":"orbit",
+  "player":"classic",
+  "accent":"#d2ff29",
+  "icons":"bold",
+  "density":"normal",
+  "navigation":["home","search","library","user"],
+  "shortcuts":[],
+  "sections":["old","discover","picks","clips","shelves","more","genresGrid"],
+  "description":"Inicio en blanco y negro, biblioteca con estrellas cromadas y reproductor de vinilo con detalles lima. Para el diseño completo usa Nextbox 2.1.0 beta 35 o posterior."
+}

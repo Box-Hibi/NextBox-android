@@ -21,8 +21,32 @@ final class FloatControls {
     final ThreadPoolExecutor worker=new ThreadPoolExecutor(2,2,20,TimeUnit.SECONDS,
         new LinkedBlockingQueue<>(2),new ThreadPoolExecutor.DiscardOldestPolicy());
     boolean outside;
+    final CoverStore thumbs=new CoverStore();
+    final ThreadPoolExecutor images=new ThreadPoolExecutor(2,2,10,TimeUnit.SECONDS,
+        new LinkedBlockingQueue<>(24),new ThreadPoolExecutor.DiscardOldestPolicy());
+    Panel preview;
+    void adjust(String id,String key,int value){
+        if(preview==null||preview!=panel(id)||preview.bar==null||preview.expanded)return;
+        if(!key.matches("scale|opacity|x|y"))return;
+        preview.temp=key;
+        preview.tempValue=switch(key){
+            case "scale" -> clamp(value,80,135);
+            case "opacity" -> clamp(value,52,98);
+            case "x" -> clamp(value,-180,180);
+            default -> clamp(value,-24,100);
+        };
+        preview.layout(false);
+        preview.temp="";
+    }
+    final Runnable endPreview=()->{preview=null;refresh();};
+    void preview(String id){
+        d.main.removeCallbacks(endPreview);
+        preview=id.isEmpty()?null:panel(id);
+        if(preview!=null)d.main.postDelayed(endPreview,60000);
+        refresh();
+    }
     int accent=0xff6df3c8;
-    FloatControls(Deck service){d=service;worker.allowCoreThreadTimeOut(true);}
+    FloatControls(Deck service){d=service;worker.allowCoreThreadTimeOut(true);images.allowCoreThreadTimeOut(true);}
     int dp(int x){return Math.round(d.getResources().getDisplayMetrics().density*x);}
     SharedPreferences prefs(){return d.getSharedPreferences("float",0);}
     Panel panel(String id){return "island".equals(id)?island:floating;}
@@ -87,16 +111,18 @@ final class FloatControls {
         }}catch(JSONException ignored){}
         return out;
     }
-    void background(boolean b){outside=b;refresh();}
+    void background(boolean b){outside=b;preview("");}
     void refresh(){floating.refresh();island.refresh();}
-    void close(){floating.remove();island.remove();worker.shutdownNow();}
+    void close(){floating.remove();island.remove();worker.shutdownNow();images.shutdownNow();thumbs.stop();d.main.removeCallbacks(endPreview);}
     final class Panel {
         final boolean camera;
         final String prefix;
         Panel(boolean cam){camera=cam;prefix=cam?"island.":"";}
         boolean active(){return prefs().getBoolean(prefix+"on",false)&&Settings.canDrawOverlays(d);}
-        boolean flag(String k){return prefs().getBoolean(prefix+k,!k.equals("hide")&&!k.equals("below"));}
-        int number(String k){return prefs().getInt(prefix+k,k.equals("scale")?100:k.equals("opacity")?86:0);}
+        boolean flag(String k){return prefs().getBoolean(prefix+k,!k.equals("hide"));}
+        String temp="";
+        int tempValue;
+        int number(String k){return k.equals(temp)?tempValue:prefs().getInt(prefix+k,k.equals("scale")?100:k.equals("opacity")?86:0);}
         boolean showLyrics(){return bar!=null&&expanded&&mode.equals("now");}
         WindowManager.LayoutParams params;
         WindowManager wm;
@@ -249,7 +275,7 @@ final class FloatControls {
         }
         TextView text(LinearLayout parent,int size,int color,boolean bold){
             TextView v=new TextView(d);v.setTextSize(size);v.setTextColor(color);v.setSingleLine();v.setEllipsize(TextUtils.TruncateAt.END);
-            v.setIncludeFontPadding(false);
+            v.setIncludeFontPadding(true);v.setLetterSpacing(bold?-0.018f:0f);
             v.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
             parent.addView(v,-1,-2);return v;
         }
@@ -304,15 +330,15 @@ final class FloatControls {
             // grip in the app area. Do not place a full-width touch window over the shade.
             int safe=Math.max(top,dp(24));
             int offset=dp(number("x"));
-            int corridor=Math.min(Math.round(width*.23f),dp(100))-2*Math.abs(cx+offset-width/2);
-            boolean detached=flag("below")||landscape||corridor<Math.max(dp(62),lens+dp(45));
+            int corridor=Math.min(Math.round(width*.205f),dp(100))-2*Math.abs(cx+offset-width/2);
+            boolean detached=flag("below")||lens==0&&flag("auto")||landscape||corridor<Math.max(dp(62),lens+dp(45));
             int wanted=dp(82*scale/100);
             params.width=detached?Math.min(width,Math.max(dp(78),wanted)):
                 Math.min(corridor,Math.max(Math.max(dp(62),lens+dp(45)),wanted));
             int h=dp(32);
             pillY=detached?safe+dp(3+Math.max(0,number("y"))):Math.max(0,cy-h/2+dp(number("y")));
             boolean grip=pillY<safe;
-            params.height=grip?Math.max(h+dp(15),safe-pillY+dp(26)):dp(46);
+            params.height=grip?Math.max(h+dp(15),safe-pillY+dp(35)):dp(46);
             bar.setBackground(surface(23,0xff060609,0xff010103));
             bar.setContentDescription("Isla dinámica · abrir controles de música");
             bar.setOnClickListener(v->open("now"));
@@ -344,8 +370,8 @@ final class FloatControls {
                     @Override protected void onDraw(Canvas c){
                         float x=getWidth()/2f,y=getHeight()-dp(14);
                         pen.setColor(0xffe1e2e7);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(dp(2));
-                        c.drawLine(x-dp(6),y,x,y+dp(3),pen);
-                        c.drawLine(x+dp(6),y,x,y+dp(3),pen);
+                        c.drawLine(x-dp(10),y,x+dp(10),y,pen);
+
                     }
                 },-1,-1);
             }
@@ -381,7 +407,7 @@ final class FloatControls {
                 artist.setPadding(0,dp(3),0,0);
                 heart=chip(topRow,"♡","Favorito",false,v->{try{d.browser.toggleFavorite();update();}catch(Exception e){notice("No se pudo cambiar el favorito");}});
                 heart.setTextSize(24);heart.setLayoutParams(new LinearLayout.LayoutParams(dp(42),-1));
-                TextView fold=chip(topRow,"⌃","Minimizar",false,v->collapse());fold.setTextSize(21);fold.setLayoutParams(new LinearLayout.LayoutParams(dp(35),-1));
+                TextView fold=chip(topRow,"−","Minimizar",false,v->collapse());fold.setTextSize(21);fold.setLayoutParams(new LinearLayout.LayoutParams(dp(35),-1));
                 if(playing)transport(unit);else library(unit);
                 var tabs=row(bar,unit);
                 chip(tabs,"Sonando","Reproducción",playing,v->open("now"));
@@ -545,16 +571,32 @@ final class FloatControls {
                 public View getView(int i,View recycled,ViewGroup parent){
                     LinearLayout item=(LinearLayout)recycled;
                     if(item==null){
-                        item=new LinearLayout(d);item.setOrientation(LinearLayout.VERTICAL);item.setGravity(Gravity.CENTER_VERTICAL);
+                        item=new LinearLayout(d);item.setOrientation(LinearLayout.HORIZONTAL);item.setGravity(Gravity.CENTER_VERTICAL);
                         item.setPadding(dp(10),dp(7),dp(10),dp(7));item.setMinimumHeight(dp(54));
-                        text(item,16,WHITE,true);text(item,13,0xffc5cbd2,false).setPadding(0,dp(2),0,0);
+                        var image=new ImageView(d);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        image.setBackground(surface(10,0xff303442,0xff232635));image.setClipToOutline(true);
+                        item.addView(image,dp(46),dp(46));
+                        var names=new LinearLayout(d);names.setOrientation(LinearLayout.VERTICAL);
+                        names.setPadding(dp(12),0,0,0);item.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+                        text(names,16,WHITE,true);text(names,13,0xffc5cbd2,false).setPadding(0,dp(2),0,0);
                     }
                     var t=getItem(i);if(t==null)t=new JSONObject();
-                    var name=(TextView)item.getChildAt(0);
+                    var names=(LinearLayout)item.getChildAt(1);
+                    var name=(TextView)names.getChildAt(0);
+                    var image=(ImageView)item.getChildAt(0);
+                    var tracks=t.optJSONArray("tracks");
+                    JSONObject song=playlists&&tracks!=null?tracks.optJSONObject(0):t;
+                    String url=song==null?"":DiscordPresence.artwork(song.optString("cover"),song.optString("id"));
+                    image.setTag(url);image.setImageResource(R.drawable.cat_notice);
+                    if(!url.isEmpty())images.execute(()->{
+                        try{
+                            Bitmap bmp=thumbs.thumbnail(android.net.Uri.parse(url));
+                            if(bmp!=null)d.main.post(()->{if(url.equals(image.getTag()))image.setImageBitmap(bmp);});
+                        }catch(Exception ignored){}
+                    });
                     name.setText(t.optString(playlists?"name":"title","Sin título"));
                     name.setTextColor(d.current().equals(t.optString("id"))?accent:WHITE);
-                    JSONArray tracks=t.optJSONArray("tracks");
-                    ((TextView)item.getChildAt(1)).setText(playlists?(tracks==null?0:tracks.length())+" canciones":t.optString("artist"));
+                    ((TextView)names.getChildAt(1)).setText(playlists?(tracks==null?0:tracks.length())+" canciones":t.optString("artist"));
                     return item;
                 }
             });
@@ -620,7 +662,7 @@ final class FloatControls {
             update();d.main.postDelayed(this,expanded?450:1250);
         }};
         void refresh(){
-            if(!outside||d.current().isEmpty()||!active()||flag("hide")&&!d.player.getPlayWhenReady()){
+            if(!active()||preview!=this&&(!outside||d.current().isEmpty()||flag("hide")&&!d.player.getPlayWhenReady())){
                 if(bar!=null)remove();return;
             }
             if(bar!=null){update();return;}

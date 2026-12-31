@@ -9,6 +9,15 @@ const pcSend=(type,args={})=>{
  return id
 };
 function pcName(){return pcLink.name||'PC'}
+let nearbyPCs=[],pcDiscovering=false;
+function nearbyRows(){
+ const el=$('#nearbyPCs');if(!el)return;
+ el.innerHTML=nearbyPCs.map((p,i)=>action('pcNearby','monitorMusic',p.name,String(i),p.ip+':'+p.port+(pcLink.paired?' · Reconectar':' · Leer QR'))).join('')+
+ '<p class="sub">'+(pcDiscovering?'Buscando equipos en tu red…':nearbyPCs.length?'Comprueba el nombre en Windows.':'Sin anuncios de Nextbox. También puedes usar el QR.')+'</p>'
+}
+function discoverPCs(){
+ nearbyPCs=[];pcDiscovering=true;nearbyRows();send('pc',{action:'discover'})
+}
 function pcPanel(){
  const messages={
  scanning:'Lee el QR que acabas de generar en tu PC.',
@@ -17,7 +26,7 @@ function pcPanel(){
  interrupted:'Se interrumpió la vinculación. Genera un QR nuevo y deja abierta esta pantalla.',
  image:'No se pudo leer la imagen. Elige una captura nítida con el QR completo de tu propia PC.',
  scanner:'No se pudo abrir el lector. Prueba con una imagen local del QR.',
- idle:'Abre Nextbox Connect en la PC. Conecta ambos dispositivos a la misma red y escanea el QR de tu pantalla.',connecting:'Conectando con la PC…',offline:'No se encontró la PC. Usa la misma red local y revisa la dirección elegida en Nextbox Connect.',denied:pcLink.pairing?'La PC rechazó la solicitud o venció el QR. Genera uno nuevo y aprueba el acceso en la PC.':'La PC rechazó la sesión guardada. Cierra otras sesiones y vuelve a vincular.',certificate:'La identidad no coincide. No se envió la clave. Comprueba la dirección y la huella en tu PC antes de volver a vincular.',clock:'Certificado fuera de vigencia. Revisa la fecha y hora de ambos equipos.',address:'El certificado no corresponde a esta dirección. Revisa la red elegida en la PC.',tls:'No se pudo establecer la conexión segura. Comprueba la versión de Nextbox y la red privada.',invalid:'El código o la respuesta de la PC no es compatible.',timeout:'La PC no respondió a tiempo. Verifica la red y que Nextbox Connect esté abierto.'};
+ idle:'Abre Nextbox Connect en la PC. Conecta ambos dispositivos a la misma red y escanea el QR de tu pantalla.',connecting:'Conectando con la PC…',offline:'No se encontró la PC. Usa la misma red local y revisa la dirección elegida en Nextbox Connect.',denied:pcLink.pairing?'La PC rechazó la solicitud o venció el QR. Genera uno nuevo y aprueba el acceso en la PC.':'La PC rechazó la sesión guardada. Cierra otras sesiones y vuelve a vincular.',certificate:'La identidad no coincide. No se envió la clave. Comprueba la dirección y la huella en tu PC antes de volver a vincular.',clock:'Certificado fuera de vigencia. Revisa la fecha y hora de ambos equipos.',address:'El certificado no corresponde a esta dirección. Revisa la red elegida en la PC.',tls:'No se pudo establecer la conexión segura. Revisa la red privada elegida en Windows y el puerto de Nextbox. Si usas VPN, prueba sin ella.',invalid:'El código o la respuesta de la PC no es compatible.',timeout:'La PC no respondió a tiempo. Verifica la red y que Nextbox Connect esté abierto.'};
  const control=(cmd,key,label)=>B('pcControl',icon(key,false,26),'icon',cmd,label);
  const detail=pcLink.endpoint&&pcLink.fingerprint?'<div class="pcEndpoint"><b>'+esc(pcLink.endpoint)+'</b><span>Huella esperada · '+esc(pcLink.fingerprint)+'</span></div>':'';
  const busy=['scanning','reading','approval','connecting'].includes(pcLink.status);
@@ -29,10 +38,12 @@ function pcPanel(){
  action('pcSearch','search','Buscar en PC')+action('pcQueue','queue','Cola de la PC');
  show('connect','Nextbox Connect',(pcOnline()?live:'<p class="sub" role="status">'+esc(messages[pcLink.status]||messages.offline)+'</p>'+detail)+
  (!pcOnline()&&pcLink.paired&&!busy?action('pcRetry','sync','Volver a conectar','',pcName()):'')+
+ (!pcOnline()&&!busy?action('pcDiscover','search','Buscar equipos cercanos')+'<div id="nearbyPCs" aria-live="polite"></div>'+
+ (pcLink.paired?'<div class="field"><input id="pcAddress" maxlength="15" placeholder="IP de tu PC vinculada" aria-label="IP local">'+I('pcAddressGo','arrow','Reconectar por IP')+'</div>':''):'')+
  (busy?'':action('pcScan','qrScan',pcLink.paired?'Vincular otra PC por QR':'Vincular por QR')+
  action('pcScanFile','custom','Leer QR desde una imagen','','Solo de tu PC · No compartas el QR'))+
  (pcLink.paired?action('pcForget','unlink','Desvincular PC'):''));
- if(pcOnline())paintPc()
+ if(pcOnline())paintPc();else if(pcDiscovering||nearbyPCs.length)nearbyRows()
 }
 function paintPc(){
  const s=pcNow;
@@ -64,6 +75,13 @@ function pcSearch(){
  $('#pcQuery').focus()
 }
 function pcEvent(m){
+ if(m.type==='scanDone'){pcDiscovering=false;nearbyRows();return}
+ if(m.type==='nearby'){
+  if(pcDiscovering&&nearbyPCs.length<16&&!nearbyPCs.some(p=>p.ip===m.ip&&p.port===m.port)){
+   nearbyPCs.push({...m,name:String(m.name).slice(0,60)});nearbyRows()
+  }
+  return
+ }
  if(m.type==='connection'){
   pcLink=m;
   if(!pcOnline()){
@@ -121,7 +139,19 @@ function pcTransfer(type,pl){
  if(dialog==='shareList')pcListPanel();else pcPanel()
 }
 const pcActions={
- pcOpen:pcPanel,pcScanFile:()=>send('pc',{action:'scanFile'}),pcScan:()=>send('pc',{action:'scan'}),pcRetry:()=>send('pc',{action:'retry'}),
+ pcOpen(){pcPanel();if($('#nearbyPCs'))discoverPCs()},
+ pcDiscover:discoverPCs,
+ pcNearby(i){
+  const p=nearbyPCs[+i];if(!p)return;
+  if(!pcLink.paired)return pcActions.pcScan();
+  send('pc',{action:'atAddress',ip:p.ip,port:p.port})
+ },
+ pcAddressGo(){
+  const ip=$('#pcAddress')?.value.trim();
+  if(!ip||!/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(ip)||ip.split('.').some(n=>+n>255))return toast('Revisa la dirección IPv4.');
+  send('pc',{action:'atAddress',ip})
+ },
+ pcScanFile:()=>send('pc',{action:'scanFile'}),pcScan:()=>send('pc',{action:'scan'}),pcRetry:()=>send('pc',{action:'retry'}),
  pcForget:()=>send('pc',{action:'forget'}),pcSearch,
  pcControl(cmd){
   if(cmd==='toggle')return pcSend(pcNow.playing?'pause':'play');

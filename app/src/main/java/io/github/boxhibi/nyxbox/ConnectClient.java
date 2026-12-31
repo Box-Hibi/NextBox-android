@@ -40,7 +40,12 @@ final class ConnectClient {
         WebSocket old=socket;socket=null;online=false;
         if(old!=null)old.cancel();
     }
+    private PcDiscovery discovery;
+    private void stopDiscovery(){
+        if(discovery!=null){discovery.stop(false);discovery=null;}
+    }
     void stop(){
+        stopDiscovery();
         stopped=true;
         if(wantsPair&&!scanning&&socket!=null)status="interrupted";
         reset();retries=0;
@@ -59,7 +64,23 @@ final class ConnectClient {
     }
     void command(JSONObject a)throws Exception{
         switch(a.optString("action")){
+            case "discover" -> {
+                stopDiscovery();
+                discovery=new PcDiscovery(host);discovery.start();
+            }
+            case "endDiscovery" -> stopDiscovery();
+            case "atAddress" -> {
+                if(online||scanning||socket!=null)return;
+                String saved=prefs().getString("peer",null);
+                if(saved==null)return;
+                JSONObject peer=new JSONObject(saved);
+                peer.put("host",a.getString("ip"));
+                if(a.has("port"))peer.put("port",a.getInt("port"));
+                stopDiscovery();retries=0;host.main.removeCallbacks(retry);
+                connect(peer.toString(),false);
+            }
             case "scan","scanFile" -> {
+                stopDiscovery();
                 reset();scanTicket++;scanning=true;wantsPair=true;retries=0;
                 device=endpoint=fingerprint="";
                 status("scanning");

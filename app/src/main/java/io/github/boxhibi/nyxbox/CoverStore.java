@@ -44,7 +44,7 @@ final class CoverStore {
             }catch(Exception ignored){}
         });
     }
-    private Bitmap thumbnail(Uri uri)throws Exception{
+    Bitmap thumbnail(Uri uri)throws Exception{
         String key=uri.toString();
         Bitmap found=recent.get(key);
         if(found!=null&&!found.isRecycled())return found;

@@ -408,6 +408,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         }
                         case "cancelImport" -> importing.cancel();
                         case "search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
+                        case "overlayAdjust" -> deck.bubble.adjust(a.optString("id"),a.optString("key"),a.optInt("value"));
+                        case "overlayPreview" -> deck.bubble.preview(a.optString("id"));
                         case "overlayTheme" -> deck.bubble.theme(a.optString("color"));
                         case "bubble","overlays" -> {
                             String id=cmd.equals("bubble")?"floating":a.optString("id");

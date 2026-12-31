@@ -15,11 +15,12 @@ function readPack(p){
     !['classic','fine','bold'].includes(p.icons)||!['roomy','normal','tight'].includes(p.density)||
     !['ripple','turntable','green','round','frost','immersive','classic','vinyl','poster','disc','compact'].includes(p.player))return null;
  const {id,name,accent,version,sections,shortcuts,navigation,icons,density,player,format}=p;
- const layout=id==='menta-coral'&&p.layout==='duo'?'duo':undefined;
- return {id,name,accent,version,sections,shortcuts,navigation,icons,density,player:layout==='duo'?'classic':migrateStyle(player),format,layout}
+ const layout=id==='orbita-chrome'?'orbit':id==='menta-coral'&&p.layout==='duo'?'duo':undefined;
+ return {id,name,accent,version,sections,shortcuts,navigation,icons,density,player:layout?'classic':migrateStyle(player),format,layout}
 }
 let installedUI=[],shop={linked:false},shopList=[],shopTab='new',shopSelected='',shopBusy=false,shopError='',shopFilter='';
 try{installedUI=JSON.parse(localStorage.getItem('nb-installed')||'[]').slice(0,60).map(readPack).filter(Boolean)}catch{}
+const isOrbit=p=>p?.id==='orbita-chrome';
 const activePack=()=>installedUI.find(p=>db.interfaceMode==='pack:'+p.id);
 function packNavigation(){return (activePack()?.navigation||Object.keys(nav)).map(k=>[k,nav[k]])}
 function packHome(parts){
@@ -29,11 +30,12 @@ function packHome(parts){
  return parts.board+parts.warning+(shortcuts?'<div class="choices shopShort">'+shortcuts+'</div>':'')+parts.emptyHome+sections.map(k=>parts[k]).join('')
 }
 function packPreview(p,large=false){
+ if(isOrbit(p))return '<span class="packDemo orbitDemo"></span>';
  if(p.id==='menta-coral')return '<span class="packDemo duoDemo" style="--duo-djs:'+esc(duoArt())+'">'+(large?icon('disc',false,36):'')+'</span>';
  return '<span class="packDemo" style="--pack:'+p.accent+'">'+icon('grid',false,large?42:23)+'</span>'
 }
 function installedCards(){
- return installedUI.map(p=>B('applyPack',packPreview(p)+'<strong>'+esc(p.name)+'</strong><small>Descargada · v'+p.version+'</small>','layoutOption',p.id).replace('<button ','<button aria-pressed="'+(p===activePack())+'" ')).join('')
+ return installedUI.map(p=>B('applyPack',packPreview(p)+'<strong>'+esc(p.name)+'</strong><small>'+('Descargada · v'+p.version)+'</small>','layoutOption',p.id).replace('<button ','<button aria-pressed="'+(p===activePack())+'" ')).join('')
 }
 function presenceAction(){
  return shop.linked&&shop.rpc?action('storePresence','music','Mostrar música en Discord','',shop.presence?'Activado':'Desactivado'):''
@@ -78,6 +80,7 @@ function wishlist(p){
  return B('wish','<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="'+(saved?'currentColor':'none')+'"><path d="M6 3h12v18l-6-4-6 4Z"/></svg>','wish'+(saved?' saved':''),p.id,saved?'Quitar de guardadas':'Guardar interfaz')
 }
 function storeVisual(p){
+ if(isOrbit(p))return '<span class="orbitDemo orbitPoster"></span>';
  if(p.id==='menta-coral')return '<span class="duoPoster"></span>';
  return '<span class="packArt" style="--shopColor:'+p.accent+'">'+artwork(current()||db.history[0])+'<i></i><b>'+icon('prev',true,14)+icon('play',true,18)+icon('next',true,14)+'</b></span>'
 }

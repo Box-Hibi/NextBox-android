@@ -145,3 +145,53 @@ body .scene.duoSample .sceneControls i,.glyph.shape.duoOption{background:url(duo
 .glyph.skipStyle.duoOption{width:32px;height:32px;border-radius:50%;background:#fffcf4;color:#142036;box-shadow:0 2px 0 #ff9279}
 .glyph.lineStyle.duoOption{position:relative;width:74px;background:repeating-linear-gradient(90deg,#85e1cd 0 3px,transparent 3px 6px) left center/100% 14px no-repeat;overflow:visible}
 .glyph.lineStyle.duoOption:before{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);background:url(duo-faces.webp) 100% 100%/200% 200% no-repeat;width:30px;height:30px}
+
+/* Órbita Chrome */
+.orbitDemo,.orbit,.orbitPlayer,.orbitSample{
+ --acid:#d2ff29;
+ --chrome:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.32' cy='.36' r='.65'%3E%3Cstop stop-color='white'/%3E%3Cstop offset='.24' stop-color='%23a1a5b0'/%3E%3Cstop offset='.43' stop-color='%23202429'/%3E%3Cstop offset='.62' stop-color='white'/%3E%3Cstop offset='.78' stop-color='%23535961'/%3E%3Cstop offset='1' stop-color='white'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' stroke='white' d='M47 6Q54 -3 58 12L65 33L89 35Q103 37 91 47L73 60L77 84Q78 98 67 90L48 77L26 89Q13 96 18 81L25 58L8 43Q-2 33 12 33L36 31Z'/%3E%3C/svg%3E")
+}
+.orbitPoster{display:block;width:100%;aspect-ratio:1.18;border-radius:20px}
+.orbitPoster,.layoutOption .orbitDemo{display:block;background:var(--chrome) center/70% 84% no-repeat,linear-gradient(115deg,#829908,var(--acid))!important}
+body.orbit #main,body.orbit footer,body.orbitPlayer #player[data-style=classic],.scene.orbitSample{--accent:var(--acid)!important;--base:#070708;--sub:#bcbcc0;background:#070708;color:white}
+.orbit #main .spotlight .hero img{filter:grayscale(1) contrast(1.15)}
+.orbit #main .spotlight .story h1,.orbitPlayer #player .trackTitle,.orbit #main h1{letter-spacing:-.055em;font-weight:900}
+.orbit #main .spotlight .story h1{font-size:clamp(31px,9vw,54px);line-height:1.03}
+.orbit .hero .story .primary{background:var(--acid);color:#080808}
+.orbit .hero .story .kicker{color:var(--acid);letter-spacing:.18em}
+.orbit #main .sleeves{display:grid;gap:10px}
+.orbit #main .sleeves button.action{position:relative;isolation:isolate;overflow:hidden;min-height:110px;border-radius:21px;background:#222226;padding:17px}
+.orbit #main .sleeves button:nth-child(3n+1){background:linear-gradient(125deg,#dfff64,#b1db09);color:#090909}
+.orbit .sleeves button:nth-child(3n+1) :is(small,strong,.sub){color:#151511}
+.orbit #main .sleeves button:after{content:'';position:absolute;z-index:-1;inset:0 0 0 50%;background:var(--chrome) right center/contain no-repeat;transform:rotate(12deg);opacity:.65}
+.orbit #main .sleeves button:nth-child(even):after{transform:rotate(-19deg)}
+.orbit #main .libQuick{display:flex;overflow:auto;gap:8px}
+.orbit #main .quick{min-width:max-content;border-radius:30px;padding:10px 16px}
+.orbit #main .quick>*:first-child{display:none}
+.orbit footer nav,.orbit footer #mini{border-radius:14px!important;background:#121214!important}
+.orbit footer nav [aria-current],.orbit footer nav .active{color:var(--acid)}
+.orbitPlayer #player[data-style=classic] .ambient{opacity:.15}
+.orbitPlayer #player[data-style=classic] #cover.classic{position:relative;isolation:isolate;overflow:visible;width:min(74vw,37vh);aspect-ratio:1;margin-right:11vw;align-self:center}
+.orbitPlayer #player[data-style=classic] #cover.classic img{border-radius:6px;box-shadow:0 8px 30px #000a}
+.orbitPlayer #player[data-style=classic] #cover.classic:before,.orbitSample .sceneArt:before{content:'';position:absolute;z-index:-1;inset:1% -15% 1% 17%;border-radius:50%;background:repeating-radial-gradient(circle,#fff1 0 1px,transparent 1px 3px),conic-gradient(#101010,#555,#070707,#262626,#090909,#666,#101010);box-shadow:0 0 0 1px #fff3}
+.orbitPlayer #player[data-style=classic] .transport .playBtn,.orbitSample .sceneControls i{background:var(--acid)!important;color:black!important;border-radius:28%!important}
+.orbitPlayer #player[data-style=classic] #seek::-webkit-slider-thumb{appearance:none;width:30px;height:30px;background:var(--chrome) center/contain no-repeat;border:0;box-shadow:none;filter:drop-shadow(0 1px 3px black)}
+.orbitSample .sceneArt{position:relative;isolation:isolate;width:75%}
+.orbit #main .spotlight .story .primary{background:var(--acid)!important;color:#111!important}
+.orbit #main .sleeves{display:grid!important;grid-template-columns:1fr!important}
+.orbit #main .sleeves button.action{display:flex!important;align-items:center;width:100%!important;gap:12px}
+.orbit #main .sleeves .action>:first-child{width:68px;height:68px;flex-shrink:0}
+.orbit #main .sleeves button.action:after{opacity:1;right:6px}
+.orbitPlayer #player[data-style=classic] #seek::-webkit-slider-thumb{margin-top:-11px}
+.orbitPlayer #player[data-style=classic] #seek::-webkit-slider-runnable-track{height:8px}
+.orbitPlayer #player[data-style=classic] #cover.classic:before{inset:1% -21% 1% 23%;filter:brightness(1.55)}
+.orbit #main .sleeves button.action{flex-direction:row!important;justify-content:flex-start!important;text-align:left}
+.orbit #main .sleeves button.action .grow{max-width:45%;flex:0 1 auto}
+.orbit #main .sleeves button.action:after{background-size:auto 82%;right:3%;opacity:.85;pointer-events:none}
+.orbit #main .sleeves button.action>svg{display:none}
+.orbit #main .sleeves button.action small{opacity:1}
+body.orbitPlayer[data-line=solid] #player[data-style=classic] #seek::-webkit-slider-runnable-track{
+ background:linear-gradient(to right,var(--acid) var(--progress),#525257 var(--progress));border-radius:4px
+}
+.orbitPlayer #player[data-style=classic] #seek::-webkit-slider-thumb{border-radius:0!important}
+.orbitPlayer #player[data-style=classic] .trackTitle{font-size:clamp(23px,6.8vw,36px)}

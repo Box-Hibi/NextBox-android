@@ -1614,6 +1614,7 @@ function previewBackup(v){
   action('close','close',tr('Cancelar','Cancel')))
 }
 function show(key,name,html){
+ if(dialog==='overlay'&&key!=='overlay')send('overlayPreview',{id:''});
  if(dialog==='sharing'&&key!=='sharing')cardDraft=null;
  if(dialog==='eq'&&key!=='eq')finishFx();
  if(dialog==='verseFind'&&key!=='verseFind')verseFinder=null;
@@ -1642,6 +1643,8 @@ function show(key,name,html){
  sheet.scrollTop=y;videoBox();
 }
 function close(){
+ if(dialog==='connect'){send('pc',{action:'endDiscovery'});pcDiscovering=false}
+ if(dialog==='overlay')send('overlayPreview',{id:''});
  if(!dialog||guardList())return;
  if(dialog==='sharing')cardDraft=null;
  metadata=null;
@@ -1901,7 +1904,7 @@ function playerOptions(key){
 const designChoices={skipStyle:{double:'Doble',single:'Con barra',ring:'Circular'},backdrop:{art:'Difuminado',tint:'Color',black:'Negro'},shape:{plain:'Libres',circle:'Círculo',pill:'Cápsula',glass:'Cristal',squircle:'Cuadrado',halo:'Aro'},lineStyle:{solid:'Sólida',thin:'Fina',bars:'Barras',wave:'Aurora',light:'Luz',steps:'Aguja'},homeStyle:{flow:'Panel',quick:'Mosaico'}};
 const designTitles={backdrop:'Fondo',shape:'Reproducir y pausar',skipStyle:'Anterior y siguiente',lineStyle:'Barra de progreso',homeStyle:'Inicio'};
 function styleScene(t,id,name){
- const pack=kitPack(id),k=pack?.layout==='duo'?'duoSample':pack?.player||id,selected=id===playerChoice('style');
+ const pack=kitPack(id),k=isOrbit(pack)?'orbitSample':pack?.layout==='duo'?'duoSample':pack?.player||id,selected=id===playerChoice('style');
  const content=`<span class="scene ${k}">
    ${artwork(t,false,'wash')}<span class="sceneTop">${icon('down',false,13)}${icon('more',false,14)}</span>
    <span class="sceneArt">${artwork(t)+sleeve(k)}</span>
