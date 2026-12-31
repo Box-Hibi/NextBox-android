@@ -10,6 +10,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   apk:
+    if: github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.ref == 'refs/heads/test/connect-android-36'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 28
     steps:
@@ -32,6 +35,14 @@ jobs:
           node --check app/src/main/assets/connect.js
           cd connect-android
           cargo test
+          cargo build --lib --locked
+          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.18.1/jna-5.18.1.jar -o jna.jar
+          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/json/json/20250517/json-20250517.jar -o json.jar
+          echo '260c4b1e22b1db9e110ee441c4f13ce115f841fa48c41d78750986214b395557  jna.jar' | sha256sum -c -
+          echo '3ea61b2a06e31edf1c91134fe9106b0ebb16628be169f3db75bc7a2b06b45796  json.jar' | sha256sum -c -
+          javac --release 17 -cp json.jar:jna.jar -d test-classes ../app/src/main/java/io/github/boxhibi/nyxbox/ConnectV2.java Check.java
+          LAN=$(python3 -c "import subprocess,ipaddress; print(next(i for i in subprocess.check_output(['hostname','-I'],text=True).split() if '.' in i and ipaddress.ip_address(i).is_private))")
+          timeout 80 cargo run --example android_pair --locked -- "$LAN"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"
           BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           for triple in aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android; do
@@ -61,7 +72,7 @@ jobs:
         id: radio
         with:
           path: app/local/assets/air
-          key: pulso-v2-${{ hashFiles('tools/voicebank.py', 'tools/prepare.mjs') }}
+          key: pulso-android36-${{ hashFiles('tools/voicebank.py', 'tools/prepare.mjs') }}
       - name: Render local radio spots
         if: steps.radio.outputs.cache-hit != 'true'
         run: |
@@ -74,6 +85,11 @@ jobs:
         run: |
           python3 -m pip install -q imageio-ffmpeg==0.6.0
           python3 tools/pack-voice.py
+      - uses: actions/cache/save@v4
+        if: steps.radio.outputs.cache-hit != 'true'
+        with:
+          path: app/local/assets/air
+          key: pulso-android36-${{ hashFiles('tools/voicebank.py', 'tools/prepare.mjs') }}
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
@@ -88,9 +104,16 @@ jobs:
             unzip -tq Nextbox-Connect-beta36.apk "lib/$abi/libnbconnect.so"
           done
           sha256sum Nextbox-Connect-beta36.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Nextbox-Connect-beta36
-          path: Nextbox-Connect-beta36.apk
-          compression-level: 0
-          if-no-files-found: error
+      - name: Guardar la APK verificada como borrador privado
+        if: github.event.repository.private && github.run_attempt == 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=Nextbox-Connect-beta36.apk
+          tag="connect36-test-${GITHUB_RUN_ID}"
+          sum=$(sha256sum "$apk" | cut -d' ' -f1)
+          gh release create "$tag" "$apk" --draft --prerelease --target "$GITHUB_SHA" --title "Nextbox Prueba · Android beta 36 · QR y código" --notes "APK de prueba separada para Windows RC3. Sin actualización automática. SHA-256 $sum"
+          gh release view "$tag" --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[]|{name,size,digest}]}'
+          gh release download "$tag" -p "$apk" -D "$RUNNER_TEMP/check"
+          test "$sum" = "$(sha256sum "$RUNNER_TEMP/check/$apk" | cut -d' ' -f1)"

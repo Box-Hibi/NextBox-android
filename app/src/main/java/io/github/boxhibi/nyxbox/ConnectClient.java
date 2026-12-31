@@ -66,13 +66,13 @@ final class ConnectClient {
     void resume(){
         stopped=false;
         if(scanning)return;
-        // A failed fresh QR must not be overwritten by the old PC during onResume.
-        if(socket==null&&wantsPair&&!status.equals("connecting")){
+        // Camera result can arrive before onResume. Never replace an active handshake or a failed new pairing with the previous peer.
+        if(socket==null&&wantsPair){
             status(status);return;
         }
         if(socket!=null){status(status);if(online)requestState();return;}
         String peer=prefs().getString("peer",null);
-        if(peer==null){status(wantsPair&&!status.equals("connecting")?status:"idle");return;}
+        if(peer==null){status("idle");return;}
         connect(peer,false);
     }
     void command(JSONObject a)throws Exception{
@@ -85,7 +85,7 @@ final class ConnectClient {
                 fields.setPadding(pad,0,pad,0);
                 var ip=new android.widget.EditText(host);
                 ip.setSingleLine();ip.setHint("IP local de la PC");
-                ip.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+                ip.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
                 ip.setText(a.optString("ip",""));
                 var pin=new android.widget.EditText(host);
                 pin.setHint("Código de seis dígitos");
