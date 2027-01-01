@@ -31,7 +31,7 @@ const glassMax=(()=>{
   }catch{/* Retain the CSS fallback on older WebViews. */}
  }
  const allowed=()=>!greenUI()&&!db.lightMode&&!db.highContrast;
- const enabled=()=>db.liquidMax===true&&allowed();
+ const enabled=()=>(db.liquidMax===true||prismaOn())&&allowed();
  const lens='<span class="liquid" aria-hidden="true"><span class="waterLens"></span></span>';
  function reason(){
   if(greenUI())return tr('Disponible en la interfaz Nextbox.','Available with the Nextbox interface.');

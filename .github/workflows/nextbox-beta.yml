@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: "!startsWith(github.event.head_commit.message, 'test(ui):') && github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'"
+    if: "!startsWith(github.event.head_commit.message, 'test(ui):') && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'"
     runs-on: ubuntu-latest
     outputs:
       digest: ${{ steps.unsigned.outputs.digest }}
@@ -190,7 +190,7 @@ jobs:
           path: unsigned.apk
           key: nextbox-unsigned-${{ github.run_id }}-${{ steps.unsigned.outputs.digest }}
   sign:
-    if: github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'
+    if: github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -244,7 +244,7 @@ jobs:
           path: Nextbox-beta.apk
           key: nextbox-signed-${{ github.run_id }}-${{ steps.sign.outputs.digest }}
   reference:
-    if: github.event.repository.private && github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta' && !startsWith(github.event.head_commit.message, 'test(ui):')
+    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/nextbox-beta' && !startsWith(github.event.head_commit.message, 'test(ui):')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # A draft requires push access even for a GET. Isolate the download from
@@ -381,4 +381,5 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save playwright@1.55.1
+      - run: CHROME_BIN=$(which google-chrome) node tests/prisma.cjs
       - run: CHROME_BIN=$(which google-chrome) node tests/interface.cjs

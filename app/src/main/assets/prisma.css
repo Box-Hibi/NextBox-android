@@ -1,0 +1,99 @@
+/* Prisma. The artwork and native WebView controls remain live under the glass. */
+.prisma,.prismaPlayer,.prismPoster {
+ --prismEdge:inset 0 1px 1px #fff8,inset 1px 0 2px #d5f1ff30,inset -1px -1px 2px #fff4,inset 0 1px 10px #deefff14,0 6px 20px #0003;
+ --prismPane:linear-gradient(133deg,#f3fcff20,#bbddff06 41%,#ffffff03 68%,#c1e4ff16),#161b2445;
+ --prismBlur:blur(15px) saturate(155%);
+}
+body.prisma:not(.highContrast){--base:#030406;--card:#14171c;--sub:#b4bbc6;background:#030406}
+body.prisma:not(.highContrast) #main{background:radial-gradient(ellipse 105% 63% at 15% -12%,#223341,transparent),radial-gradient(ellipse 76% 44% at 115% 65%,#111925,transparent),#030406}
+.prisma #main header .brand{font:normal 26px Georgia,serif;letter-spacing:-1px}
+.prisma #main header .icon,.prisma .prismShort button,.prisma #main .choice,.prisma #main .moreSection,.prisma #main .pick,.prisma #main .field,.prisma #sheet .choice:not(.active),.prisma #mini .miniContent,.prismaPlayer #player[data-style=classic] :is(.top .icon,.avSwitch,.dock button),.prismaPlayer .lyricFoot,.prisma #sheet header .icon{
+ background:var(--prismPane);box-shadow:var(--prismEdge);border-radius:32px;border:0
+}
+.prisma:not(.lightMode) #mini .miniContent,.prismaPlayer:not(.lightMode) #player[data-style=classic] :is(.top .icon,.avSwitch,.dock button),.prismaPlayer .lyricFoot,.prisma:not(.lightMode) #main header .icon{backdrop-filter:var(--prismBlur)}
+.prisma #mini .miniContent{padding-inline:7px;background-color:#10151c9c}
+.prisma #mini .miniContent img{border-radius:100%}
+.prisma #main .section{position:relative;justify-content:center;text-align:center;margin:34px 0 17px}
+.prisma #main .section:has(.moreSection){padding-inline:42px}
+.prisma #main .moreSection{position:absolute;right:0;width:38px;height:38px;display:grid;place-items:center}
+.prisma #main .section h2,.prismCollection h2{font:normal clamp(24px,6.6vw,34px)/1.12 Georgia,serif;letter-spacing:-.9px}
+.prismCollection{text-align:center;margin:33px 0 18px}
+.prismCollection>small{font:500 10px/1.6 sans-serif;letter-spacing:2.4px;color:#acbaca}
+.prismCollection h2{margin:6px 0 21px}
+.prisma #main .prismRail.rail{display:flex;gap:12px;scroll-snap-type:x mandatory;margin:0;padding:2px 0 9px;overflow-x:auto}
+.prismTile{position:relative;flex:0 0 calc(50% - 6px);min-width:0;padding:9px 9px 16px;overflow:hidden;text-align:center;scroll-snap-align:start}
+.prismTile:nth-child(even){scroll-snap-align:none}
+.prismTile:last-child{scroll-snap-align:end}
+.prismTile,.prisma #main .card:not(.movie){border-radius:24px;box-shadow:var(--prismEdge);background:var(--prismPane)}
+.prisma #main .card:not(.movie){padding:9px 9px 14px;text-align:center}
+.prisma #main .card .tileArt,.prismTile img{border-radius:17px}
+.prismTile img{width:100%;aspect-ratio:1;object-fit:cover;margin-bottom:13px}
+.prismTile strong,.prismTile small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.prismTile strong{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.prismTile small,.prisma #main .card small{font:normal 15px Georgia,serif;margin-top:5px;color:#ccd3dd}
+.prismDots{height:20px;padding:0 9px;border-radius:24px;display:inline-flex;align-items:center;gap:5px;box-shadow:var(--prismEdge);margin-top:8px}
+.prismDots i{width:4px;height:4px;border-radius:9px;background:#fff4;transition:width var(--motion)}
+.prismDots i.lit{width:20px;background:#fff}
+.prismShort{display:flex;gap:12px;justify-content:center;margin-bottom:38px}
+.prismShort button{display:flex;gap:7px;align-items:center;justify-content:center;flex:1;height:45px;font-size:14px}
+.prisma #main .pick{padding:7px 14px 7px 7px}
+.prisma #main .pick img{border-radius:50%}
+.prisma #main .row:not(.current){border-bottom:1px solid #ffffff0d}
+.prisma:not(.lightMode,.highContrast) #sheet:not([data-view=lyrics]){background:linear-gradient(125deg,#222a34ea,#090c12ee);box-shadow:var(--prismEdge);backdrop-filter:var(--prismBlur)}
+.prismaPlayer #player[data-style=classic]{background:#030405;color:white}
+.prismaPlayer #player[data-style=classic] .ambient{filter:blur(45px) saturate(1.3) brightness(.54);opacity:.75;mask-image:linear-gradient(black,transparent 79%)}
+.prismaPlayer #player[data-style=classic] .playerBody{display:flex;flex-direction:column;padding:calc(71px + var(--safe)) 0 0;align-items:center;justify-content:flex-start;min-height:545px;max-width:620px}
+.prismaPlayer #player[data-style=classic] .top{inset:calc(12px + var(--safe)) 5% auto}
+.prismaPlayer #player[data-style=classic] .top .icon{width:44px;height:44px}
+.prismaPlayer #player[data-style=classic] .top .avSwitch{padding:4px}
+.prismaPlayer #player[data-style=classic] #cover.classic{flex:1 1 auto;width:min(80%,44vh);min-height:125px;max-width:none;max-height:min(95vw,52vh);height:0;aspect-ratio:auto;border-radius:20px;margin:auto;box-shadow:0 16px 36px #0007,0 0 0 1px #ffffff23;overflow:hidden}
+.prismaPlayer #player[data-style=classic] #cover.classic:after{content:'';position:absolute;inset:0;box-shadow:inset 0 1px 2px #fff6,inset 0 -1px 2px #fff3;pointer-events:none;border-radius:inherit}
+.prismaPlayer #player[data-style=classic] .playerInfo{width:100%;flex:none;gap:0;min-height:0;max-height:none;padding:0;align-items:center}
+.prismaPlayer #player[data-style=classic] .trackBar{width:84%;text-align:center;padding:clamp(11px,2.1vh,22px) 0}
+.prismaPlayer #player[data-style=classic] .trackTitle{font-size:clamp(16px,4.2vw,23px);text-transform:uppercase;font-weight:600;letter-spacing:1.4px}
+.prismaPlayer #player[data-style=classic] .trackBar .artist{font:normal 18px/1.3 Georgia,serif;color:#ccced5}
+.prismaPlayer #player[data-style=classic] .dock{width:100%;height:60px;min-height:60px;gap:6px;padding:4px 5% 10px}
+.prismaPlayer #player[data-style=classic] .dock .icon{width:43px;height:43px}
+.prismaPlayer #player[data-style=classic] .dock .lyricCard{height:43px;padding:0 12px;text-align:left;min-width:0}
+.prismaPlayer #player[data-style=classic] #deckPeek{display:none}
+.prismDial{position:relative;flex:none;width:min(100%,max(335px,48vh),490px);aspect-ratio:400/250;color:white;isolation:isolate}
+.prismFace{width:100%;height:100%;display:block;overflow:visible;pointer-events:none}
+.prismScrub{pointer-events:stroke;touch-action:none;cursor:pointer}
+.prismNeedle{transform-origin:200px 250px;pointer-events:none;filter:drop-shadow(0 0 4px #ff404482)}
+.prismDial .transport{display:contents}
+#player .prismDial button.icon{position:absolute;display:grid;place-items:center;translate:-50% -50%;background:none;border:none;box-shadow:none;border-radius:50%;width:13.5%;height:auto;aspect-ratio:1;padding:0;opacity:1;color:#e9edf3;min-width:0}
+#player .prismDial button.icon.active{color:#9be4ff;filter:drop-shadow(0 0 6px #49d4ff88)}
+#player .prismDial button.icon:is([data-do=prev],[data-do=next],.playBtn){background:var(--prismPane);box-shadow:var(--prismEdge);backdrop-filter:var(--prismBlur)}
+#player .prismDial button.playBtn{width:15%;background-color:#ffffff17}
+#player .prismDial .icon svg{width:43%;height:auto}
+#player .prismDial .playBtn svg{width:50%}
+#player .prismDial :is([data-do=prev],[data-do=next]){top:79%;left:27%}
+#player .prismDial [data-do=next]{left:73%}
+#player .prismDial .timeline{position:absolute;inset:66% 32% auto;width:auto;pointer-events:none}
+#player .prismDial .meta{display:flex;flex-direction:column;gap:3px;text-align:center;color:#c9cfd6;font-weight:400}
+#player .prismDial #pos{font:normal 26px/1.1 Georgia,serif;color:white}
+#player .prismDial #duration{font-size:12px}
+#player .prismDial .appVolume{position:absolute;top:100%;min-height:32px;pointer-events:auto}
+#player .prismDial #retry{position:absolute;bottom:105%;font-size:12px;pointer-events:auto;white-space:nowrap;background:#333;border-radius:14px;padding:5px 9px}
+#player .prismDial #seek{position:absolute;opacity:0;pointer-events:none;width:100%}
+.prismDial:focus-within .prismFace:has(+.transport){outline-offset:-1px}
+.prismDial:has(#seek:focus-visible) .prismScrub{stroke:#ace2ff40}
+#player .prismDial :is(#barSeek,.duoWave){display:none!important}
+.prismaPlayer #sheet[data-view=lyrics]{background:#020304}
+.prismaPlayer #lyricPane .lyric{font-family:Caveat,cursive;font-weight:400;line-height:1.14;font-size:clamp(24px,calc(var(--lyricSize) * 1.32),64px);padding:14px 0}
+.prismaPlayer #lyricPane .lyric.active{color:white;text-shadow:0 0 14px #d6f4ff66}
+.prismPoster{position:relative;display:grid;place-items:center;isolation:isolate;width:100%;aspect-ratio:1.18;overflow:hidden;background:radial-gradient(ellipse 82% 30% at 8% 51%,#e4feff 0%,#6fb7cd 16%,#1e577a 34%,transparent 66%),radial-gradient(100% 82% at 99% 23%,#508db7,#143454 40%,#030810 83%)}
+.prismPoster:before,.prismPoster:after,.prismPoster i{content:'';position:absolute;width:74%;height:145%;left:11%;top:13%;border-radius:50%;rotate:45deg;box-shadow:var(--prismEdge);background:var(--prismPane)}
+.prismPoster:after{left:50%;top:-47%;rotate:34deg}
+.prismPoster i{width:130%;top:38%;left:-25%;rotate:65deg}
+.prismPoster b{position:relative;display:flex;align-items:center;justify-content:space-evenly;border-radius:55px;width:54%;height:26%;min-height:35px;box-shadow:var(--prismEdge);background:var(--prismPane);backdrop-filter:blur(9px);z-index:1}
+.prismPoster.packDemo b{width:84%;max-width:130px}
+.prismSample .sceneArt{border-radius:18px;box-shadow:var(--prismEdge)}
+.prismSample .sceneLine{background:none;border-top:1px solid #fff8;border-radius:50%;height:20px}
+body:is(.prisma,.prismaPlayer):is(.highContrast,.lightMode){--prismPane:#171c23;--prismBlur:none;--prismEdge:inset 0 0 0 1px #ffffff50}
+@media(orientation:landscape) and (min-width:560px){
+ .prismaPlayer #player[data-style=classic] .playerBody{display:grid;grid-template-areas:"art info" "art dock";grid-template-columns:44% 56%;grid-template-rows:1fr 56px;padding-top:calc(54px + var(--safe));max-width:1000px;min-height:396px}
+ .prismaPlayer #player[data-style=classic] #cover.classic{grid-area:art;height:85%;width:86%}
+ .prismaPlayer #player[data-style=classic] .prismDial{width:min(96%,max(300px,58vh))}
+ .prismaPlayer #player[data-style=classic] .trackBar{padding:5px 0}
+}

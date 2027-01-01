@@ -23,6 +23,8 @@ function playerLook(){
 }
 const useDuo=key=>playerChoice(key)==='pack:menta-coral';
 function duoInit(){
+ document.body.classList.toggle("prisma",prismaOn());
+ document.body.classList.toggle("prismaPlayer",prismaPlayer());
  document.body.classList.toggle('orbit',isOrbit(activePack()));
  document.body.classList.toggle('orbitPlayer',isOrbit(kitPack(playerChoice('style'))));
  for(const [name,on] of Object.entries({duo:duoOn(),duoPlayer:useDuo('style'),duoPlay:useDuo('shape'),duoSkip:useDuo('skipStyle'),duoWaveOn:useDuo('lineStyle')}))

@@ -1,0 +1,16 @@
+{
+  "id": "prisma-glass",
+  "name": "Prisma · Liquid Glass",
+  "version": 1,
+  "format": "nextui-1",
+  "minCode": 49,
+  "layout": "prisma",
+  "player": "immersive",
+  "accent": "#b6eaff",
+  "icons": "fine",
+  "density": "roomy",
+  "navigation": ["home", "search", "library", "user"],
+  "shortcuts": ["explore", "openWorld"],
+  "sections": ["old", "discover", "picks", "shelves", "clips", "more", "genresGrid"],
+  "description": "Cristal líquido, portadas flotantes, dial semicircular y letras manuscritas. Diseño completo desde la beta 36 de Android. Las versiones anteriores solo aplican el tema básico."
+}
