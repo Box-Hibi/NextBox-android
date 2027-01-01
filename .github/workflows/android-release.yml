@@ -1,11 +1,11 @@
-name: Nextbox Android · 2.1.0 oficial
+name: Nextbox Android · 2.1.1 oficial
 on:
   push:
-    branches: [distribution/android-2.1.0]
+    branches: [distribution/android-2.1.1]
 permissions:
   contents: read
 concurrency:
-  group: android-2.1.0
+  group: android-2.1.1
   cancel-in-progress: true
 jobs:
   interface:
@@ -24,7 +24,7 @@ jobs:
   build:
     outputs:
       digest: ${{ steps.unsigned.outputs.digest }}
-    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.0'
+    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -146,7 +146,7 @@ jobs:
           path: unsigned.apk
           key: nextbox-unsigned-${{ github.run_id }}-${{ steps.unsigned.outputs.digest }}
   sign:
-    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.0'
+    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -186,10 +186,12 @@ jobs:
           "$sdk/apksigner" verify --print-certs Nextbox.apk | grep -F "certificate SHA-256 digest: $CERT"
           "$sdk/aapt" dump badging Nextbox.apk > info
           grep "^package: name='io.github.boxhibi.nyxbox'" info
+          grep -Fx "application-label:'Nextbox'" info
+          grep -E "^launchable-activity: name='io.github.boxhibi.nyxbox.MainActivity' +label='Nextbox'" info
           if grep -q '^application-debuggable' info; then exit 1; fi
           version=$(sed -n "s/^package: .*versionName='\\([^']*\\)'.*/\\1/p" info)
           code=$(sed -n "s/^package: .*versionCode='\\([0-9]*\\)'.*/\\1/p" info)
-          [[ "$version" =~ ^2\.1\.0$ && "$code" == 52 ]]
+          [[ "$version" =~ ^2\.1\.1$ && "$code" == 53 ]]
           sha256sum Nextbox.apk > SHA256SUMS.txt
           echo "digest=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -199,7 +201,7 @@ jobs:
           path: Nextbox.apk
           key: nextbox-signed-${{ github.run_id }}-${{ steps.sign.outputs.digest }}
   reference:
-    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.0'
+    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Isolate the previous official package download from
@@ -207,7 +209,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Obtener la versión oficial 2.0.0
+      - name: Obtener la versión oficial 2.1.0
         id: run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -215,13 +217,13 @@ jobs:
           set -euo pipefail
           mkdir previous
           file=previous/Nextbox.apk
-          gh api --method GET -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/907481152" > "$file"
-          echo "12ac40003a848e3a08434047ffca6ff071d62ba61946de45a800a771c4489f2c  $file" | sha256sum -c -
+          gh api --method GET -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/981365006" > "$file"
+          echo "ca0346d34eceba1b6e332b0a8e38dfd9cf3d32ff2ea4b3d2e3cd906e5558795d  $file" | sha256sum -c -
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v4
         with:
           path: previous/Nextbox.apk
-          key: nextbox-reference-200-${{ github.run_id }}-${{ github.run_attempt }}
+          key: nextbox-reference-210-${{ github.run_id }}-${{ github.run_attempt }}
     outputs:
       attempt: ${{ steps.run.outputs.attempt }}
   upgrade:
@@ -237,9 +239,9 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: previous/Nextbox.apk
-          key: nextbox-reference-200-${{ github.run_id }}-${{ needs.reference.outputs.attempt }}
+          key: nextbox-reference-210-${{ github.run_id }}-${{ needs.reference.outputs.attempt }}
           fail-on-cache-miss: true
-      - run: echo "12ac40003a848e3a08434047ffca6ff071d62ba61946de45a800a771c4489f2c  previous/Nextbox.apk" | sha256sum -c -
+      - run: echo "ca0346d34eceba1b6e332b0a8e38dfd9cf3d32ff2ea4b3d2e3cd906e5558795d  previous/Nextbox.apk" | sha256sum -c -
       - name: Verify previous package
         run: |
           test -s previous/Nextbox.apk
@@ -280,7 +282,7 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous/Nextbox.apk
-          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.0.0'
+          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.1.0'
           adb shell am start -W -n "$pkg/.MainActivity"
           sleep 4
           adb shell pidof "$pkg"
@@ -289,14 +291,18 @@ jobs:
           adb shell dumpsys package "$pkg" | grep -F 'versionName=${{ needs.sign.outputs.version }}'
           adb shell dumpsys package "$pkg" | grep -F 'versionCode=${{ needs.sign.outputs.code }} '
           adb shell dumpsys package "$pkg" | grep versionName
-          adb shell am start -W -n "$pkg/.MainActivity"
+          adb shell cmd package resolve-activity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg" | tee launcher.txt
+          grep -F 'nonLocalizedLabel=Nextbox' launcher.txt
+          if grep -Fq 'Nextbox Prueba' launcher.txt; then exit 1; fi
+          adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d nextbox://launch -p "$pkg" | tee launch.txt
+          grep -F 'Status: ok' launch.txt
           sleep 8
           adb shell pidof "$pkg"
           adb shell am force-stop "$pkg"
           adb emu kill
   deliver:
     needs: [sign, upgrade, interface]
-    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.0'
+    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -314,14 +320,14 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum Nextbox.apk > SHA256SUMS.txt
-          gh release create v2.1.0 Nextbox.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Nextbox para Android · 2.1.0" --notes "Android 8 o posterior. Incluye Nextbox Connect, mejoras de portadas y artistas, videoclips, Replay y burbuja flotante. Conserva la firma oficial de Nextbox 2.0.0."
-          gh release download v2.1.0 --repo "$GITHUB_REPOSITORY" --pattern Nextbox.apk --dir verify
+          gh release create v2.1.1 Nextbox.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Nextbox para Android · 2.1.1" --notes "Android 8 o posterior. Fija el nombre Nextbox en el ícono y permite abrir la edición oficial desde la web. Actualiza la edición oficial sin desinstalar. Nextbox Prueba es una instalación independiente."
+          gh release download v2.1.1 --repo "$GITHUB_REPOSITORY" --pattern Nextbox.apk --dir verify
           echo "$DIGEST  verify/Nextbox.apk" | sha256sum -c -
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: Android-2.1.0
+          name: Android-2.1.1
           path: |
             Nextbox.apk
             SHA256SUMS.txt
