@@ -52,7 +52,14 @@ const assert = require('node:assert/strict');
       feed.home=[{title:'Radio',items}];draw(true)
     },sample);
     assert.ok(await value(()=>prismaOn()&&!!document.querySelector('.prismTile')));
-    await value(()=>full());
+    await value(()=>{
+      const preference=db.liquidMax;
+      if(!glassMax.enabled())throw Error('Prisma no activó el cristal');
+      glassMax.toggle();
+      if(glassMax.enabled()||db.liquidMax!==preference)throw Error('Ajuste de cristal compartido');
+      glassMax.toggle();
+      full()
+    });
     for(const [width,height] of [[400,840],[320,610],[412,915],[800,400]]){
      await page.setViewportSize({width,height});
      await page.locator('.prismDial').waitFor();
@@ -76,6 +83,10 @@ const assert = require('node:assert/strict');
     assert.ok(Math.abs((await last())[1].ms-30000)<300);
     await click('next',null,'.prismDial');assert.equal((await last())[0],'next');
     await value(()=>{state.idx=1;state.ms=22000;full(true);progress()});
+    assert.ok(await value(()=>document.querySelector('.trackTitle').textContent==='Lluvia'));
+    await value(()=>{state.video=true;full(true)});
+    assert.ok(await value(()=>!document.querySelector('.prismDial')&&!!document.querySelector('#cover.video')));
+    await value(()=>{state.video=false;full(true)});
     await click('lyrics',null,'.prismDial');
     assert.equal(await value(()=>dialog),'lyrics');
     await value(()=>{close();hidePlayer(true);commands.removePack('prisma-glass');receive('store',{linked:false})});

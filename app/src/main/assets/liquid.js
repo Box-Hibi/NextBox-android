@@ -31,7 +31,8 @@ const glassMax=(()=>{
   }catch{/* Retain the CSS fallback on older WebViews. */}
  }
  const allowed=()=>!greenUI()&&!db.lightMode&&!db.highContrast;
- const enabled=()=>(db.liquidMax===true||prismaOn())&&allowed();
+ const selected=()=>prismaOn()?db.prismaLens!==false:db.liquidMax===true;
+ const enabled=()=>selected()&&allowed();
  const lens='<span class="liquid" aria-hidden="true"><span class="waterLens"></span></span>';
  function reason(){
   if(greenUI())return tr('Disponible en la interfaz Nextbox.','Available with the Nextbox interface.');
@@ -40,7 +41,7 @@ const glassMax=(()=>{
   return ''
  }
  function option(){
-  const why=reason(),on=db.liquidMax===true;
+  const why=reason(),on=selected();
   const title=tr('Liquid Glass máximo','Liquid Glass Max');
   const hint=why||tr('Desliza la gota para probar el efecto.','Slide the lens to try the effect.');
   const demo=why?'':'<div class="waterStage"><div class="waterDemo" role="group" aria-label="'+tr('Vista previa','Preview')+'">'+
@@ -62,13 +63,14 @@ const glassMax=(()=>{
   select(2)
  }
  function toggle(){
-  if((!allowed()&&!db.liquidMax)||!commitField('liquidMax',!db.liquidMax))return;
+  const on=!selected();
+  if((!allowed()&&on)||!commitField(prismaOn()?'prismaLens':'liquidMax',on))return;
   apply();
   const button=sheet.querySelector('[data-do=liquidMax]');
   if(!button)return;
-  button.setAttribute('aria-checked',String(db.liquidMax));
-  button.disabled=!db.liquidMax&&!allowed();
-  button.querySelector('.switch').classList.toggle('on',db.liquidMax);
+  button.setAttribute('aria-checked',String(on));
+  button.disabled=!on&&!allowed();
+  button.querySelector('.switch').classList.toggle('on',on);
   const demo=sheet.querySelector('.waterDemo');
   if(demo)animate(demo,[{transform:'scale(1)'},{transform:'scale(1.035,.97)'},{transform:'none'}],390)
  }
