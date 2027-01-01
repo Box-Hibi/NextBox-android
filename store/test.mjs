@@ -16,6 +16,27 @@ test('OAuth: bloqueado, estado, cookie, comprobante de dispositivo, sesión, cat
  assert.equal(Buffer.from(await logo.arrayBuffer()).toString('hex',0,8),'89504e470d0a1a0a');
  assert.equal((await call('/catalog')).status,401);
  assert.equal((await call('/package/test')).status,401);
+ const [link]=await (await call('/.well-known/assetlinks.json')).json();
+ assert.equal(link.target.package_name,'io.github.boxhibi.nyxbox');
+ assert.match(link.target.sha256_cert_fingerprints[0],/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+ for(const fallback of [false,true]){
+  const key='e'.repeat(64),proof=createHash('sha256').update(key).digest('hex');
+  const {state,client,callback}=await (await call('/auth/start',{'x-nextbox-proof':proof},'POST')).json();
+  assert.equal(client,'1234');assert.equal(callback,'https://example.invalid/oauth/discord');
+  const headers={'x-nextbox-state':state,'x-nextbox-verifier':key};
+  if(fallback){
+   const html=await (await call('/oauth/discord?state='+state+'&code=sensitive',{accept:'text/html'})).text();
+   assert.doesNotMatch(html,/<script|sensitive|neverreturned|access_token/);
+   headers['x-nextbox-relay']=html.match(/ticket=([0-9a-f]{64})/)[1];
+   assert.equal((await call('/auth/finish',{...headers,'x-nextbox-relay':'f'.repeat(64)},'POST')).status,401);
+  }else headers['x-nextbox-code']='fake';
+  assert.equal((await call('/auth/finish',{...headers,'x-nextbox-verifier':'b'.repeat(64)},'POST')).status,401);
+  const result=await (await call('/auth/finish',headers,'POST')).json();
+  assert.ok(result.session&&!result.access_token&&!result.code);
+  assert.equal(result.username,'Test');
+  assert.equal((await call('/auth/finish',headers,'POST')).status,400);
+  await call('/unlink',{authorization:'Bearer '+result.session},'POST');
+ }
  const login=async(browser=false)=>{
   const key='a'.repeat(64),proof=createHash('sha256').update(key).digest('hex');
   const first=await call('/link?proof='+proof);

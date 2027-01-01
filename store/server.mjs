@@ -18,7 +18,7 @@ const issues={
 };
 const tokenURL='https://discord.com/api/oauth2/token';
 function clientHeaders(client,secret){
- return {Authorization:'Basic '+Buffer.from(client+':'+secret).toString('base64'),'Content-Type':'application/x-www-form-urlencoded','User-Agent':'NextboxStore/2.1 (+https://github.com/Box-Hibi/NyxBox)'};
+ return {Authorization:'Basic '+Buffer.from(client+':'+secret).toString('base64'),'Content-Type':'application/x-www-form-urlencoded','User-Agent':'NextboxStore/2.1 (+https://github.com/Box-Hibi/NextBox-android)'};
 }
 // A returned 429 is safe to defer. Never repeat an ambiguous timeout.
 export function discordGate(request,clock=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
@@ -47,12 +47,12 @@ export function discordGate(request,clock=Date.now,sleep=ms=>new Promise(resolve
 function returnPage(res,status,ticket,reason='provider',stage='callback',seconds=0){
  const nonce=random();
  const url=ticket?'nextbox://store/complete?ticket='+ticket:'';
- const [heading,copy]=ticket?['Vuelve a Nextbox','Si la tienda no se abre automáticamente, pulsa el botón para terminar de vincular Discord.']:issues[reason]||issues.provider;
+ const [heading,copy]=ticket?['Vuelve a Nextbox','Si tú iniciaste esta solicitud en Nextbox para Android, pulsa el botón para terminar de vincular Discord en el mismo teléfono. Nunca te pediremos tu contraseña aquí.']:issues[reason]||issues.provider;
  const caption=reason==='limited'&&seconds>0?'Discord limitó las solicitudes. Espera '+(seconds>=120?Math.ceil(seconds/60)+' minutos':seconds+' segundos')+' antes de volver a vincular desde Nextbox.':copy;
- const action=ticket?'<a href="'+url+'">Abrir Nextbox</a><script nonce="'+nonce+'">location.replace("'+url+'")</script>':'<small>NB · '+stage+' · '+reason+'</small>';
+ const action=ticket?'<a href="'+url+'">Abrir Nextbox</a>':'<small>NB · '+stage+' · '+reason+'</small>';
  res.writeHead(status,{
   'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',
-  'Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'",
+  'Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; style-src 'nonce-"+nonce+"'; script-src 'none'; form-action 'none'",
   'X-Content-Type-Options':'nosniff'
  });
  res.end(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -88,6 +88,20 @@ export function handler({origin,client,secret,storage,request=fetch}){
     return res.end(logo)
    }
    if(get&&p==='/health')return reply(200,{ok:true});
+   if(get&&p==='/.well-known/assetlinks.json')return reply(200,[{
+    relation:['delegate_permission/common.handle_all_urls'],
+    target:{namespace:'android_app',package_name:'io.github.boxhibi.nyxbox',
+     sha256_cert_fingerprints:['89:6E:E7:EF:23:FB:3E:AD:A6:70:5C:6D:23:AC:1C:67:A9:5F:09:81:BC:BE:96:3A:A8:D2:28:36:67:53:62:18']}
+   }],{'Cache-Control':'public, max-age=3600'});
+   if(post&&p==='/auth/start'){
+    sweep();
+    const proof=req.headers['x-nextbox-proof'];
+    if(!valid(proof)||pending.size>=2000)return reply(400,{});
+    if(gate.remaining())return reply(429,{error:'limited'});
+    const state=random();
+    pending.set(state,{native:true,proof,until:Date.now()+300000});
+    return reply(200,{state,client,callback});
+   }
    if(get&&p==='/link'){
     sweep();
     const proof=q.get('proof');
@@ -101,19 +115,34 @@ export function handler({origin,client,secret,storage,request=fetch}){
     const params=new URLSearchParams({client_id:client,scope:'identify',response_type:'code',redirect_uri:callback,state,prompt:'consent'});
     return reply(302,{}, {Location:'https://discord.com/oauth2/authorize?'+params,'Set-Cookie':'__Host-nb-'+state+'='+cookie+'; Max-Age=300; Path=/; Secure; HttpOnly; SameSite=Lax'});
    }
-   if(get&&p==='/oauth/discord'){
+   const finish=post&&p==='/auth/finish';
+   if(finish||(get&&p==='/oauth/discord')){
     sweep();
-    const state=q.get('state'),entry=pending.get(state);
+    const state=finish?req.headers['x-nextbox-state']:q.get('state'),entry=pending.get(state);
     if(!entry)return reply(400,{error:'expired'});
-    const binding='__Host-nb-'+state;
-    if(!req.headers.cookie?.split(/; */).includes(binding+'='+entry.cookie))return reply(400,{error:'cookie'});
+    let code=q.get('code');
+    if(finish){
+     const key=req.headers['x-nextbox-verifier'],relay=req.headers['x-nextbox-relay'];
+     if(!entry.native||!valid(key)||hash(key)!==entry.proof)return reply(401,{});
+     if(relay&&(!valid(relay)||relay!==entry.relay))return reply(401,{});
+     code=relay?entry.code:req.headers['x-nextbox-code'];
+    }else if(entry.native){
+     // Browser fallback. Neither possession of the URL nor a state alone can redeem the code.
+     if(q.get('error')==='access_denied')return reply(400,{error:'cancel'});
+     if(!/^[A-Za-z0-9._~-]{1,512}$/.test(code||'')||entry.relay)return reply(400,{error:'code'});
+     entry.relay=random();entry.code=code;entry.until=Math.min(entry.until,Date.now()+90000);
+     return returnPage(res,200,entry.relay);
+    }else{
+     const binding='__Host-nb-'+state;
+     if(!req.headers.cookie?.split(/; */).includes(binding+'='+entry.cookie))return reply(400,{error:'cookie'});
+     res.setHeader('Set-Cookie',binding+'=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax');
+    }
     pending.delete(state);
-    res.setHeader('Set-Cookie',binding+'=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax');
     if(q.get('error')==='access_denied')return reply(400,{error:'cancel'});
-    if(!q.get('code'))return reply(400,{error:'code'});
+    if(!/^[A-Za-z0-9._~-]{1,512}$/.test(code||''))return reply(400,{error:'code'});
     stage='token';
     const auth=await gate.ask(tokenURL,{method:'POST',redirect:'error',
-     headers:clientHeaders(client,secret),body:new URLSearchParams({grant_type:'authorization_code',code:q.get('code'),redirect_uri:callback})});
+     headers:clientHeaders(client,secret),body:new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:callback})});
     if(!auth)return reply(429,{error:'limited'});
     if(!auth.ok){
      const reason=(await auth.json().catch(()=>({})))?.error;
@@ -123,7 +152,7 @@ export function handler({origin,client,secret,storage,request=fetch}){
     const access=(await auth.json())?.access_token;
     if(!access||typeof access!=='string')return reply(403,{error:'provider'});
     stage='profile';
-    const user=await gate.ask(discord+'/users/@me',{redirect:'error',headers:{Authorization:'Bearer '+access,'User-Agent':'NextboxStore/2.1 (+https://github.com/Box-Hibi/NyxBox)'}});
+    const user=await gate.ask(discord+'/users/@me',{redirect:'error',headers:{Authorization:'Bearer '+access,'User-Agent':'NextboxStore/2.1 (+https://github.com/Box-Hibi/NextBox-android)'}});
     if(!user)return reply(429,{error:'limited'});
     if(!user.ok)return reply(403,{error:'provider'});
     const {id,username,global_name,avatar}=await user.json();
@@ -131,6 +160,11 @@ export function handler({origin,client,secret,storage,request=fetch}){
     const displayName=typeof global_name==='string'&&global_name.trim()?global_name.trim().slice(0,64):username;
     const avatarUrl=typeof avatar==='string'&&/^(a_)?[a-f0-9]{32}$/.test(avatar)
      ?'https://cdn.discordapp.com/avatars/'+id+'/'+avatar+'.png?size=256':'';
+    if(finish){
+     const session=random();
+     await storage.put('sessions/'+hash(session),{id,username,displayName,avatarUrl,until:Date.now()+30*86400000});
+     return reply(200,{session,id,username,displayName,avatarUrl});
+    }
     const ticket=random();tickets.set(ticket,{proof:entry.proof,user:{id,username,displayName,avatarUrl},until:Date.now()+90000});
     if(browser)return returnPage(res,200,ticket);
     return reply(302,{}, {Location:'nextbox://store/complete?ticket='+ticket});
