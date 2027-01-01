@@ -2,18 +2,18 @@
 
 Reproductor para Android con interfaz en español y traducción parcial al inglés, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. Nextbox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
-[Página de Android](https://box-hibi.github.io/android/) · [Descargar Nextbox.apk](https://github.com/Box-Hibi/box-hibi.github.io/releases/download/v2.1.0/Nextbox.apk) · [Versión oficial](https://github.com/Box-Hibi/NextBox-android/releases/tag/v2.1.0) · [Nextbox para Windows](https://box-hibi.github.io/Nextbox/) · [Publicar y enviar avisos](docs/PUBLICAR.md) · [Pruebas](docs/PRUEBAS.md) · [Licencias y créditos](CREDITOS.md)
+[Página de Android](https://box-hibi.github.io/android/) · [Descargar Nextbox.apk](https://github.com/Box-Hibi/box-hibi.github.io/releases/download/v2.1.1/Nextbox.apk) · [Versión oficial](https://github.com/Box-Hibi/NextBox-android/releases/tag/v2.1.1) · [Nextbox para Windows](https://box-hibi.github.io/Nextbox/) · [Publicar y enviar avisos](docs/PUBLICAR.md) · [Pruebas](docs/PRUEBAS.md) · [Licencias y créditos](CREDITOS.md)
 
-## Nextbox 2.1.0
+## Nextbox 2.1.1
 
-Para Android 8.0 o posterior. Instala el APK sobre la edición oficial para conservar tus datos. Si tienes Nextbox Prueba, esa aplicación mantiene su propia biblioteca.
+Para Android 8.0 o posterior. Instala el APK sobre la edición oficial para conservar tus datos. El ícono oficial se llama **Nextbox**. Cuando hay dos ediciones instaladas, pulsa **Abrir Nextbox** en la [página para Android](https://box-hibi.github.io/android/) para abrir la oficial. Nextbox Prueba mantiene su propia biblioteca.
 
 - **Nextbox Connect** permite vincular tu PC por QR o código y reproducir en Windows desde el teléfono. Recomendamos Windows 0.21.2 para ver las portadas de la cola y las playlists.
 - La selección de artistas muestra imágenes y deja el botón Continuar fuera de la lista.
 - La burbuja flotante se mueve por la pantalla y se oculta con dos toques.
 - Replay incluye canciones de tu top sin descarga manual cuando tienes conexión. Sin conexión necesita audio guardado en el dispositivo.
 
-El repositorio de Android conserva el código y la publicación original. El sitio [box-hibi.github.io](https://github.com/Box-Hibi/box-hibi.github.io/releases/tag/v2.1.0) distribuye una copia idéntica del APK firmado y su SHA-256. Para futuras actualizaciones, comprueba que el archivo publicado allí coincide con el de la versión privada antes de cambiar el [canal público](https://github.com/Box-Hibi/box-hibi.github.io/blob/main/news/feed.json).
+El repositorio de Android conserva el código y la publicación original. El sitio [box-hibi.github.io](https://github.com/Box-Hibi/box-hibi.github.io/releases/tag/v2.1.1) distribuye una copia idéntica del APK firmado y su SHA-256. Para futuras actualizaciones, comprueba que el archivo publicado allí coincide con el de la publicación original antes de cambiar el [canal público](https://github.com/Box-Hibi/box-hibi.github.io/blob/main/news/feed.json).
 
 ## Novedades de la versión 2.0.0
 
@@ -82,7 +82,7 @@ python3 tools/voicebank.py
 gradle -PnyxPreview -PnextboxTest :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-La prueba usa `io.github.boxhibi.nyxbox.preview.nextbox`. La edición oficial conserva `io.github.boxhibi.nyxbox` y requiere una firma permanente. Ambas se instalan por separado. El mínimo declarado es Android 8.0. Usa una versión actualizada de Android System WebView.
+La compilación de prueba usa `io.github.boxhibi.nyxbox.preview.nextbox.connect38`. La edición oficial conserva `io.github.boxhibi.nyxbox` y requiere una firma permanente. Ambas se instalan por separado. El mínimo declarado es Android 8.0. Usa una versión actualizada de Android System WebView.
 
 ## Arquitectura
 
