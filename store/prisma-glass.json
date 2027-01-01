@@ -1,16 +1,32 @@
 {
   "id": "prisma-glass",
   "name": "Prisma · Liquid Glass",
-  "version": 1,
+  "version": 2,
   "format": "nextui-1",
-  "minCode": 49,
+  "minCode": 53,
   "layout": "prisma",
   "player": "immersive",
   "accent": "#b6eaff",
   "icons": "fine",
   "density": "roomy",
-  "navigation": ["home", "search", "library", "user"],
-  "shortcuts": ["explore", "openWorld"],
-  "sections": ["old", "discover", "picks", "shelves", "clips", "more", "genresGrid"],
-  "description": "Cristal líquido, portadas flotantes, dial semicircular y letras manuscritas. Diseño completo desde la beta 36 de Android. Las versiones anteriores solo aplican el tema básico."
+  "navigation": [
+    "home",
+    "search",
+    "library",
+    "user"
+  ],
+  "shortcuts": [
+    "explore",
+    "openWorld"
+  ],
+  "sections": [
+    "old",
+    "discover",
+    "picks",
+    "shelves",
+    "clips",
+    "more",
+    "genresGrid"
+  ],
+  "description": "Cristal líquido, dial semicircular y letras manuscritas con Nextbox Prueba Prisma (2.1.1 beta 1). En la versión oficial 2.1.0 se aplica solo el tema básico."
 }

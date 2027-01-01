@@ -231,7 +231,7 @@ function socialEvent(name,v){
  if(name==='openShare'){openShared(v);return true}
  if(name==='openedLink'){readShared(v);return true}
  if(name==='publishedLink'){finishCard(v);return true}
- if(name==='mixer'){state.mix=v;refreshMixer();if(dialog==='volume'&&!document.activeElement?.dataset?.gain)volumePanel();return true}
+ if(name==='mixer'){if(state.remote)return true;state.mix=v;refreshMixer();if(dialog==='volume'&&!document.activeElement?.dataset?.gain)volumePanel();return true}
  if(name==='openInbox'){inboxFilter='all';readInbox();return true}
  if(name==='news'){bulletins={...v,items:Array.isArray(v.items)?v.items:[]};if(dialog==='inbox')readInbox();else if(dialog==='release')releaseAvailable()?releasePanel():close();else offerRelease();document.querySelectorAll('[data-do=inbox]').forEach(el=>el.classList.toggle('unread',hasNews()));return true}
  if(name==='hibiAir'){setAir(v);return true}
@@ -350,6 +350,7 @@ function fadePanel(){
  (sec?'<small>'+note+'</small>':'')+'</section>'
 }
 function volumePanel(){
+ if(state.remote)return pcPanel();
  const m={level:100,bed:11,voice:100,...state.mix};
  const range=(k,name,max)=>`<label class="gain"><span class="meta"><b>${name}</b><output>${m[k]} %</output></span><input type="range" aria-label="${name}" data-gain="${k}" min="0" max="${max}" value="${m[k]}" style="--progress:${m[k]*100/max}%"></label>`;
  const pad='<svg viewBox="0 0 64 56" class="gamePad" aria-hidden="true"><defs><linearGradient id="padG" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="currentColor"/><stop offset="1" stop-color="#5a418d"/></linearGradient></defs><path stroke="currentColor" stroke-width="2" fill="url(#padG)" d="M13 10Q19 6 27 10H37Q50 5 55 16Q67 47 56 48Q51 49 42 39H22Q13 49 8 48Q-2 47 8 17Q9 13 13 10Z"/><path d="M14 25H26M20 19V31" stroke="#342453" stroke-width="4" stroke-linecap="round"/><g fill="#342453"><circle cx="42" cy="27" r="3"/><circle cx="49" cy="21" r="3"/></g></svg>';

@@ -20,8 +20,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     WebView web;
     FrameLayout frame;
     TextureView texture;
+    boolean videoBehind;
     CatIntro intro;
     Deck deck;
+    final ArtistPortraits portraits=new ArtistPortraits(this);
     final ReplayAudio replayAudio=new ReplayAudio(this);
     final PlaylistImport importing=new PlaylistImport(this);
     final Hibi hibi=new Hibi(this);
@@ -51,7 +53,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         }
     }
     @Override public boolean onKeyDown(int key,android.view.KeyEvent e){
-        if(visible&&deck!=null&&deck.mix.localKeys()&&(key==android.view.KeyEvent.KEYCODE_VOLUME_UP||key==android.view.KeyEvent.KEYCODE_VOLUME_DOWN)){
+        if(visible&&deck!=null&&(deck.output!=null||deck.mix.localKeys())&&(key==android.view.KeyEvent.KEYCODE_VOLUME_UP||key==android.view.KeyEvent.KEYCODE_VOLUME_DOWN)){
+            if(deck.output!=null){
+                deck.output.level(deck.output.volume()+(key==android.view.KeyEvent.KEYCODE_VOLUME_UP?5:-5));return true;
+            }
             deck.mix.adjust(key==android.view.KeyEvent.KEYCODE_VOLUME_UP?5:-5);return true;
         }
         return super.onKeyDown(key,e);
@@ -171,6 +176,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         web.setBackgroundColor(0xff100f19);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         frame.addView(web,0);
+        videoBehind=false;
         texture=new TextureView(this);
         texture.setVisibility(View.GONE);
         texture.setOpaque(false);
@@ -248,7 +254,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         transitions=animate;
         int color=light?0xfff6f6f4:0xff100f19;
         if(color==baseColor)return;
-        baseColor=color;frame.setBackgroundColor(color);web.setBackgroundColor(color);
+        baseColor=color;frame.setBackgroundColor(color);web.setBackgroundColor(videoBehind?0:color);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
     }
     private void retainFrame(){
@@ -323,7 +329,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         monitor(watching);main.removeCallbacks(tick);tick.run();revealFrame();wasStopped=false;mic.resume();
     }
     @Override public void onStop(){
-        super.onStop();pc.stop();wasStopped=true;mic.cancel();hibi.finish();
+        super.onStop();pc.background();wasStopped=true;mic.cancel();hibi.finish();
         if(curtain!=null)curtain.setVisibility(View.VISIBLE);
         if(deck!=null&&!isChangingConfigurations()){deck.backgroundVideo(true);deck.bubble.background(true);}
     }
@@ -338,7 +344,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         dropCurtain();importing.cancel();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null&&deck.ui==this){deck.ui=null;deck.leaveExplore();deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
-        store.destroy();pc.stop();io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
+        portraits.close();store.destroy();pc.detach();io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
     }
     @Override public void onBackPressed(){goBack();}
     void goBack(){if(!ready){moveTaskToBack(true);return;}web.evaluateJavascript("window.backNyx && window.backNyx()",val->{if(!"true".equals(val))moveTaskToBack(true);});}
@@ -392,6 +398,9 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     JSONObject a=new JSONObject(json);
                     if(cmd.equals("ready")){if(!ready)intro.reveal(web,a.optBoolean("motion",true));ready=true;applyTopInset();initial();return;}
                     if(deck==null){event("toast","El reproductor se está iniciando");return;}
+                    if(deck.output!=null&&cmd.matches("liveTune|hibi|listenHibi|replaySound")){
+                        event("toast","Para usar esta función elige Este teléfono en Nextbox Connect.");return;
+                    }
                     switch(cmd){
                         case "importUrl" -> {
                             String url=PublicPlaylist.page(a.optString("id"));
@@ -408,12 +417,13 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         }
                         case "cancelImport" -> importing.cancel();
                         case "search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
+                        case "artistPortrait" -> portraits.handle(a);
                         case "overlayAdjust" -> deck.bubble.adjust(a.optString("id"),a.optString("key"),a.optInt("value"));
                         case "overlayPreview" -> deck.bubble.preview(a.optString("id"));
                         case "overlayTheme" -> deck.bubble.theme(a.optString("color"));
                         case "bubble","overlays" -> {
                             String id=cmd.equals("bubble")?"floating":a.optString("id");
-                            if(!"floating".equals(id)&&!"island".equals(id))return;
+                            if(!"floating".equals(id))return;
                             String key=cmd.equals("bubble")?"on":a.optString("key");
                             boolean value=a.optBoolean(cmd.equals("bubble")?"on":"value");
                             if(key.equals("on")&&value&&!android.provider.Settings.canDrawOverlays(MainActivity.this)){
@@ -536,6 +546,14 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "output" -> startActivity(new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS));
                         case "surface" -> surface(a.optBoolean("light"),a.optBoolean("motion",true));
                         case "texture" -> {
+                            // Only immersive mode needs a transparent WebView above the native video.
+                            boolean behind=a.optInt("w")>0&&a.optBoolean("behind");
+                            if(behind!=videoBehind){
+                                videoBehind=behind;
+                                web.setBackgroundColor(behind?0:baseColor);
+                                if(behind)web.bringToFront();else texture.bringToFront();
+                                if(curtain!=null)curtain.bringToFront();
+                            }
                             halo=a.optBoolean("halo");
                             if(a.optInt("w")<1){texture.setVisibility(View.GONE);break;}
                             FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(a.getInt("w"),a.getInt("h"));

@@ -8,11 +8,12 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import java.util.Calendar;
 import org.json.*;
 
-/** Local previews only. The main player retains its queue, position and listening statistics. */
+/** The featured track uses the same source policy as regular playback. The main player retains its queue, position and listening statistics. */
 final class ReplayAudio {
     final MainActivity host;
     ExoPlayer clip;
     int request;
+    JSONObject remaining;
     boolean resume;
     String saved="",active="";
     int revision;
@@ -42,32 +43,43 @@ final class ReplayAudio {
         int ticket=++request;
         Deck deck=host.deck;
         String previous=active;
+        boolean online=deck.connected()&&!FeaturePolicy.blocked("streaming")&&deck.output==null;
+        remaining=null;
         host.io.execute(()->{
             String fallback="";
-            ProgressiveMediaSource other=null;
+            ProgressiveMediaSource other=null;boolean fromStart=false;int chosen=-1;
             for(int i=0;i<Math.min(32,items.length());i++){
                 String id=items.optString(i);
                 if(id.isEmpty()||id.length()>4096)continue;
                 try{
-                    Uri uri=deck.vault.local(id);
+                    Uri uri=deck.vault.local(id);boolean head=false;
                     ProgressiveMediaSource src;
                     if(uri!=null){
                         src=new ProgressiveMediaSource.Factory(new androidx.media3.datasource.DefaultDataSource.Factory(host))
                             .createMediaSource(MediaItem.fromUri(uri));
                     }else{
                         var hit=deck.disk.complete(id);
-                        if(hit==null)continue;
-                        var local=new CacheDataSource.Factory().setCache(Deck.mediaCache);
-                        src=new ProgressiveMediaSource.Factory(local).createMediaSource(new MediaItem.Builder()
-                            .setUri(hit.url).setCustomCacheKey(hit.key).build());
+                        if(hit==null&&online&&Catalog.supported(id)){
+                            Uri address=new Uri.Builder().scheme("nyx").authority("audio").appendQueryParameter("id",id).build();
+                            src=new ProgressiveMediaSource.Factory(deck.playbackSources).createMediaSource(MediaItem.fromUri(address));
+                        }else{
+                            if(hit==null){hit=deck.disk.preview(id);head=true;}
+                            if(hit==null)continue;
+                            var local=new CacheDataSource.Factory().setCache(Deck.mediaCache);
+                            src=new ProgressiveMediaSource.Factory(local).createMediaSource(new MediaItem.Builder()
+                                .setUri(hit.url).setCustomCacheKey(hit.key).build());
+                        }
                     }
-                    fallback=id;other=src;
+                    fallback=id;other=src;fromStart=head;chosen=i;
                     if(data.optBoolean("exact")||!id.equals(previous))break;
                 }catch(Exception ignored){}
             }
-            String selected=fallback;var source=other;
+            String selected=fallback;var source=other;boolean head=fromStart;
+            JSONArray rest=new JSONArray();
+            for(int r=chosen+1;r<Math.min(items.length(),5);r++)rest.put(items.optString(r));
             host.main.post(()->{
-                if(request!=ticket||deck!=host.deck||!host.visible())return;
+                if(request!=ticket||deck!=host.deck||!host.visible()||deck.output!=null)return;
+                try{if(rest.length()>0)remaining=new JSONObject().put("ids",rest).put("exact",true);}catch(JSONException ignored){}
                 if(source==null){pause();signal("");return;}
                 if(clip!=null&&deck.player.getPlayWhenReady()){end(false);signal("");return;}
                 if(clip==null){
@@ -77,7 +89,11 @@ final class ReplayAudio {
                     clip=new ExoPlayer.Builder(host).setAudioAttributes(AudioAttributes.DEFAULT,true)
                         .setHandleAudioBecomingNoisy(true).build();
                     clip.addListener(new Player.Listener(){
-                        @Override public void onPlayerError(PlaybackException e){pause();active="";signal("");}
+                        @Override public void onPlayerError(PlaybackException e){
+                            if(clip==null)return;
+                            JSONObject next=remaining;remaining=null;pause();active="";
+                            if(next!=null&&open&&host.visible()&&!expired)preview(next);else signal("");
+                        }
                         @Override public void onIsPlayingChanged(boolean playing){
                             if(playing&&clip!=null){
                                 if(host.deck!=null)host.deck.refreshSleep();
@@ -92,7 +108,7 @@ final class ReplayAudio {
                     p.setVolume(0);
                     if(!active.equals(selected)){
                         active=selected;
-                        p.setMediaSource(source,Math.max(0,Math.min(45000L,data.optJSONObject("offsets")==null?0:data.optJSONObject("offsets").optLong(selected,0))));
+                        p.setMediaSource(source,head?0:Math.max(0,Math.min(45000L,data.optJSONObject("offsets")==null?0:data.optJSONObject("offsets").optLong(selected,0))));
                         p.prepare();
                     }
                     signal(selected);p.play();
@@ -112,7 +128,7 @@ final class ReplayAudio {
         else if(done!=null)done.run();
     }
     void pause(){
-        request++;
+        request++;remaining=null;
         if(clip!=null)clip.pause();
     }
     void end(boolean restore){

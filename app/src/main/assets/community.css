@@ -165,14 +165,29 @@ body.speakingDj:not(.still,.suspended) .radioDisc .ripples{animation:radioBeat 7
 .worldEntry small{display:block;font-size:12px;color:#d4d9ed;margin-top:3px}
 .worldEntry b{font-size:10px;letter-spacing:1px;padding:4px 7px;border-radius:8px;background:#ffffff11}
 
-.taste{max-width:580px;margin:auto;padding:calc(32px + var(--safe)) 24px 80px}
-.taste h1{font-size:34px;letter-spacing:-1.4px;line-height:1.08;margin:14px 0}.taste p{color:var(--sub);margin:0 0 20px}
-.taste small,.tasteGrid .active{color:var(--accent)}.tasteGrid{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}
-.tasteGrid .choice{min-height:46px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.tasteGrid .active{background:color-mix(in srgb,var(--accent) 18%,var(--card));box-shadow:inset 0 0 0 1px var(--accent)}
-.tasteDone{position:sticky;bottom:0;padding:20px 0;background:linear-gradient(transparent,var(--base) 25%)}
-.tasteDone button{width:100%}.tasteDone button:disabled{opacity:.4}
-
+#main[data-page=artists]{padding:0!important;overflow:hidden;scroll-padding:0;background:var(--base)}
+#main .taste{max-width:760px;height:100%;margin:auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;
+ padding:calc(22px + var(--safe)) clamp(16px,5vw,32px) 0;color:#faf9ff;background:radial-gradient(ellipse 90% 55% at 25% -10%,#39295188,transparent),#101014}
+.taste h1{font-size:clamp(26px,7.5vw,37px);letter-spacing:-1.25px;line-height:1.1;margin:9px 0}
+.taste p{font-size:14px;color:#bab8c5;line-height:1.45;margin:0 0 16px}
+.taste small{color:var(--accent);font-weight:650}
+.taste .field{height:48px;background:#ffffff0e;border:1px solid #ffffff14;margin:0 0 10px}
+#artistList{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:5px 0 20px}
+.tasteGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px}
+.artistTile{text-align:left;min-width:0;align-self:start}
+.artistTile .portrait{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:18px;overflow:hidden;background:linear-gradient(145deg,#353245,#23202d);color:#ffffff73}
+.artistTile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.artistTile strong{display:block;margin:7px 1px 0;line-height:1.2;font-weight:650;font-size:clamp(12px,3.45vw,16px);overflow-wrap:anywhere}
+.portrait i{position:absolute;right:7px;bottom:7px;width:23px;height:23px;background:#111119ad;color:white;border-radius:50%;display:grid;place-items:center}
+.artistTile.picked{color:var(--accent)}.picked .portrait:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px var(--accent)}
+.picked .portrait i{background:var(--accent);color:#17121c;transform:rotate(45deg)}
+.tasteDone{position:static;display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #ffffff16;padding:13px 0 max(14px,env(safe-area-inset-bottom));background:#101014}
+.tasteDone span{font-size:14px;font-weight:600;color:#ccc9da}
+.tasteDone .primary{flex-direction:row-reverse;background:var(--accent);color:#121015;min-height:46px;min-width:46%}
+.tasteDone button:disabled{opacity:.52}
+@media(min-width:600px){.tasteGrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-height:560px){#main .taste{padding-top:calc(4px + var(--safe))}.artistIntro :is(p,small){display:none}.artistIntro h1{font-size:21px;margin:3px 0 8px}.taste .field{height:39px;margin-bottom:4px}.tasteDone{padding:5px 0}.tasteDone button.primary{min-height:38px;padding:7px 15px}}
+@media(max-height:340px){.artistIntro{display:none}#main .taste{grid-template-rows:auto minmax(0,1fr) auto}}
 #radioDock{max-width:510px;flex:1;min-width:0;margin:0 auto 7px;background:#19191b;color:#fff;border-radius:24px;border:1px solid #ffffff22;padding:6px 9px;pointer-events:auto}
 #radioDock .icon{min-width:44px;min-height:44px}
 #radioDock .grow{overflow:hidden;text-align:left}

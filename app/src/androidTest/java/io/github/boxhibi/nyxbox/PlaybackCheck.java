@@ -371,40 +371,12 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                     panel.volume.setProgress(27);
                     if(deck.mix.level()!=level)throw new AssertionError("Volumen modificado por refresco");
                     panel.cover.performClick();
-                    if(panel.expanded||panel.params.width!=controls.dp(58))throw new AssertionError("Burbuja");
+                    if(panel.expanded||panel.params.width!=controls.dp(48)||panel.params.height!=panel.params.width)throw new AssertionError("Burbuja");
                 }
-                var island=controls.island;
-                island.bar=new android.widget.LinearLayout(deck);
-                island.bar.setOrientation(android.widget.LinearLayout.VERTICAL);
-                island.params=new android.view.WindowManager.LayoutParams();
-                island.width=controls.dp(358);island.height=controls.dp(760);
-                island.cx=island.width/2;island.cy=controls.dp(20);island.top=controls.dp(40);
-                // Safe default for a crowded status bar. Verify the touch target without a cutout.
-                island.layout(false);
-                if(island.params.y<island.top||island.params.height<controls.dp(44))
-                    throw new AssertionError("La isla segura invade los iconos de Android");
-                if(!island.bar.performClick()||!island.expanded||island.params.y<island.top)
-                    throw new AssertionError("Toque de la isla bajo las notificaciones");
-                island.collapse();
-                // Opt into camera alignment with a real cutout width. Auto mode falls back
-                // below the bar if the camera cannot be located.
-                controls.prefs().edit().putBoolean("island.below",false).apply();
-                island.layout(false);
-                if(island.params.y<island.top)throw new AssertionError("Isla sin recorte detectado");
-                island.lens=controls.dp(20);
-                island.layout(false);
-                if(Math.abs(island.params.x+island.params.width/2-island.cx)>1||island.params.y>island.cy)
-                    throw new AssertionError("La isla no coincide con la cámara");
-                if(island.params.width>controls.dp(86)||island.params.height+island.params.y<island.top+controls.dp(22))
-                    throw new AssertionError("La zona táctil no sale de la barra de estado");
-                if(!island.bar.performLongClick()||!island.expanded)throw new AssertionError("Pulsación larga de la isla");
-                island.collapse();
-                if(!island.bar.performClick())throw new AssertionError("Toque de la isla");
-                if(!island.expanded||panel.expanded||island.params.y<island.top)
-                    throw new AssertionError("Los controles invaden la cámara");
-                island.open("queue");
-                if(island.list.getCount()!=1)throw new AssertionError("Cola flotante");
-                island.collapse();controls.prefs().edit().remove("island.below").apply();controls.close();
+                if(!panel.cover.performClick()||!panel.expanded)throw new AssertionError("Abrir burbuja");
+                panel.open("queue");
+                if(panel.list.getCount()!=1)throw new AssertionError("Cola flotante");
+                panel.collapse();controls.close();
                 var songRows=new JSONArray().put(new JSONObject().put("id","track").put("title","No me olvides").put("artist","José"))
                     .put(new JSONObject().put("id","list").put("kind","list").put("title","No me olvides"));
                 var hits=new JSONArray();var seenIds=new java.util.HashSet<String>();

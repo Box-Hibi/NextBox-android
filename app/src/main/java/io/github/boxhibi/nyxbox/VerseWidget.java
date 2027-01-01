@@ -43,17 +43,18 @@ public final class VerseWidget extends AppWidgetProvider {
         Sync(Deck deck){d=deck;}
         void stop(){live=null;generation++;d.main.removeCallbacks(this);pool.shutdownNow();}
         void mode(){words=!words;d.prefs.edit().putBoolean("words",words).apply();refresh();}
+        String activeId(){return d.output==null?d.current():d.output.current().optString("id");}
         void refresh(){
             live=this;d.main.removeCallbacks(this);
             ids=AppWidgetManager.getInstance(d).getAppWidgetIds(new ComponentName(d,VerseWidget.class));
             if(ids.length==0&&!d.bubble.lyrics()){if(lookup!=null)lookup.cancel(true);id="";generation++;return;}
             words=d.prefs.getBoolean("words",true);
-            if(!id.equals(d.current())){
-                id=d.current();int ticket=++generation;offset=0;lines.clear();fallback="Buscando letra…";
+            if(!id.equals(activeId())){
+                id=activeId();int ticket=++generation;offset=0;lines.clear();fallback="Buscando letra…";
                 if(lookup!=null)lookup.cancel(true);
                 if(id.startsWith("live:"))fallback="Radio en directo";
                 else if(!id.isEmpty())try{
-                    JSONObject song=d.at(d.player.getCurrentMediaItemIndex());
+                    JSONObject song=d.output==null?d.at(d.player.getCurrentMediaItemIndex()):d.output.current();
                     lookup=pool.submit(()->{
                         String result="";
                         try{var hit=FeaturePolicy.blocked("lyrics")?null:LyricSearch.find(song);if(hit!=null)result=hit.optString("text");}catch(Exception ignored){}
@@ -65,17 +66,23 @@ public final class VerseWidget extends AppWidgetProvider {
             if(ids.length==0)return;
             var v=base(d);
             if(!id.isEmpty()){
+                if(d.output!=null){
+                    v.setTextViewText(R.id.title,d.output.current().optString("title"));
+                    v.setTextViewText(R.id.artist,d.output.current().optString("artist"));
+                }else{
                 var meta=d.player.getMediaMetadata();
                 v.setTextViewText(R.id.title,meta.title);v.setTextViewText(R.id.artist,meta.artist);
                 if(NowWidget.art!=null)v.setImageViewBitmap(R.id.cover,NowWidget.art);
+                }
             }
             v.setTextViewText(R.id.wordMode,words?"Palabra":"Línea");
-            v.setImageViewResource(R.id.toggle,d.player.getPlayWhenReady()&&d.player.getPlaybackState()!=androidx.media3.common.Player.STATE_ENDED?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
+            boolean playing=d.output!=null?d.output.playing():d.player.getPlayWhenReady()&&d.player.getPlaybackState()!=androidx.media3.common.Player.STATE_ENDED;
+            v.setImageViewResource(R.id.toggle,playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
             AppWidgetManager.getInstance(d).updateAppWidget(ids,v);run();
         }
         void accept(JSONObject msg){
-            if(!d.current().equals(msg.optString("id"))||ids==null||(ids.length==0&&!d.bubble.lyrics()))return;
-            id=d.current();generation++;offset=msg.optLong("offset");
+            if(!activeId().equals(msg.optString("id"))||ids==null||(ids.length==0&&!d.bubble.lyrics()))return;
+            id=activeId();generation++;offset=msg.optLong("offset");
             if(lookup!=null)lookup.cancel(true);
             parse(msg.optString("text"));refresh();
         }
@@ -106,7 +113,8 @@ public final class VerseWidget extends AppWidgetProvider {
             if(ids==null||ids.length==0)return;
             if(d.player.isPlaying())d.main.postDelayed(this,words?650:1000);
             if(!d.getSystemService(PowerManager.class).isInteractive()&&d.player.isPlaying())return;
-            long ms=d.player.getCurrentPosition(),dur=Math.max(0,d.player.getDuration()),now=ms+offset;
+            long ms=d.output==null?d.player.getCurrentPosition():d.output.position();
+            long dur=d.output==null?Math.max(0,d.player.getDuration()):d.output.duration(),now=ms+offset;
             var active=lines.floorEntry(now);
             var before=active==null?null:lines.lowerEntry(active.getKey());
             var after=lines.higherEntry(now);

@@ -19,24 +19,87 @@ import org.json.JSONObject;
 final class ConnectClient {
     private final MainActivity host;
     private WebSocket socket;
-    private boolean online, stopped, wantsPair, scanning;
+    private ConnectV2 v2;
+    private boolean challenged;
+    private int attempt;
+    private boolean send(JSONObject command){
+        try{
+            String payload=v2==null?command.toString():v2.command(command);
+            return socket!=null&&socket.send(payload);
+        }catch(Exception e){return false;}
+    }
+    private void requestState(){
+        try{send(new JSONObject().put("type","state"));}catch(Exception ignored){}
+    }
+    boolean online;
+    private boolean stopped, wantsPair, scanning;
     private static final int QR_FILE=19473;
     private int scanTicket;
     private String endpoint="", fingerprint="";
     private int retries;
-    private String status="idle", device="";
+    private String status="idle";
+    String device="";
     private final Runnable retry=()->resume();
     private final Runnable timeout=()->failed("timeout");
     ConnectClient(MainActivity activity){host=activity;}
     private SharedPreferences prefs(){return host.getSharedPreferences("pc-v1",0);}
+    private PcPlayback session=new PcPlayback(this);
+    private long controlId=10000000;
+    boolean modern(){return v2!=null;}
+    boolean selected(){return host.deck!=null&&host.deck.output==session;}
+    void notice(String text){host.event("toast",text);}
+    void control(JSONObject command)throws Exception{
+        command.put("id",++controlId);
+        if(!online||!send(command))notice("La PC está desconectada. Reintenta o elige Este teléfono.");
+    }
+    private void publish(boolean force){
+        Deck d=host.deck;
+        if(d==null)return;
+        d.bubble.refresh();
+        if(force||d.bubble.lyrics()||d.verses.ids!=null&&d.verses.ids.length>0)d.verses.refresh();
+        try{if(force||host.visible())host.event("state",d.state(force?-1:d.rev));}catch(Exception ignored){}
+    }
+    private void select(boolean pc,boolean transfer)throws Exception{
+        Deck d=host.deck;
+        if(d==null||pc&&!online)return;
+        if(pc&&!selected()){
+            boolean active=transfer&&d.player.isPlaying()&&!d.liveRadio();
+            host.replayAudio.pause();host.hibi.finish();
+            d.leaveWorld();d.leaveExplore();d.cancelRecovery();d.crossfade.cancel();d.radio.silence();
+            d.player.pause();if(d.videoOpen())d.toggleVideo(false);
+            d.output=session;
+            if(active)session.route("start",new JSONObject().put("queue",d.queue())
+                .put("i",d.player.getCurrentMediaItemIndex()).put("resume",d.player.getCurrentPosition()));
+            requestState();
+        }else if(!pc&&selected()){
+            if(online)control(new JSONObject().put("type","pause"));
+            d.output=null;
+        }
+        prefs().edit().putBoolean("phone",!pc).apply();
+        publish(true);
+    }
+    void detach(){
+        if(selected()){host.deck.output=null;host.deck.bubble.refresh();host.deck.verses.refresh();}
+        stop();
+    }
+    void background(){if(selected()&&online)stopDiscovery();else stop();}
+    private void deliver(JSONObject event)throws Exception{
+        if("state".equals(event.optString("type"))){
+            session.accept(event);
+            if(selected())publish(false);
+        }
+        if(host.visible()||!"state".equals(event.optString("type")))host.event("pc",event);
+    }
     private void status(String state){
         status=state;
+        if(selected()&&!online)publish(false);
         try{host.event("pc",new JSONObject().put("type","connection").put("status",state)
-            .put("paired",prefs().contains("peer")).put("name",device)
+            .put("selected",selected()).put("paired",prefs().contains("peer")).put("name",device)
             .put("endpoint",endpoint).put("fingerprint",fingerprint).put("pairing",wantsPair));}catch(Exception ignored){}
     }
     private void reset(){
         host.main.removeCallbacks(retry);host.main.removeCallbacks(timeout);
+        attempt++;v2=null;challenged=false;
         WebSocket old=socket;socket=null;online=false;
         if(old!=null)old.cancel();
     }
@@ -47,23 +110,57 @@ final class ConnectClient {
     void stop(){
         stopDiscovery();
         stopped=true;
-        if(wantsPair&&!scanning&&socket!=null)status="interrupted";
+        if(wantsPair&&!scanning&&(socket!=null||status.equals("connecting")))status="interrupted";
         reset();retries=0;
     }
     void resume(){
         stopped=false;
         if(scanning)return;
-        // A failed fresh QR must not be overwritten by the old PC during onResume.
-        if(socket==null&&wantsPair&&!status.equals("connecting")){
+        // Camera result can arrive before onResume. Never replace an active handshake or a failed new pairing with the previous peer.
+        if(socket==null&&wantsPair){
             status(status);return;
         }
-        if(socket!=null){status(status);if(online)socket.send("{\"type\":\"state\"}");return;}
+        if(socket!=null){status(status);if(online)requestState();return;}
         String peer=prefs().getString("peer",null);
-        if(peer==null){status(wantsPair&&!status.equals("connecting")?status:"idle");return;}
+        if(peer==null){status("idle");return;}
         connect(peer,false);
     }
     void command(JSONObject a)throws Exception{
         switch(a.optString("action")){
+            case "output" -> {select(a.optBoolean("pc"),true);status(status);}
+            case "pairCode" -> {
+                if(online||scanning||socket!=null)return;
+                var fields=new android.widget.LinearLayout(host);
+                fields.setOrientation(android.widget.LinearLayout.VERTICAL);
+                int pad=(int)(24*host.getResources().getDisplayMetrics().density);
+                fields.setPadding(pad,0,pad,0);
+                var ip=new android.widget.EditText(host);
+                ip.setSingleLine();ip.setHint("IP local de la PC");
+                ip.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+                ip.setText(a.optString("ip",""));
+                var pin=new android.widget.EditText(host);
+                pin.setHint("Código de seis dígitos");
+                pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+                pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});
+                pin.setSaveEnabled(false);
+                fields.addView(ip);fields.addView(pin);
+                var dialog=new android.app.AlertDialog.Builder(host).setTitle("Vincular con código")
+                    .setMessage("Abre Nextbox Connect en Windows y pulsa Vincular teléfono. Usa la misma red Wi-Fi.")
+                    .setView(fields).setNegativeButton("Cancelar",null).setPositiveButton("Vincular",null).create();
+                dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
+                    try{
+                        String address=ip.getText().toString().trim();
+                        String digits=pin.getText().toString();
+                        local(address,9473);
+                        if(!digits.matches("[0-9]{6}")){pin.setError("Escribe seis dígitos");return;}
+                        if(stopped||host.isDestroyed())return;
+                        pin.setText("");dialog.dismiss();stopDiscovery();retries=0;
+                        begin(new JSONObject().put("host",address).put("port",9473).put("code",digits),false);
+                    }catch(Exception e){ip.setError("Usa la IPv4 privada que muestra la PC");}
+                }));
+                dialog.show();
+                if(ip.length()!=0)pin.requestFocus();
+            }
             case "discover" -> {
                 stopDiscovery();
                 discovery=new PcDiscovery(host);discovery.start();
@@ -81,6 +178,8 @@ final class ConnectClient {
             }
             case "scan","scanFile" -> {
                 stopDiscovery();
+                if(selected())select(false,false);
+                session=new PcPlayback(this);
                 reset();scanTicket++;scanning=true;wantsPair=true;retries=0;
                 device=endpoint=fingerprint="";
                 status("scanning");
@@ -94,7 +193,9 @@ final class ConnectClient {
                 }catch(RuntimeException e){scanning=false;failed("scanner");}
             }
             case "forget" -> {
-                if(online){socket.send("{\"type\":\"unlink\"}");socket.close(1000,"unlink");socket=null;}
+                if(selected())select(false,false);
+                session=new PcPlayback(this);
+                if(online){send(new JSONObject().put("type","unlink"));socket.close(1000,"unlink");socket=null;}
                 prefs().edit().clear().apply();device=endpoint=fingerprint="";scanning=false;scanTicket++;wantsPair=false;reset();status("idle");
             }
             case "retry" -> {scanning=false;scanTicket++;wantsPair=false;reset();retries=0;resume();}
@@ -103,7 +204,7 @@ final class ConnectClient {
                 JSONObject msg=a.getJSONObject("message");
                 if(!msg.optString("type").matches("play|pause|previous|next|shuffle|repeat|seek|volume|search|playResult|playList|saveList|enqueue|state"))return;
                 String json=msg.toString();
-                if(!online||json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>520000||!socket.send(json))
+                if(!online||json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>520000||!send(msg))
                     host.event("toast","No se pudo enviar a la PC. Comprueba la conexión.");
             }
         }
@@ -191,23 +292,58 @@ final class ConnectClient {
         }
         return t instanceof javax.net.ssl.SSLException?"tls":"offline";
     }
-    private void connect(String raw,boolean pair){
-        connect(raw,pair,false);
-    }
-    private void connect(String raw,boolean pair,boolean compatibility){
-        reset();wantsPair=pair;endpoint=fingerprint="";
-        try{
-            if(raw.length()>1024)throw new IllegalArgumentException();
-            JSONObject qr=new JSONObject(raw);
-            String ip=qr.getString("host"),pin=qr.getString("sha256"),secret=qr.getString("token");
-            int port=qr.getInt("port");
-            if(!"nextbox-connect-1".equals(qr.getString("format"))||!token(secret)||!pin.matches("[a-f0-9]{64}")||
-               port<1024||port>65535||!ip.matches("[0-9]{1,3}([.][0-9]{1,3}){3}"))throw new IllegalArgumentException();
+    private static byte[] local(String ip,int port)throws Exception{
+            if(port<1024||port>65535||!ip.matches("[0-9]{1,3}([.][0-9]{1,3}){3}"))throw new IllegalArgumentException();
             String[] parts=ip.split("[.]");
             byte[] bytes=new byte[4];
             for(int i=0;i<4;i++)bytes[i]=(byte)Integer.parseInt(parts[i]);
             InetAddress addr=InetAddress.getByAddress(bytes);
             if(!addr.isSiteLocalAddress()||!addr.getHostAddress().equals(ip))throw new IllegalArgumentException();
+            return bytes;
+    }
+    private void connect(String raw,boolean pair){
+        try{
+            if(raw.length()>1024)throw new IllegalArgumentException();
+            JSONObject qr=new JSONObject(raw);
+            boolean modern="nextbox-connect-2".equals(qr.getString("format"));
+            if(!modern&&!"nextbox-connect-1".equals(qr.optString("format")))throw new IllegalArgumentException();
+            if(pair&&modern){begin(qr,true);return;}
+            open(qr,pair,false,modern);
+        }catch(Exception e){failed("invalid");}
+    }
+    private void begin(JSONObject qr,boolean scanned)throws Exception{
+        reset();wantsPair=true;fingerprint=device="";
+        String ip=qr.getString("host"),code=qr.getString("code");
+        int port=qr.getInt("port");
+        byte[] address=local(ip,port);
+        if(port!=9473||!code.matches("[0-9]{6}"))throw new IllegalArgumentException();
+        endpoint=ip+":"+port;status("connecting");
+        int ticket=attempt;
+        host.main.postDelayed(timeout,10000);
+        host.io.execute(()->{
+            JSONObject result;
+            try{result=ConnectV2.bootstrap(address,code);}
+            catch(Exception|LinkageError e){host.main.post(()->{if(attempt==ticket)failed("invalid");});return;}
+            host.main.post(()->{
+                if(ticket!=attempt||stopped||host.isDestroyed())return;
+                try{
+                    if(result.has("error")){failed(result.getString("error"));return;}
+                    if(scanned&&(!qr.getString("deviceId").equals(result.getString("deviceId"))||
+                        !qr.getString("sha256").equals(result.getString("sha256")))){failed("certificate");return;}
+                    result.put("host",ip).put("port",port);
+                    open(result,true,false,true);
+                }catch(Exception e){failed("invalid");}
+            });
+        });
+    }
+    private void open(JSONObject qr,boolean pair,boolean compatibility,boolean modern){
+        reset();wantsPair=pair;endpoint=fingerprint="";
+        try{
+            if(modern)v2=new ConnectV2();
+            String ip=qr.getString("host"),pin=qr.getString("sha256"),secret=qr.optString("token","");
+            int port=qr.getInt("port");
+            local(ip,port);
+            if(!pin.matches("[a-f0-9]{64}")||(!(modern&&pair)&&!token(secret)))throw new IllegalArgumentException();
             endpoint=ip+":"+port;fingerprint=pin.substring(0,12);
             device=pair?"":qr.optString("name");
             status("connecting");
@@ -222,13 +358,14 @@ final class ConnectClient {
             if(compatibility)builder.connectionSpecs(java.util.Collections.singletonList(
                 new ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(TlsVersion.TLS_1_2).build()));
             OkHttpClient client=builder.build();
-            Request request=new Request.Builder().url("wss://"+ip+":"+port+"/nextbox/v1").build();
+            Request request=new Request.Builder().url("wss://"+ip+":"+port+(modern?"/nextbox/v2":"/nextbox/v1")).build();
             socket=client.newWebSocket(request,new WebSocketListener(){
                 private volatile boolean opened;
                 @Override public void onOpen(WebSocket ws,Response r){
                     opened=true;
                     host.main.post(()->{
                         if(ws!=socket||stopped){ws.cancel();return;}
+                        if(modern)return;
                         if(!ws.send("{\"type\":\""+(pair?"pair":"resume")+"\",\"token\":\""+secret+"\"}")){failed("offline");return;}
                         if(pair)status("approval");
                     });
@@ -241,7 +378,7 @@ final class ConnectClient {
                         if(ws!=socket)return;
                         String reason=failure(t,mismatch.get());
                         if(!opened&&!compatibility&&reason.equals("tls")&&!stopped){
-                            connect(raw,pair,true);
+                            open(qr,pair,true,modern);
                         }else failed(reason);
                     });
                 }
@@ -254,23 +391,38 @@ final class ConnectClient {
     }
     private void message(JSONObject qr,String text){
         try{
-            if(text.length()>128000)throw new IllegalArgumentException();
+            if(text.length()>(v2==null?128000:2097152))throw new IllegalArgumentException();
             JSONObject msg=new JSONObject(text);
             String type=msg.getString("type");
             if(!online){
+                if(v2!=null&&!challenged&&type.equals("challenge")){
+                    challenged=true;
+                    if(!socket.send(ConnectV2.auth(qr,msg,wantsPair).toString())){failed("offline");return;}
+                    if(wantsPair)status("approval");
+                    return;
+                }
+                if(v2!=null&&(!challenged||msg.optInt("version")!=2)){failed("invalid");return;}
                 if(!type.equals("ready")){failed("denied");return;}
                 String credential=msg.optString("token",wantsPair?"":qr.getString("token"));
-                if(!token(credential)||wantsPair&&credential.equals(qr.getString("token")))throw new IllegalArgumentException();
+                if(!token(credential)||wantsPair&&credential.equals(qr.optString("token","")))throw new IllegalArgumentException();
                 device=msg.optString("name","PC").trim();
                 if(device.length()>64||device.isEmpty())device="PC";
-                JSONObject stored=new JSONObject().put("format","nextbox-connect-1").put("host",qr.getString("host"))
+                JSONObject stored=new JSONObject().put("format",v2==null?"nextbox-connect-1":"nextbox-connect-2").put("host",qr.getString("host"))
                     .put("port",qr.getInt("port")).put("sha256",qr.getString("sha256")).put("name",device).put("token",credential);
+                if(v2!=null)stored.put("deviceId",qr.getString("deviceId"));
                 prefs().edit().putString("peer",stored.toString()).apply();
+                boolean pairing=wantsPair;
                 host.main.removeCallbacks(timeout);online=true;wantsPair=false;retries=0;
-                status("online");socket.send("{\"type\":\"state\"}");return;
+                if(pairing||!prefs().getBoolean("phone",false))select(true,pairing);
+                status("online");requestState();return;
+            }
+            if(v2!=null){
+                JSONObject event=v2.receive(msg);
+                if(event!=null)deliver(event);
+                return;
             }
             if(type.matches("state|results|ack|error")){
-                msg.remove("token");host.event("pc",msg);
+                msg.remove("token");deliver(msg);
             }
         }catch(Exception e){failed("invalid");}
     }
