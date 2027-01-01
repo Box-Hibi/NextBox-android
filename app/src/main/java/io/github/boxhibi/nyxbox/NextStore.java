@@ -26,7 +26,7 @@ final class NextStore {
     private void status(String error,JSONArray items){
         try{
             if(host.deck!=null)host.deck.activityShare.configure(host,enabled(),prefs().getLong("expires",0));
-            JSONObject o=new JSONObject().put("linked",linked()).put("configured",!origin.isEmpty()).put("error",error)
+            JSONObject o=new JSONObject().put("appCode",BuildConfig.VERSION_CODE).put("linked",linked()).put("configured",!origin.isEmpty()).put("error",error)
                 .put("username",linked()?prefs().getString("name",""):"").put("rpc",supported()).put("presence",enabled());
             if(linked()){
                 o.put("displayName",prefs().getString("displayName","")).put("avatarUrl",prefs().getString("avatarUrl",""));

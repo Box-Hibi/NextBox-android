@@ -18,3 +18,9 @@ for(const bad of [{version:3},{home:[]},{motion:'bad'},{background:'url(https://
 assert.equal(parse({...base,format:'nextui-2',engine:null}),null);
 assert.equal(parse({...base,engine:undefined}).layout,undefined);
 console.log('OK NextUI parser, persistence and rejection of malformed packages');
+for(const file of process.argv.slice(2)){
+ const raw=fs.readFileSync(file,'utf8');
+ const result=decode(raw);
+ assert.ok(result?.engine,'Paquete dinámico inválido: '+file);
+ console.log(result.id,result.version,'OK')
+}

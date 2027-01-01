@@ -12,7 +12,7 @@ function readPack(p){
  try{return decodePack(p)}catch{return null}
 }
 function decodePack(p){
- if(!shopMeta(p)||typeof p.accent!=='string'||!['nextui-1','nextui-2'].includes(p.format))return null;
+ if(!shopMeta(p)||!['nextui-1','nextui-2'].includes(p.format))return null;
  if(p.format==='nextui-2'||p.engine!==undefined){
   if(!NextUI.valid(p.engine))return null;
   p={sections:[],shortcuts:[],navigation:['home','search','library','user'],icons:'fine',density:'normal',player:'immersive',...p}
@@ -115,7 +115,9 @@ function profileSocial(){
 let savedThemes=[];
 try{savedThemes=JSON.parse(localStorage.getItem('nb-wishes')||'[]').filter(shopId).slice(-100)}catch{}
 const packHere=id=>installedUI.find(p=>p.id===id);
-const localStatus=p=>!packHere(p.id)?'Instalar':packHere(p.id).version<p.version?'Actualizar':activePack()?.id===p.id?'En uso':'Aplicar';
+const needsNewApp=p=>p&&((p.minCode!=null&&(!Number.isSafeInteger(p.minCode)||p.minCode>(shop.appCode||54)))||
+ (p.minEngine!=null&&(!Number.isSafeInteger(p.minEngine)||p.minEngine>2)));
+const localStatus=p=>needsNewApp(p)?'Requiere actualizar Nextbox':!packHere(p.id)?'Instalar':packHere(p.id).version<p.version?'Actualizar':activePack()?.id===p.id?'En uso':'Aplicar';
 function wishlist(p){
  const saved=savedThemes.includes(p.id);
  return B('wish','<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="'+(saved?'currentColor':'none')+'"><path d="M6 3h12v18l-6-4-6 4Z"/></svg>','wish'+(saved?' saved':''),p.id,saved?'Quitar de guardadas':'Guardar interfaz')
@@ -178,10 +180,13 @@ function storeEvent(v){
   shopBusy=false;
   if(!shop.linked||dialog!=='shopDetail'||v.id!==shopSelected)return;
   const p=readPack(v.pack),entry=shopList.find(x=>x.id===v.id);
-  if(!p||!entry||p.version<=(packHere(v.id)?.version||0)||p.id!==v.id||p.version!==entry?.version||p.name!==entry.name||p.accent!==entry.accent)return toast('Paquete inválido. Actualiza el catálogo.');
+  if(needsNewApp(v.pack)||needsNewApp(entry)){
+   shopActions.storeDetail(v.id);return toast('Actualiza Nextbox para usar esta interfaz.')
+  }
+  if(!p||!entry||p.version<=(packHere(v.id)?.version||0)||p.id!==v.id||p.version!==entry?.version||p.name!==entry.name||p.accent!==entry.accent){shopActions.storeDetail(v.id);return toast('Paquete inválido. Actualiza el catálogo.')}
   const previous=packHere(p.id);
   if(previous){const {previous:discard,...snapshot}=previous;p.previous=snapshot}
-  if(!saveInstalled([p,...installedUI.filter(x=>x.id!==p.id)]))return;
+  if(!saveInstalled([p,...installedUI.filter(x=>x.id!==p.id)]))return shopActions.storeDetail(v.id);
   if(activePack()?.id===p.id||Object.values(db.playerKit||{}).includes('pack:'+p.id))redrawPack();
   looks('app');toast('Interfaz instalada. Puedes elegirla en Apariencia.');return
  }
@@ -241,11 +246,11 @@ const shopActions={
   const item=p||local;
   show('shopDetail',item.name,shopTop('shopBack')+'<div class="packSheet">'+storeVisual(item)+wishlist(item)+'</div><h2>'+esc(item.name)+'</h2><small>Versión '+item.version+'</small>'+
    '<p>'+esc(String(p?.description||'').slice(0,320))+'</p>'+packFeatures(item)+
-   (p&&(!local||local.version<p.version)?primary('storeInstall','download',local?'Actualizar':'Instalar',id):'')+
+   (needsNewApp(p)?'<p>Actualiza Nextbox para instalar esta versión del diseño.</p>':p&&(!local||local.version<p.version)?primary('storeInstall','download',local?'Actualizar':'Instalar',id):'')+
    (local?.previous?action('undoPack','back','Volver a la versión '+local.previous.version,id):'')+
    (local?action('applyPack','check','Aplicar',id)+action('removePack','trash','Desinstalar',id):''))
  },
- storeInstall(id){if(shop.linked&&shopSelected===id&&dialog==='shopDetail'&&!shopBusy){shopBusy=true;const btn=sheet.querySelector('[data-do=storeInstall]');if(btn){btn.disabled=true;btn.textContent='Instalando…'}send('store',{op:'install',id})}},
+ storeInstall(id){if(needsNewApp(shopList.find(x=>x.id===id)))return;if(shop.linked&&shopSelected===id&&dialog==='shopDetail'&&!shopBusy){shopBusy=true;const btn=sheet.querySelector('[data-do=storeInstall]');if(btn){btn.disabled=true;btn.textContent='Instalando…'}send('store',{op:'install',id})}},
  applyPack(id){if(installedUI.some(p=>p.id===id)&&changeInterface('pack:'+id)){redrawPack();looks('app')}},
  undoPack(id){
   const old=packHere(id)?.previous;
