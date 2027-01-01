@@ -1,0 +1,61 @@
+name: Entregar el APK oficial de Android 2.1.0 al sitio de Nextbox
+on:
+  push:
+    branches: [distribution/share-android-2.1.0]
+permissions:
+  contents: read
+jobs:
+  share:
+    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Autorizar solo la copia del APK firmado al sitio oficial
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cat > recipient.pem <<'EOF'
+          -----BEGIN CERTIFICATE-----
+          MIIELTCCApWgAwIBAgIUWuJbTFkA82K+ncVUvf//oksYPhQwDQYJKoZIhvcNAQEL
+          BQAwJjEkMCIGA1UEAwwbTmV4dGJveCBBbmRyb2lkIDUzMDc1MjYyODU0MB4XDTI3
+          MDEwMTAyMjIxM1oXDTI3MDEwMjAyMjIxM1owJjEkMCIGA1UEAwwbTmV4dGJveCBB
+          bmRyb2lkIDUzMDc1MjYyODU0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKC
+          AYEArazoKw8Zi5QCYr3/7B1soiaAozYibVtVtJ+JfA+qfHhOLVMX0G9jAZV0Q4pI
+          1ufcyFfXxeHK1zc33bh2FKJBEs7ozJdt0tB3RXpE/ZtOg2s/89ODQNB4E5KUvfFo
+          h4bkMpMeUCNBAecucHM3X4F9M0od9u/odF/wVVJFdYpY3bkv9cRzycczmkUXgDa0
+          6mjaQ7sixOLyhNRXaYCBx2jD0TqF0elMM8bVxzV1091EiuL5wQkw/H+D9M8Gb5JR
+          78sZ63hSLqvDLgPAFUfj2Y+5K9UBTd5X6BwW76iI/9OHgW8Np7RPLVekBxublObu
+          57/72ThJ01fGgUuJhFp3dyBTLWt/XUJogUO74xW7J88zcz+UM0BfN0iv/0d+Hj1F
+          GhPhDuktCt08kcSRCNCTFti8xyK+6r/HRAKoiUmPHs6C67hCafikGwZZY2xRL9oC
+          a38/YTpCIJ0tSV0AcaP/kskn3P4r8LeKY4DLMyV1GoAnF0iJz0u17QGDHQiIo3h8
+          gdWzAgMBAAGjUzBRMB0GA1UdDgQWBBRJWQKc6N29y8iVzHDSuOfcnZygWDAfBgNV
+          HSMEGDAWgBRJWQKc6N29y8iVzHDSuOfcnZygWDAPBgNVHRMBAf8EBTADAQH/MA0G
+          CSqGSIb3DQEBCwUAA4IBgQAb+L2WbgATSQQcT8iAOP/7W9WCItZJiC+w1qlARJgv
+          ZkYLMpN7n4VdTR0mWl8kAFDSSvrjeJ5hdKW3pp2FVg7gY96qCxgqPb4Femq9782X
+          Gdz7S2gZuKhaCFsD1K/TCORhjqH6GNT8fPL5MqfYLlEABVlkPCFzRMByT5YNQ1QG
+          yW22I+cl2EKMfG9GM8N7cCCaEt8Ud/QB1tuEBbALTAooIIAfD0HH6c1sawZxuYHw
+          cweEmAWIlxGp6BX9fgQYq4T0u25tjcILdNAxL2FdAZMNFIje1byj7J0NRk0aDzlY
+          /gvh2BOA2vqiQptu+lrLi5W1J9iqgUtrV/OReJ5lTK72+MNlblroDL451G/MFjln
+          tG+oL/R5aGrobF5/ZM9SgNdIUHfze3u8M49RNRhBY3Ep8KoaZTFol9jsRs9Wqh3T
+          MkcpZ5Ts6hpOLc1ZyDZ8mC94XHO1Bt2n1VJHGmrR+7tQWgWeuimvj6tCQcEKeb60
+          /iSApDf3W8s0QzJcbRUsaUo=
+          -----END CERTIFICATE-----
+          EOF
+          python3 - <<'PY'
+          import sys, os, http.client, json, urllib.parse, subprocess, base64
+          conn = http.client.HTTPSConnection('api.github.com',timeout=20)
+          def get(path,accept):
+              conn.request('GET','/repos/Box-Hibi/NextBox-android/releases/'+path, headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':accept,'User-Agent':'Nextbox-release'})
+              return conn.getresponse()
+          rel=json.load(get('tags/v2.1.0','application/vnd.github+json'))
+          asset,=[a for a in rel['assets'] if a['name']=='Nextbox.apk' and a['digest']=='sha256:ca0346d34eceba1b6e332b0a8e38dfd9cf3d32ff2ea4b3d2e3cd906e5558795d']
+          assert not rel['draft'] and not rel['prerelease'] and asset['id']==981365006
+          r=get('assets/'+str(asset['id']),'application/octet-stream')
+          assert r.status==302
+          url=r.getheader('Location')
+          assert urllib.parse.urlsplit(url).netloc=='release-assets.githubusercontent.com' and url.startswith('https://')
+          data=subprocess.check_output(['openssl','cms','-encrypt','-binary','-aes-256-cbc','-outform','DER','recipient.pem'],input=url.encode())
+          print('ANDROID_MIRROR_'+base64.b64encode(data).decode())
+          PY
