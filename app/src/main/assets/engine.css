@@ -1,0 +1,72 @@
+/* NextUI 2: bounded design tokens, no remotely supplied rules or selectors. */
+.nx{--nx-edge:inset 0 0 0 1px #ffffff1c;--nx-fill:var(--nx-surface)}
+body.nx:not(.highContrast){--card:var(--nx-surface);--base:var(--nx-bg);--sub:var(--nx-muted);background:var(--nx-bg);color:var(--nx-ink)}
+body.nx:not(.highContrast) #main{background:linear-gradient(var(--nx-angle),var(--nx-bg),var(--nx-end));color:var(--nx-ink)}
+.nx[data-nx-material=glass]:not(.lightMode,.highContrast){--nx-fill:linear-gradient(140deg,#fff2,#fff0 55%,#ccf4ff13),#ffffff09;--nx-edge:var(--prismEdge)}
+.nx[data-nx-material=line]{--nx-fill:transparent;--nx-edge:inset 0 0 0 1px #ffffff3d}
+.nx[data-nx-material=soft]{--nx-edge:0 7px 23px #0003,inset 0 1px 0 #ffffff1e}
+.nx[data-nx-font=serif] #main :is(h1,h2,.nxText),.nx[data-nx-lyrics=serif] #lyricPane .lyric{font-family:Georgia,serif;font-weight:400}
+.nx[data-nx-font=hand] #main :is(h1,h2,.nxText),body[data-nx-lyrics=hand] #lyricPane .lyric{font-family:Caveat,cursive}
+.nx[data-nx-font=mono] #main :is(h1,h2,.nxText),body[data-nx-lyrics=mono] #lyricPane .lyric{font-family:monospace}
+.nx[data-nx-alignment=center] .nxRoot :is(h2,.nxText,.nxCollection){text-align:center}
+.nx[data-nx-alignment=end] .nxRoot :is(h2,.nxText,.nxCollection){text-align:end}
+.nxRoot,.nxGroup,.nxButtons,.nxItems{display:grid;gap:var(--nx-gap);min-width:0;grid-template-columns:minmax(0,1fr)}
+.nxRoot>*:not(.billboard),.nxGroup>*,.nxItems>*{min-width:0}
+.nxRoot>.billboard{order:-1}
+.nxRoot .section{margin-block:12px 0}
+.nxRoot .nxGroup h2{grid-column:1/-1}
+.nxRoot .nxCollection h2{font-size:clamp(21px,5.6vw,29px);margin:5px 0 14px}
+.nxCollection>small,.nxText.nx-small{text-transform:uppercase;letter-spacing:1.8px;font-size:11px;color:var(--sub)}
+.nxText{overflow-wrap:anywhere}
+.nxText.nx-heading{font-size:23px;font-weight:650}
+.nxText.nx-display{font-size:clamp(32px,9vw,54px);line-height:1.06;letter-spacing:-1.4px}
+.nxRoot .nx-panel,.nxCard,.nxQuick{border-radius:var(--nx-round);background:var(--nx-fill);box-shadow:var(--nx-edge);overflow:hidden}
+.nxRoot .nx-panel{padding:var(--nx-gap)}
+.nxButtons,.nx-grid,.nx-tiles{grid-template-columns:repeat(var(--nxCols,2),minmax(0,1fr))}
+.nxQuick{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 6px;font-size:13px;min-height:46px}
+.nxQuick span{overflow-wrap:anywhere}
+.nxQuick svg{color:var(--accent)}
+.nxRoot .nxItems.rail{display:flex;padding:3px 1px 9px;margin:0;overflow-x:auto;scroll-snap-type:x mandatory}
+.nxRoot .nxItems.rail>*{flex:none;width:clamp(130px,44%,230px);scroll-snap-align:start}
+.nxCard{position:relative;text-align:start;display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:8px;gap:10px;isolation:isolate}
+.nxCard img{border-radius:max(0px,calc(var(--nx-round) - 6px));width:100%;aspect-ratio:1;object-fit:cover}
+.nx-portrait .nxCard img{aspect-ratio:4/5}
+.nx-wide .nxCard img{aspect-ratio:16/9}
+.nx-circle .nxCard img{border-radius:50%}
+.nxCard .grow{min-width:0;display:block;padding:1px 4px 5px}
+.nxCard :is(strong,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nxCard strong{font-size:15px;font-weight:650}
+.nxCard small{font-size:13px;margin-top:4px;color:var(--sub)}
+.nxRoot .nxItems.nx-hero .nxCard{width:100%;aspect-ratio:1.22;min-height:162px;max-height:51vh;align-items:flex-end;flex-direction:row;padding:clamp(12px,4vw,24px);color:white}
+.nx-hero .nxCard img,.nx-hero .nxCard:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2;border-radius:inherit}
+.nx-hero .nxCard:before{content:"";z-index:-1;background:linear-gradient(160deg,#0000 15%,#07081245 45%,#06070aea)}
+.nx-hero .nxCard strong{font-size:clamp(22px,6vw,36px);letter-spacing:-.7px;line-height:1.12}
+.nx-hero .nxCard small{color:#fffd;font-size:15px}
+.nx-hero .nxCard svg{padding:12px;width:50px;height:50px;border-radius:50%;box-shadow:inset 0 1px 2px #fff9;background:#ffffff30;backdrop-filter:var(--nx-blur)}
+.nx-list .nxCard{flex-direction:row;align-items:center}
+.nx-list .nxCard img{height:55px;width:55px}
+.nx-list .nxCard .grow{padding:0}
+.nx[data-nx-nav=icons] .navitem span{display:none}
+.nx[data-nx-nav=pill] nav .navitem.active{color:var(--accent)}
+.nx[data-nx-nav=pill] nav .navitem{border-radius:30px}
+.nx[data-nx-mini=compact] #mini .miniContent{padding:4px 8px;border-radius:12px}
+.nx[data-nx-mini=disc] #mini img{border-radius:50%;outline:2px solid var(--accent);outline-offset:-2px}
+.nx[data-nx-mini=bar] #mini .miniContent{border-radius:9px;box-shadow:inset 3px 0 var(--accent);padding-left:10px}
+.nx:not(.highContrast,.lightMode)[data-nx-material=glass] #mini .miniContent{backdrop-filter:var(--nx-blur)}
+.nx[data-nx-library=list] #main .libQuick{display:grid;grid-template-columns:1fr;gap:6px}
+.nx[data-nx-library=tiles] #main .libQuick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--nx-gap)}
+.nx[data-nx-library=tiles] .libQuick .quick,.nx[data-nx-profile=cards] #main .prefTile,.nx[data-nx-profile=cards] #main .profileHub{background:var(--nx-fill);border-radius:var(--nx-round);box-shadow:var(--nx-edge);padding:14px}
+.nx[data-nx-profile=compact] #main .prefTile{min-height:60px;display:flex;flex-direction:row;gap:9px;font-size:14px}
+.nx[data-nx-search=tiles] #results .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--nx-gap)}
+.nx[data-nx-search=chips] #results .grid{display:flex;flex-flow:row wrap;gap:10px}
+.nx[data-nx-search=chips] #results .grid button{height:46px;min-height:46px;border-radius:32px;padding:10px 16px;flex:auto;background:var(--nx-fill);box-shadow:var(--nx-edge)}
+.nx[data-nx-search=chips] #results .grid img{display:none}
+.nxPlayer:not(.prismaPlayer)[data-nx-playerlayout=center] #player:not([data-style=video],[data-style=radio]) .trackBar .grow{text-align:center}
+.nxPlayer:not(.prismaPlayer)[data-nx-playerlayout=reverse] #player:not([data-style=video],[data-style=radio]) .playerInfo{order:2}
+.nxPlayer:not(.prismaPlayer)[data-nx-playerlayout=reverse] #player:not([data-style=video],[data-style=radio]) .dock{order:1}
+.nxPlayer:not(.prismaPlayer)[data-nx-playerlayout=reverse] #deckPeek{order:3}
+.nxPoster{display:grid;position:relative;place-items:center;width:100%;aspect-ratio:1.18;background:radial-gradient(ellipse at 95% 5%,var(--a),transparent 58%),linear-gradient(140deg,var(--b),var(--c));overflow:hidden;isolation:isolate}
+.nxPoster i{width:72%;aspect-ratio:1;position:absolute;border-radius:50%;background:repeating-radial-gradient(circle,var(--a) 0 1px,var(--b) 2px 8px);z-index:-1;transform:translate(-22%,32%)}
+.nxPoster b{display:flex;align-items:center;justify-content:space-around;width:73%;height:40%;min-height:40px;border-radius:42px;box-shadow:inset 0 1px 2px #fffa;background:#090d15aa;color:white;backdrop-filter:blur(7px)}
+@media(max-width:359px){.nx-tiles,.nx-grid,.nxButtons{grid-template-columns:repeat(min(2,var(--nxCols,2)),minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.nxRoot *{transition:none!important}}

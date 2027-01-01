@@ -31,7 +31,7 @@ const glassMax=(()=>{
   }catch{/* Retain the CSS fallback on older WebViews. */}
  }
  const allowed=()=>!greenUI()&&!db.lightMode&&!db.highContrast;
- const selected=()=>prismaOn()?db.prismaLens!==false:db.liquidMax===true;
+ const selected=()=>NextUI.active()?db.lensPrefs?.[activePack().id]??(NextUI.active().glass??prismaOn()):prismaOn()?db.prismaLens!==false:db.liquidMax===true;
  const enabled=()=>selected()&&allowed();
  const lens='<span class="liquid" aria-hidden="true"><span class="waterLens"></span></span>';
  function reason(){
@@ -64,7 +64,10 @@ const glassMax=(()=>{
  }
  function toggle(){
   const on=!selected();
-  if((!allowed()&&on)||!commitField(prismaOn()?'prismaLens':'liquidMax',on))return;
+  if(!allowed()&&on)return;
+  if(NextUI.active()){
+   if(!commitField('lensPrefs',{...db.lensPrefs,[activePack().id]:on}))return
+  }else if(!commitField(prismaOn()?'prismaLens':'liquidMax',on))return;
   apply();
   const button=sheet.querySelector('[data-do=liquidMax]');
   if(!button)return;

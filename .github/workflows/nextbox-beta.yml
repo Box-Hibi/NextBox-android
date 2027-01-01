@@ -381,6 +381,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save playwright@1.55.1
+      - run: node tests/nextui.cjs
+      - run: CHROME_BIN=$(which google-chrome) node tests/dynamic.cjs
       - run: CHROME_BIN=$(which google-chrome) node tests/prisma.cjs
       - run: CHROME_BIN=$(which google-chrome) node tests/stage.cjs
       - run: CHROME_BIN=$(which google-chrome) node tests/interface.cjs

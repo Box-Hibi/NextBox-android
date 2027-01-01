@@ -1,0 +1,186 @@
+{
+  "id": "litoral",
+  "name": "Litoral",
+  "version": 1,
+  "format": "nextui-1",
+  "minCode": 54,
+  "layout": "prisma",
+  "player": "turntable",
+  "accent": "#ffbf88",
+  "icons": "bold",
+  "density": "normal",
+  "navigation": [
+    "home",
+    "library",
+    "search",
+    "user"
+  ],
+  "shortcuts": [
+    "explore",
+    "openWorld"
+  ],
+  "sections": [
+    "old",
+    "discover",
+    "picks",
+    "shelves",
+    "clips",
+    "more",
+    "genresGrid"
+  ],
+  "description": "Una portada panorámica, tus favoritos y un tocadiscos. En pantallas anchas aparecen dos columnas. El diseño completo requiere Nextbox 2.2.0.",
+  "engine": {
+    "version": 2,
+    "background": "#281c24",
+    "end": "#101619",
+    "surface": "#382c33",
+    "ink": "#fff5eb",
+    "secondary": "#dfc5b5",
+    "angle": 196,
+    "material": "soft",
+    "radius": 16,
+    "gap": 14,
+    "cover": "turntable",
+    "shape": "circle",
+    "skip": "single",
+    "progress": "thin",
+    "mini": "bar",
+    "library": "list",
+    "profile": "compact",
+    "search": "tiles",
+    "motion": "fade",
+    "font": "serif",
+    "nav": "pill",
+    "lyrics": "serif",
+    "playerLayout": "center",
+    "libraryOrder": [
+      "lists",
+      "quick",
+      "tracks"
+    ],
+    "labels": {
+      "library": "Mi música"
+    },
+    "playerOrder": [
+      "title",
+      "controls",
+      "seek"
+    ],
+    "transport": [
+      "repeat",
+      "prev",
+      "toggle",
+      "next",
+      "shuffle"
+    ],
+    "home": [
+      {
+        "type": "collection",
+        "source": "featured",
+        "title": "En primer plano",
+        "view": "hero",
+        "limit": 5
+      },
+      {
+        "type": "buttons",
+        "items": [
+          "likes",
+          "offline",
+          "explore",
+          "openWorld"
+        ],
+        "columns": 2
+      },
+      {
+        "type": "collection",
+        "source": "local",
+        "title": "En tu teléfono",
+        "view": "rail",
+        "limit": 8,
+        "when": "offline"
+      },
+      {
+        "type": "collection",
+        "source": "likes",
+        "title": "Tus favoritas",
+        "view": "rail",
+        "limit": 10,
+        "shape": "circle",
+        "when": "likes"
+      },
+      {
+        "type": "collection",
+        "source": "recent",
+        "title": "Vuelve a escuchar",
+        "view": "list",
+        "limit": 4
+      },
+      "picks",
+      "discover",
+      "shelves",
+      "clips",
+      "more",
+      "genresGrid"
+    ],
+    "wide": [
+      {
+        "type": "grid",
+        "columns": 2,
+        "children": [
+          {
+            "type": "collection",
+            "source": "featured",
+            "title": "En primer plano",
+            "view": "hero",
+            "limit": 5
+          },
+          {
+            "type": "panel",
+            "children": [
+              {
+                "type": "buttons",
+                "items": [
+                  "likes",
+                  "offline",
+                  "explore",
+                  "openWorld"
+                ],
+                "columns": 2
+              },
+              {
+                "type": "collection",
+                "source": "recent",
+                "title": "Vuelve a escuchar",
+                "view": "list",
+                "limit": 4
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "collection",
+        "source": "local",
+        "title": "En tu teléfono",
+        "view": "rail",
+        "limit": 8,
+        "when": "offline"
+      },
+      {
+        "type": "collection",
+        "source": "likes",
+        "title": "Tus favoritas",
+        "view": "rail",
+        "limit": 10,
+        "shape": "circle",
+        "when": "likes"
+      },
+      "discover",
+      "picks",
+      "shelves",
+      "clips",
+      "more",
+      "genresGrid"
+    ]
+  }
+}

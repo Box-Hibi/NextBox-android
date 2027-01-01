@@ -10,8 +10,9 @@ android {
         minSdk 26
         targetSdk 36
         def preview = project.hasProperty('nyxPreview')
-        manifestPlaceholders = [nyxLabel: project.hasProperty('nyxProduction') ? 'Nextbox' : 'Nextbox Prueba Prisma']
-        if (preview && !project.hasProperty('nyxProduction')) applicationIdSuffix = '.preview.nextbox.prisma'
+        def isolatedPreview = preview && !project.hasProperty('nyxProduction')
+        manifestPlaceholders = [nyxLabel: isolatedPreview ? 'Nextbox Beta' : 'Nextbox']
+        if (isolatedPreview) applicationIdSuffix = '.preview.nextbox.connect38'
         def channelRepo = project.findProperty('nextboxReleaseRepo') ?: ''
         if (channelRepo && !(channelRepo ==~ /Box-Hibi\/[A-Za-z0-9_.-]+/)) throw new GradleException('Repositorio de distribución no válido')
         buildConfigField 'boolean', 'PRIVATE_CHANNEL', channelRepo ? 'false' : 'true'
@@ -20,8 +21,8 @@ android {
         def shop = project.hasProperty('nextboxStore') ? project.property('nextboxStore') : 'https://nextbox-store.onrender.com'
         if (shop && !(shop ==~ /https:\/\/[a-z0-9.-]+/)) throw new GradleException('URL de tienda no válida')
         buildConfigField 'String', 'STORE_ORIGIN', '"' + shop + '"'
-        versionCode 53
-        versionName "2.1.1-beta.1"
+        versionCode 54
+        versionName "2.2.0"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')

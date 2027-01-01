@@ -9,28 +9,66 @@ function migrateStyle(key){
  return key
 }
 function readPack(p){
+ try{return decodePack(p)}catch{return null}
+}
+function decodePack(p){
+ if(!shopMeta(p)||typeof p.accent!=='string'||!['nextui-1','nextui-2'].includes(p.format))return null;
+ if(p.format==='nextui-2'||p.engine!==undefined){
+  if(!NextUI.valid(p.engine))return null;
+  p={sections:[],shortcuts:[],navigation:['home','search','library','user'],icons:'fine',density:'normal',player:'immersive',...p}
+ }
  const order=(a,keys)=>Array.isArray(a)&&a.length<=keys.length&&new Set(a).size===a.length&&a.every(k=>keys.includes(k));
- if(!shopMeta(p)||p.format!=='nextui-1'||!order(p.sections,shopSections)||!order(p.shortcuts,Object.keys(shopButtons))||
+ if(!order(p.sections,shopSections)||!order(p.shortcuts,Object.keys(shopButtons))||
     !order(p.navigation,['home','search','library','user'])||p.navigation.length!==4||
     !['classic','fine','bold'].includes(p.icons)||!['roomy','normal','tight'].includes(p.density)||
     !['ripple','turntable','green','round','frost','immersive','classic','vinyl','poster','disc','compact'].includes(p.player))return null;
  const {id,name,accent,version,sections,shortcuts,navigation,icons,density,player,format}=p;
+ if(p.engine){
+  const cover=p.engine.cover||migrateStyle(player);
+  return {id,name,accent,version,sections,shortcuts,navigation,icons,density,player:cover==='dial'?'classic':cover,format,layout:'dynamic',engine:p.engine}
+ }
  const layout=id==='prisma-glass'?'prisma':id==='orbita-chrome'?'orbit':id==='menta-coral'&&p.layout==='duo'?'duo':undefined;
  return {id,name,accent,version,sections,shortcuts,navigation,icons,density,player:layout?'classic':migrateStyle(player),format,layout}
 }
 let installedUI=[],shop={linked:false},shopList=[],shopTab='new',shopSelected='',shopBusy=false,shopError='',shopFilter='';
-try{installedUI=JSON.parse(localStorage.getItem('nb-installed')||'[]').slice(0,60).map(readPack).filter(Boolean)}catch{}
+function restorePacks(){
+ try{
+  const raw=JSON.parse(localStorage.getItem('nb-installed')||'[]');
+  if(!Array.isArray(raw))return [];
+  const seen=new Set(),items=[];
+  for(const record of raw.slice(0,60)){
+   const current=readPack(record),old=readPack(record?.previous);
+   const good=old&&old.id===record.id&&old.version<record.version?old:null;
+   const pack=current||good;
+   if(!pack||seen.has(pack.id))continue;
+   if(current&&good)pack.previous=good;
+   items.push(pack);seen.add(pack.id)
+  }
+  return items
+ }catch{return []}
+}
+installedUI=restorePacks();
 const isOrbit=p=>p?.id==='orbita-chrome';
 const activePack=()=>installedUI.find(p=>db.interfaceMode==='pack:'+p.id);
-function packNavigation(){return (activePack()?.navigation||Object.keys(nav)).map(k=>[k,nav[k]])}
+function packNavigation(){
+ const p=activePack();
+ return (p?.navigation||Object.keys(nav)).map(k=>[k,p?.engine?.labels?.[k]||nav[k]])
+}
 function packHome(parts){
+ if(NextUI.active())return NextUI.home(parts,NextUI.active());
  if(prismaOn())return prismaHome(parts);
  if(duoOn())return duoHome(parts);
  const p=activePack(),sections=[...new Set([...p.sections,...shopSections])];
  const shortcuts=p.shortcuts.map(k=>B(k,icon(shopButtons[k][0],false,17)+esc(shopButtons[k][1]),'choice line')).join('');
  return parts.board+parts.warning+(shortcuts?'<div class="choices shopShort">'+shortcuts+'</div>':'')+parts.emptyHome+sections.map(k=>parts[k]).join('')
 }
+function enginePoster(p,small){
+ const e=p.engine||p.preview;
+ if(!e||!['background','surface'].every(k=>typeof e[k]==='string'&&/^#[a-f0-9]{6}$/i.test(e[k])))return '';
+ return '<span aria-hidden="true" class="nxPoster '+(small?'packDemo':'')+'" style="--a:'+p.accent+';--b:'+e.background+';--c:'+e.surface+'"><i></i><b>'+icon('prev',true,14)+icon('play',true,22)+icon('next',true,14)+'</b></span>'
+}
 function packPreview(p,large=false){
+ if(p.engine&&p.id!=='prisma-glass'&&enginePoster(p,true))return enginePoster(p,true);
  if(p.id==='prisma-glass')return prismaPreview(true);
  if(isOrbit(p))return '<span class="packDemo orbitDemo"></span>';
  if(p.id==='menta-coral')return '<span class="packDemo duoDemo" style="--duo-djs:'+esc(duoArt())+'">'+(large?icon('disc',false,36):'')+'</span>';
@@ -46,6 +84,7 @@ function storeEntry(){
  return action('storeOpen','storeBag','Nextbox Store','',shop.linked?'@'+shop.username:'Vincular Discord')+
   presenceAction()
 }
+// Keep one previous version per updated pack. Persist the whole transaction in one write.
 function saveInstalled(list){
  if(list.length>60)return toast('Elimina una interfaz antes de instalar otra.');
  try{localStorage.setItem('nb-installed',JSON.stringify(list));installedUI=list;return true}catch{toast('No hay espacio para guardar la interfaz.')}
@@ -82,6 +121,7 @@ function wishlist(p){
  return B('wish','<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="'+(saved?'currentColor':'none')+'"><path d="M6 3h12v18l-6-4-6 4Z"/></svg>','wish'+(saved?' saved':''),p.id,saved?'Quitar de guardadas':'Guardar interfaz')
 }
 function storeVisual(p){
+ if(p.id!=='prisma-glass'&&enginePoster(p,false))return enginePoster(p,false);
  if(p.id==='prisma-glass')return prismaPreview(false);
  if(isOrbit(p))return '<span class="orbitDemo orbitPoster"></span>';
  if(p.id==='menta-coral')return '<span class="duoPoster"></span>';
@@ -138,7 +178,9 @@ function storeEvent(v){
   shopBusy=false;
   if(!shop.linked||dialog!=='shopDetail'||v.id!==shopSelected)return;
   const p=readPack(v.pack),entry=shopList.find(x=>x.id===v.id);
-  if(!p||p.id!==v.id||p.version!==entry?.version||p.name!==entry.name||p.accent!==entry.accent)return toast('Paquete inválido. Actualiza el catálogo.');
+  if(!p||!entry||p.version<=(packHere(v.id)?.version||0)||p.id!==v.id||p.version!==entry?.version||p.name!==entry.name||p.accent!==entry.accent)return toast('Paquete inválido. Actualiza el catálogo.');
+  const previous=packHere(p.id);
+  if(previous){const {previous:discard,...snapshot}=previous;p.previous=snapshot}
   if(!saveInstalled([p,...installedUI.filter(x=>x.id!==p.id)]))return;
   if(activePack()?.id===p.id||Object.values(db.playerKit||{}).includes('pack:'+p.id))redrawPack();
   looks('app');toast('Interfaz instalada. Puedes elegirla en Apariencia.');return
@@ -200,10 +242,16 @@ const shopActions={
   show('shopDetail',item.name,shopTop('shopBack')+'<div class="packSheet">'+storeVisual(item)+wishlist(item)+'</div><h2>'+esc(item.name)+'</h2><small>Versión '+item.version+'</small>'+
    '<p>'+esc(String(p?.description||'').slice(0,320))+'</p>'+packFeatures(item)+
    (p&&(!local||local.version<p.version)?primary('storeInstall','download',local?'Actualizar':'Instalar',id):'')+
+   (local?.previous?action('undoPack','back','Volver a la versión '+local.previous.version,id):'')+
    (local?action('applyPack','check','Aplicar',id)+action('removePack','trash','Desinstalar',id):''))
  },
  storeInstall(id){if(shop.linked&&shopSelected===id&&dialog==='shopDetail'&&!shopBusy){shopBusy=true;const btn=sheet.querySelector('[data-do=storeInstall]');if(btn){btn.disabled=true;btn.textContent='Instalando…'}send('store',{op:'install',id})}},
  applyPack(id){if(installedUI.some(p=>p.id===id)&&changeInterface('pack:'+id)){redrawPack();looks('app')}},
+ undoPack(id){
+  const old=packHere(id)?.previous;
+  if(!old||!saveInstalled(installedUI.map(x=>x.id===id?old:x)))return;
+  redrawPack();shopActions.storeDetail(id);toast('Versión anterior restaurada')
+ },
  removePack(id){
   if(activePack()?.id===id&&!changeInterface('glass'))return;
   if(saveInstalled(installedUI.filter(p=>p.id!==id))){

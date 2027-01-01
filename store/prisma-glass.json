@@ -1,9 +1,9 @@
 {
   "id": "prisma-glass",
   "name": "Prisma · Liquid Glass",
-  "version": 2,
+  "version": 3,
   "format": "nextui-1",
-  "minCode": 53,
+  "minCode": 54,
   "layout": "prisma",
   "player": "immersive",
   "accent": "#b6eaff",
@@ -28,5 +28,61 @@
     "more",
     "genresGrid"
   ],
-  "description": "Cristal líquido, dial semicircular y letras manuscritas con Nextbox Prueba Prisma (2.1.1 beta 1). En la versión oficial 2.1.0 se aplica solo el tema básico."
+  "description": "Portadas de cristal y dial semicircular con aguja táctil. Letras manuscritas. Requiere Nextbox 2.2.0 para el diseño completo. En versiones anteriores se aplica el tema básico.",
+  "engine": {
+    "version": 2,
+    "background": "#101d2c",
+    "end": "#030407",
+    "surface": "#192737",
+    "ink": "#ffffff",
+    "secondary": "#c2d1e1",
+    "angle": 172,
+    "material": "glass",
+    "radius": 24,
+    "blur": 16,
+    "gap": 12,
+    "glass": true,
+    "cover": "dial",
+    "alignment": "center",
+    "nav": "labels",
+    "mini": "disc",
+    "library": "tiles",
+    "profile": "cards",
+    "search": "chips",
+    "motion": "rise",
+    "lyrics": "hand",
+    "font": "serif",
+    "home": [
+      {
+        "type": "collection",
+        "source": "featured",
+        "title": "Para ti",
+        "view": "glass",
+        "limit": 6,
+        "caption": "SELECCIÓN DE HOY"
+      },
+      {
+        "type": "buttons",
+        "items": [
+          "explore",
+          "openWorld"
+        ],
+        "columns": 2
+      },
+      {
+        "type": "collection",
+        "source": "recent",
+        "title": "Seguir escuchando",
+        "view": "glass",
+        "limit": 12,
+        "caption": "DE TU BIBLIOTECA"
+      },
+      "discover",
+      "picks",
+      "shelves",
+      "clips",
+      "more",
+      "genresGrid"
+    ]
+  }
 }

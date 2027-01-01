@@ -6,8 +6,8 @@ const send=(cmd,data={})=>window.Nyx?.send(cmd,JSON.stringify(data));
 const real=t=>t&&typeof t.id==='string'&&!t.id.startsWith('demo:');
 const videoKey=t=>t?.id?.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/)?.[1]||'';
 const videoCapable=t=>!!videoKey(t)&&t?.source==='YouTube';
-let appVersion='2.1.0';
-let db={interfaceMode:'glass',liquidMax:false,prismaLens:true,iconPack:'classic',skipStyle:'double',name:'',discovery:'new',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
+let appVersion='2.2.0';
+let db={interfaceMode:'glass',liquidMax:false,prismaLens:true,lensPrefs:{},iconPack:'classic',skipStyle:'double',name:'',discovery:'new',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
 const profileStore=nextboxProfile(window.Nyx,localStorage,message=>setTimeout(()=>toast(message),0));
 profileStore.load(db);
 if(db.interfaceMode?.startsWith?.('pack:')&&!activePack())db.interfaceMode='glass';
@@ -53,10 +53,10 @@ const all=()=>uniq([...library,...db.likes,...db.lists.flatMap(p=>p.tracks)]);
 const page=()=>stack[stack.length-1];
 function toast(s){const t=$('#toast');t.hidden=false;t.textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,2700)}
 function time(sec){let n=Math.floor(Math.max(0,sec||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
-const motion=()=>db.motion&&!db.lightMode&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motion=()=>db.motion&&NextUI.active()?.motion!=='none'&&!db.lightMode&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 function animate(el,frames,ms=340,delay=0){
  if(!motion()||!el?.animate)return;
- return el.animate(frames,{duration:ms*db.tempo,delay,easing:'cubic-bezier(.18,.78,.19,1)',fill:'backwards'});
+ return el.animate(frames,{duration:ms*db.tempo*(NextUI.active()?.speed??100)/100,delay,easing:'cubic-bezier(.18,.78,.19,1)',fill:'backwards'});
 }
 function apply(){
  if(connected)surfaceTheme();
@@ -78,6 +78,7 @@ function apply(){
  document.body.dataset.backdrop=db.backdrop;document.body.dataset.shape=useDuo("shape")?"plain":db.shape;document.body.dataset.line=useDuo("lineStyle")?"solid":db.lineStyle;
  document.body.dataset.home=db.homeStyle;root.setProperty('--lyricSize',db.letterSize+'px');document.body.classList.toggle('still',!motion());
  document.body.classList.toggle('flat',!water&&!db.dock);document.body.classList.toggle('clear',!water&&!db.blur);
+ NextUI.paint();
 }
 const englishUI={"Inicio":"Home","Perfil":"Profile","Buscar":"Search","Biblioteca":"Library","Explorar":"Explore","Mi música":"My music","Explorar por género":"Browse by genre","Búsquedas recientes":"Recent searches","Todo":"All","Locales":"Local","Vídeos":"Videos","Listas":"Lists","Álbumes":"Albums","Artistas":"Artists","Canciones":"Songs","Descargas":"Downloads","Tus playlists":"Your playlists","Importar playlist":"Import playlist","Crear playlist":"Create playlist","Favoritos":"Favorites","Historial":"History","Más sonadas":"Most played","Escuchadas hace poco":"Recently played","Tu música":"Your music","Selección rápida":"Quick picks","Vídeos musicales":"Music videos","Buscar videoclips":"Find videos","Preferencias":"Preferences","Temas":"Themes","Abrir playlist o tema":"Open playlist or theme","Apariencia":"Appearance","Colores, portada y movimiento":"Colors, covers and motion","Sonido":"Sound","Control flotante":"Floating controls","Reproducción":"Playback","Búsqueda":"Search","Datos y almacenamiento":"Data and storage","Copias de seguridad y descargas":"Backups and downloads","Acerca de Nextbox":"About Nextbox","Idiomas":"Languages","Radio · Enérgica":"Radio · Energetic","Velocidad, calidad y temporizador":"Speed, quality and sleep timer","Minimizar":"Minimize","Cerrar":"Close","A continuación":"Up next","Reproducir":"Play","Reproducir o pausar":"Play or pause","Pausar":"Pause","Anterior":"Previous","Siguiente":"Next","Favorito":"Favorite","Letra":"Lyrics","Cancelar":"Cancel","Guardar":"Save","Añadir":"Add","Volver":"Back","Notificaciones":"Notifications","Actualizar":"Refresh","Reintentar":"Retry","Personalizar":"Customize","Ver estadísticas":"View statistics","Aleatorio":"Shuffle","Hablar con DJ Hibi":"Speak to DJ Hibi","Añadir a playlist":"Add to playlist","Descargar":"Download","Compartir":"Share","Ecualizador":"Equalizer","Temporizador":"Sleep timer","Editar nombre":"Edit name","Exportar copia JSON":"Export JSON backup","Importar copia JSON":"Import JSON backup","Buscar en mi música":"Search my library","Mostrar el gato sobre otras aplicaciones":"Show the cat over other apps","Modo de repetición":"Repeat mode"};
 Object.assign(englishUI,{"Sesión privada":"Private session","Artistas que sigues":"Artists you follow","Más de este artista":"More from this artist","Ocultar de recomendaciones":"Hide from recommendations","Datos y almacenamiento":"Data and storage","Caché de reproducción":"Playback cache","Canciones anteriores":"Previous tracks","Próximas canciones":"Upcoming tracks","Ninguna":"None","Espacio máximo":"Maximum space","Precarga con datos móviles":"Preload on mobile data","Comprobar canciones precargadas":"Check preloaded tracks","Vaciar caché":"Clear cache","Mejorar portadas descargadas":"Improve downloaded covers","Diagnóstico de reproducción":"Playback diagnostics","Restablecer preferencias de recomendación":"Reset recommendation preferences","Borrar historial, búsquedas y estadísticas":"Clear history, searches and statistics","Acerca de Nextbox":"About Nextbox","Compartir informe":"Share report","Ver estadísticas":"View statistics","Control flotante":"Floating controls","Guardar sin conexión":"Save offline","Notificaciones":"Notifications","Novedades":"What's new","Avisos en el teléfono":"Phone notifications","Parches automáticos":"Automatic patches","Ver artista":"View artist","Otras plataformas":"Other platforms","Elegir vídeo del teléfono":"Choose video from phone","Buscar videoclip":"Find music video","Reproducir después":"Play next","Añadir al final":"Add to queue","Añadir a una playlist":"Add to playlist","Radio de la canción":"Track radio","Vídeos musicales":"Music videos","Selección rápida":"Quick picks","Descargar para escuchar sin conexión":"Download for offline listening","Mezcla de voz":"Voice mix","Solo original":"Original only","Volver a la letra":"Back to lyrics","Abrir en otra aplicación":"Open in another app","Español":"Spanish","Inglés":"English","Japonés":"Japanese","Coreano":"Korean","Portugués":"Portuguese","Francés":"French","Italiano":"Italian","Alemán":"German","Chino":"Chinese","Movimiento":"Motion","Desenfoque":"Blur","Navegación flotante":"Floating navigation","Detener la radio":"Stop radio","Radio en directo":"Live radio","Activada":"Enabled","Desactivada":"Disabled","Cambiar foto":"Change photo","Copias de seguridad y descargas":"Backups and downloads","Personalizar":"Customize","Licencias y atribuciones":"Licenses and credits","Código y créditos en GitHub":"Source and credits on GitHub"});
@@ -674,7 +675,7 @@ function home(){
  const dj=B('dj',hibiImage()+stationHeading()+icon('play',true,17),'stationOffline');
  const warning=feedError&&featured.length&&!requests.size?B('refresh',icon('sync',false,16)+'Actualizar selección','cacheNotice'):'';
  if(greenUI())return greenHome({recent,allTracks,clips,discover,picks,shelves,more,warning,genresGrid,emptyHome});
- if(activePack())return packHome({featured,recent,board:featured.length?board+tabs:mast+board+dj,warning,old,emptyHome,discover,picks,clips,shelves,more,genresGrid});
+ if(activePack())return packHome({featured,recent,discoveries,quickTracks,covers,videos,board:featured.length?board+tabs:mast+board+dj,warning,old,emptyHome,discover,picks,clips,shelves,more,genresGrid});
  if(db.homeStyle==='quick')return mast+dj+warning+old+(quick?section('Selección rápida','shelf','quick')+wall(quickTracks.slice(0,18)):'')+emptyHome+discover+clips+shelves+more+genresGrid;
  return (featured.length?board+tabs:mast+board+dj)+warning+old+emptyHome+discover+picks+clips+shelves+more+genresGrid;
 }
@@ -767,7 +768,7 @@ function libraryView(){
   return B('list',cover+'<span>'+esc(name)+'</span><small>'+count+'</small>','quick',v,name+' · '+count)
  }).join('')}</div>`;
  const lists=section('Tus playlists','add')+tabs+((db.trash||[]).length?action('binPanel','trash','Papelera','',String(db.trash.length)):'')+(list?'<div class="sleeves">'+list+'</div>':'<p class="sub">'+tr('Aquí aparecerán tus playlists.','Your playlists will appear here.')+'</p>');
- let body=filter==='all'?(greenUI()?greenLibrary():controls)+lists+section('Canciones')+rows(all()):'';
+ let body=filter==='all'?NextUI.libraryPage({quick:greenUI()?greenLibrary():controls,lists,tracks:section('Canciones')+rows(all())}):'';
  if(filter==='lists')body=lists;
  if(filter==='local'||filter==='offline')body=(filter==='offline'&&group(filter).length?downloadSelection():'')+rows(group(filter),filter==='local'?'Usa el botón + para añadir audio del teléfono.':'Abre el menú de una canción en línea y elige Descargar.');
  if(filter==='artists'||filter==='albums'){
@@ -1002,7 +1003,7 @@ function draw(reset=false){
  dockLens.snap(packNavigation().map(x=>x[0]).indexOf(tab));
  $$('.navitem').forEach(el=>{const on=el.dataset.a===tab;el.classList.toggle('active',on);el.setAttribute('aria-current',on?'page':'false')});
  if(reset){
-  animate(main,[{transform:`translateX(${direction*15}px)`,opacity:.86},{transform:'none',opacity:1}],300);
+  animate(main,NextUI.transition()||[{transform:`translateX(${direction*15}px)`,opacity:.86},{transform:'none',opacity:1}],300);
   $$('.rail:not(.heroes) .card').slice(0,4).forEach((el,i)=>animate(el,[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],320,35*i));
  }
  drawMini();
@@ -1166,7 +1167,7 @@ function videoBox(){
 }
 window.addEventListener('resize',videoBox);player.onscroll=videoBox;
 function skipGlyph(next,size){
- const key=db.skipStyle==='double'?(next?'skip':'rewind'):(next?'next':'prev');
+ const key=player.dataset.skip==='double'?(next?'skip':'rewind'):(next?'next':'prev');
  return icon(key,true,size)
 }
 function repeatGlyph(){return state.repeat===1?'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V9a4 4 0 0 1 4-4h13l-3-3m3 3-3 3M21 12v3a4 4 0 0 1-4 4H4l3 3m-3-3 3-3M10.5 10.3l2-1.5V15"/></svg>':icon('repeat',false,21)}
@@ -1227,6 +1228,7 @@ function full(change=false){
  ${state.video?I('lyrics','lyrics','Letra'):B('lyrics',icon('lyrics',false,21)+'<strong class="cut" id="verse"></strong>'+icon('expand',false,16),'lyricCard','','Letra')}
  ${state.video?I('queue','queue','A continuación')+I('nowMenu','more','Opciones'):I('looks','custom','Personalizar')+I('eq','eq','Sonido')+I('playback','tune','Reproducción')}</div></div>`;
  if(prismaPlayer()&&!state.video)mountPrisma();
+ else if(!state.video)NextUI.arrange();
  const poster=$('#cover img');poster.dataset.trackId=t.id;
  if(state.video&&!verseText(t.id)&&lyricBusy!==t.id)requestVerse(t);
  if(!state.video){

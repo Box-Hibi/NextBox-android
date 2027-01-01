@@ -1,17 +1,18 @@
 'use strict';
 // The package selects bundled UI only. No remote HTML or JavaScript.
-const prismaOn=()=>activePack()?.id==='prisma-glass';
-const prismaPlayer=()=>playerChoice('style')==='pack:prisma-glass';
+const prismaOn=()=>NextUI.active()?NextUI.active().material==='glass':activePack()?.id==='prisma-glass';
+const prismaPlayer=()=>NextUI.playing()?NextUI.playing().cover==='dial':playerChoice('style')==='pack:prisma-glass';
 function prismaPreview(small){
  return '<span aria-hidden="true" class="prismPoster '+(small?'packDemo':'')+'"><i></i><b>'+icon('prev',true,13)+icon('play',true,18)+icon('next',true,13)+'</b></span>'
 }
-function prismaHome(p){
- function rail(items,action,caption,heading){
+function prismRail(items,action,caption,heading){
   if(!items.length)return '';
   const cards=items.map(t=>B(action,artwork(t,'onview')+title(t.title,t.artist||ui('Álbumes')),'prismTile',t.id)).join('');
   const dots=Array.from({length:Math.ceil(items.length/2)},(_,i)=>'<i class="'+(i?'':'lit')+'"></i>').join('');
-  return '<section class="prismCollection"><small>'+caption+'</small><h2>'+heading+'</h2><div class="prismRail rail">'+cards+'</div><div class="prismDots" aria-hidden="true">'+dots+'</div></section>'
+  return '<section class="prismCollection"><small>'+esc(caption)+'</small><h2>'+esc(heading)+'</h2><div class="prismRail rail">'+cards+'</div><div class="prismDots" aria-hidden="true">'+dots+'</div></section>'
  }
+function prismaHome(p){
+ const rail=prismRail;
  const top=p.featured.length?topBar()+rail(p.featured,'feature',tr('SELECCIÓN DE HOY','DAILY PICKS'),tr('Para ti','For you'))+
  '<div class="prismShort">'+B('explore',icon('explore',false,18)+tr('Explora','Explore'))+B('openWorld',icon('disc',false,18)+tr('Radio mundo','World radio'))+'</div>':p.board;
  return top+p.warning+rail(p.recent,'recent',tr('DE TU BIBLIOTECA','FROM YOUR LIBRARY'),db.history.length?tr('Seguir escuchando','Keep listening'):ui('Tu música'))+
