@@ -1,5 +1,5 @@
 /* The ExoPlayer texture sits behind WebView in this mode only. */
-html:has(body.clipStage),body.clipStage,body.clipStage #player[data-style=video],
+body.clipStage,body.clipStage #player[data-style=video],
 body.clipStage #player #cover.video{background:transparent!important}
 body.clipStage :is(main,footer),body.clipStage #player :is(.ambient,#halo){visibility:hidden!important}
 body.clipStage:before,body.clipStage:after,body.clipStage #player:before{display:none!important}
@@ -41,7 +41,7 @@ body #player[data-style=video] .artist{font-size:14px;color:#fffd}
 .outputList button.selected:after{content:"✓";margin-left:auto;font-weight:700}
 #sheet .surfaceDemo .orbDemo{display:flex;width:44px;height:44px;align-items:center;justify-content:center;gap:2px;
  padding:0;border-radius:50%;box-shadow:0 4px 18px #0004;border:1px solid #fff5}
-.orbDemo i{display:block;width:2.5px;height:17px;background:var(--accent);border-radius:4px;animation:orbBeat .6s ease-in-out infinite alternate}
+.surfaceDemo .orbDemo i{display:block;box-shadow:none;width:2.5px;height:17px;background:var(--accent);border-radius:4px;animation:orbBeat .6s ease-in-out infinite alternate}
 .orbDemo i:nth-child(even){animation-delay:-.4s}.orbDemo i:nth-child(3){animation-delay:-.25s}
 .orbDemo.still i{animation:none;height:5px}
 @keyframes orbBeat{from{transform:scaleY(.25)}to{transform:scaleY(1)}}

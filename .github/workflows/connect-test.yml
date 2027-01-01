@@ -9,6 +9,19 @@ concurrency:
   group: android-37
   cancel-in-progress: true
 jobs:
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts playwright@1.55.1
+      - name: Probar controles y encuadre sin red externa
+        run: CHROME_BIN=$(which google-chrome) node tests/stage.cjs
   apk:
     if: github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.ref == 'refs/heads/test/android-37-flotante-connect-video'
     permissions:

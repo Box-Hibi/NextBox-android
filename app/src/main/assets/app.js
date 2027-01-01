@@ -6,7 +6,7 @@ const send=(cmd,data={})=>window.Nyx?.send(cmd,JSON.stringify(data));
 const real=t=>t&&typeof t.id==='string'&&!t.id.startsWith('demo:');
 const videoKey=t=>t?.id?.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/)?.[1]||'';
 const videoCapable=t=>!!videoKey(t)&&t?.source==='YouTube';
-let appVersion='2.1.0-beta.34';
+let appVersion='2.1.0-beta.37';
 let db={interfaceMode:'glass',liquidMax:false,iconPack:'classic',skipStyle:'double',name:'',discovery:'new',colorMode:'manual',cinema:false,theme:'#c8adff',style:'ripple',radius:16,face:'sans',avatar:0,backdrop:'art',shape:'glass',lineStyle:'solid',homeStyle:'flow',letterSize:32,letterAlign:'left',letterMotion:'sweep',softLines:true,tempo:1,dock:true,motion:true,blur:true,dynamic:true,likes:[],lists:[],history:[],searches:[],lyrics:{},lyricSource:{},offset:{},fx:{bands:[0,0,0,0,0],on:false,bass:0,space:0},src:'yt'};
 const profileStore=nextboxProfile(window.Nyx,localStorage,message=>setTimeout(()=>toast(message),0));
 profileStore.load(db);
@@ -1111,11 +1111,11 @@ function hidePlayer(immediate=false){
 }
 function videoBox(){
  syncMeter();const box=exploration?exploreBox():$('#cover.video');
- const behind=!!box&&!exploration&&!player.hidden&&state.video&&!yearStory;
+ const behind=!!(box&&!exploration&&!player.hidden&&state.video&&!yearStory);
  document.body.classList.toggle('clipStage',!!behind);
  if(yearStory||!box||dialog&&!behind||(!exploration&&player.hidden)){send('texture',{w:0});return}
  const rect=box.getBoundingClientRect(),d=devicePixelRatio;
- send('texture',{behind,halo:!behind&&!exploration&&!db.lightMode&&db.videoHalo!==false&&!!state.videoReady,show:!!state.videoReady,aspect:state.aspect||16/9,x:Math.round(rect.x*d),y:Math.round(rect.y*d),w:Math.round(rect.width*d),h:Math.round(rect.height*d)});
+ send('texture',{behind,halo:false,show:!!state.videoReady,aspect:state.aspect||16/9,x:Math.round(rect.x*d),y:Math.round(rect.y*d),w:Math.round(rect.width*d),h:Math.round(rect.height*d)});
 }
 window.addEventListener('resize',videoBox);player.onscroll=videoBox;
 function skipGlyph(next,size){

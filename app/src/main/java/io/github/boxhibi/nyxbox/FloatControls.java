@@ -88,7 +88,7 @@ final class FloatControls {
         Panel p=panel(id);
         prefs().edit().putBoolean(p.prefix+"on",on).apply();
         refresh();
-        d.notifyUi("Burbuja musical"+(on?" · Activado":" · Desactivado"));
+        d.notifyUi("Burbuja musical"+(on?" · Activada":" · Desactivada"));
     }
     void theme(String color){
         if(!color.matches("#[0-9a-fA-F]{6}"))return;
@@ -565,7 +565,7 @@ final class FloatControls {
             });
             list.setOnItemLongClickListener((parent,v,i,id)->{
                 if(playlists||queue)return false;
-                try{d.command("enqueue",new JSONObject().put("song",data.getJSONObject(i)).put("next",true));feedback.setText("Se reproducirá después");}
+                try{d.command("enqueue",new JSONObject().put("song",data.getJSONObject(i)).put("next",true));feedback.setText(d.output==null?"Se reproducirá después":"Enviada a la cola de la PC");}
                 catch(Exception e){notice("No se pudo añadir a la cola");}
                 return true;
             });
@@ -606,7 +606,7 @@ final class FloatControls {
                 clock.setText(live?"En directo":VerseWidget.Sync.time(pos)+" / "+VerseWidget.Sync.time(Math.max(0,duration)));
             }
             if(volOpen){int level=remote==null?d.mix.level():remote.volume();volume.setProgress(level);percent.setText(level+" %");}
-            if(remote!=null){
+            if(remote!=null&&(!remote.connected()||!currentId().equals(d.verses.id))){
                 above.setText("");below.setText("");line.setText(remote.connected()?"♫  "+remote.name():"PC sin conexión");return;
             }
             var v=d.verses;long ms=pos+v.offset;

@@ -56,6 +56,7 @@ final class ConnectClient {
         Deck d=host.deck;
         if(d==null)return;
         d.bubble.refresh();
+        if(force||d.bubble.lyrics()||d.verses.ids!=null&&d.verses.ids.length>0)d.verses.refresh();
         try{if(force||host.visible())host.event("state",d.state(force?-1:d.rev));}catch(Exception ignored){}
     }
     private void select(boolean pc,boolean transfer)throws Exception{
@@ -63,6 +64,7 @@ final class ConnectClient {
         if(d==null||pc&&!online)return;
         if(pc&&!selected()){
             boolean active=transfer&&d.player.isPlaying()&&!d.liveRadio();
+            host.replayAudio.pause();host.hibi.finish();
             d.leaveWorld();d.leaveExplore();d.cancelRecovery();d.crossfade.cancel();d.radio.silence();
             d.player.pause();if(d.videoOpen())d.toggleVideo(false);
             d.output=session;
@@ -77,7 +79,7 @@ final class ConnectClient {
         publish(true);
     }
     void detach(){
-        if(selected()){host.deck.output=null;host.deck.bubble.refresh();}
+        if(selected()){host.deck.output=null;host.deck.bubble.refresh();host.deck.verses.refresh();}
         stop();
     }
     void background(){if(selected()&&online)stopDiscovery();else stop();}
@@ -86,7 +88,7 @@ final class ConnectClient {
             session.accept(event);
             if(selected())publish(false);
         }
-        host.event("pc",event);
+        if(host.visible()||!"state".equals(event.optString("type")))host.event("pc",event);
     }
     private void status(String state){
         status=state;

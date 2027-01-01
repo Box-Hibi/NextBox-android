@@ -84,7 +84,7 @@ final class PcPlayback {
             case "shuffle" -> msg.put("type","shuffle").put("enabled",!now.optBoolean("shuffle"));
             case "repeat" -> msg.put("type","repeat").put("enabled",repeat()==0);
             case "flowMore","relatedTail","exploreVideo" -> {return true;}
-            case "video","clip","remove","move","clear","undoRemove","speed","sleep" -> {
+            case "video","loopClip","clip","remove","move","clear","undoRemove","speed","sleep" -> {
                 client.notice("Elige Este teléfono para usar esta función.");return true;
             }
             default -> {return false;}
