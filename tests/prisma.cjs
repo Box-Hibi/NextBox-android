@@ -56,6 +56,14 @@ const assert = require('node:assert/strict');
     for(const [width,height] of [[400,840],[320,610],[412,915],[800,400]]){
      await page.setViewportSize({width,height});
      await page.locator('.prismDial').waitFor();
+     assert.ok(await value(()=>{
+       const dial=document.querySelector('.prismDial'),dock=document.querySelector('.dock');
+       if(dial.getBoundingClientRect().bottom>dock.getBoundingClientRect().top+1)return false;
+       return [...dial.querySelectorAll('button.icon')].every(el=>{
+         const r=el.getBoundingClientRect();
+         return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+       })
+     }),'Controles accesibles en '+width+'x'+height);
      console.log(width,await value(()=>[...document.querySelectorAll('.prismDial button.icon,#cover,.prismDial,.dock')].map(b=>{let {x,y,width,height}=b.getBoundingClientRect();return [b.dataset.do||b.className,...[x,y,width,height].map(Math.round)]})));
     }
     await page.setViewportSize({width:400,height:840});
