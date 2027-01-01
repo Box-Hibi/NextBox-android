@@ -25,11 +25,12 @@ final class PcPlayback {
         String art=t.optString("cover","");
         if(key.isEmpty()&&art.matches("https://i[.]ytimg[.]com/vi/[a-zA-Z0-9_-]{11}/.*"))key=art.split("/")[4];
         boolean publicId=key.matches("[a-zA-Z0-9_-]{11}")&&"youtube".equals(t.optString("source","youtube"));
+        String album=ConnectV2.album(t);
         return new JSONObject().put("kind","song").put("title",t.optString("title",""))
             .put("artist",t.optString("artist","")).put("duration",Math.max(0,t.optLong("durationMs"))/1000)
             .put("source",publicId?"YouTube":"PC")
             .put("id",publicId?"https://www.youtube.com/watch?v="+key:"pc:"+(key.matches("[0-9]+")?key:i+"-"+t.optString("title").hashCode()))
-            .put("cover",publicId?"https://i.ytimg.com/vi/"+key+"/hqdefault.jpg":"");
+            .put("cover",!album.isEmpty()?album:publicId?"https://i.ytimg.com/vi/"+key+"/hqdefault.jpg":"");
     }
     void accept(JSONObject s)throws Exception{
         now=s;

@@ -175,8 +175,18 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         waitingClip=false;
         if(visualId.isEmpty()||hiddenVideo||screen.getPlaybackState()!=Player.STATE_BUFFERING)return;
         if(!alternate)loadVisual(true);
-        else{toggleVideo(false);notifyUi("El vídeo tardó demasiado. La canción sigue disponible.");}
+        else{visualFailed();}
     };
+    private void visualFailed(){
+        String id=visualTrack,url=visualId;
+        boolean related=showing()&&!hiddenVideo&&!exploring&&output==null&&connected()
+            &&!url.startsWith("content:")&&!FeaturePolicy.blocked("video")&&!FeaturePolicy.blocked("streaming");
+        toggleVideo(false);
+        if(related)try{
+            ui.event("videoMiss",new JSONObject().put("track",id).put("url",url));return;
+        }catch(JSONException ignored){}
+        notifyUi("Vídeo no disponible. La canción sigue sonando.");
+    }
     private void watchBuffer(){
         boolean pending=!visualId.isEmpty()&&!hiddenVideo&&screen.getPlaybackState()==Player.STATE_BUFFERING;
         if(pending==waitingClip)return;
@@ -236,6 +246,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
     volatile int warmGeneration;
     Future<?> warmer;
     CacheDataSource.Factory network;
+    DataSource.Factory playbackSources;
     static SimpleCache mediaCache;
     static final SongCache.Limit limit=new SongCache.Limit();
     SongCache disk;
@@ -788,6 +799,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
                 } catch(Exception | LinkageError ex){throw new IOException("No se pudo abrir el audio",ex);}
             }).createDataSource();
         };
+        playbackSources=sources;
         // Recovery below owns the retry budget. Avoid stacking long waits in both layers.
         var policy=new DefaultLoadErrorHandlingPolicy(0){
             @Override public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo info){return C.TIME_UNSET;}
@@ -821,7 +833,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             @Override public void onPlayerError(PlaybackException e){
                 if(visualId.isEmpty())return;
                 if(!alternate){loadVisual(true);return;}
-                toggleVideo(false);notifyUi("Vídeo no disponible. La canción sigue sonando.");
+                visualFailed();
             }
         });
         player=new ExoPlayer.Builder(this,renderers).setLoadControl(load).setBandwidthMeter(bandwidth)
@@ -1142,6 +1154,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
             reportCleared(operation,true);return;
         }
         clearingStats=true;
+        disk.replayTop(null);
         historyEpoch++;statsRequest++;resetClock();
         PlaybackStore.worker.execute(()->{
             try{PlaybackStore.open(this).rows().clear("signals");}
@@ -1440,6 +1453,7 @@ public final class Deck extends MediaLibraryService implements Player.Listener {
         if((flowQueue!=null||endless.flow)&&Arrays.asList("clear","shuffle","repeat","enqueue","move","remove","live","hibiRadio","endFlow").contains(cmd))stopFlow();
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
         switch(cmd){
+            case "replayTop" -> disk.replayTop(privateListening?null:arg.optJSONArray("ids"));
             case "privateListening" -> setPrivate(arg.optBoolean("enabled"));
             case "ackListening" -> acknowledge(j);
             case "clearStats" -> clearActivity(arg.optString("operation"));

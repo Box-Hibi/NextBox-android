@@ -50,7 +50,7 @@ function openYear(){
    const meter=root.querySelector('.yrSteps .active');
    if(meter)meter.style.setProperty('--done',Math.min(100,s.elapsed/s.span*100)+'%');
    if(s.pos===4){
-    const rank=Math.min(4,s.tracks.length-1,Math.floor(s.elapsed/3000));
+    const rank=Math.min(4,s.tracks.length-1,Math.floor(s.elapsed/6000));
     if(s.rankIndex!==rank){s.rankIndex=rank;yearTools();s.root.querySelectorAll('.yrRow').forEach((el,i)=>el.classList.toggle('spot',i===rank))}
    }
    if(s.elapsed>=s.span){if(s.pos<s.pages.length-1)yearStep(s.pos+1);else pauseYear(true)}
@@ -74,7 +74,7 @@ function yearTrack(id){
  const b=s.root.querySelector('[data-yr=sound]');
  b.setAttribute('aria-label',s.muted?'Activar música':'Silenciar música del resumen');
  b.innerHTML=t?artwork(t)+'<span class="cut">'+esc(t.title)+' · '+esc(t.artist)+'</span>'+icon(s.muted?'close':'bars',false,18):
- '<span>'+(s.muted?'Activar música':id===null?'Buscando en tu música…':'Sin audio local')+'</span>'
+ '<span>'+(s.muted?'Activar música':id===null?'Cargando tu top…':navigator.onLine===false?'Sin audio guardado para este top':'Audio no disponible')+'</span>'
 }
 function yearTools(){
  const s=yearStory,button=s.root.querySelector('[data-yr=pause]');
@@ -83,15 +83,15 @@ function yearTools(){
  if(s.paused||s.muted||!s.tracks.length){
   send('replaySound',{mode:'pause'});yearTrack(s.lastTrack||'');return
  }
- const tracks=s.tracks,artist=tracks.find(t=>t.artist===s.artist?.name&&t.id!==tracks[0].id);
- const preferred=[tracks[2],tracks[1],s.monthTrack,tracks[0],tracks[s.rankIndex||0],artist,tracks[3],tracks[4],tracks[1],tracks[0]][s.pos];
+ const tracks=s.tracks.slice(0,5),artist=tracks.find(t=>t.artist===s.artist?.name&&t.id!==tracks[0].id);
+ const preferred=[tracks[0],tracks[1],s.monthTrack,tracks[0],tracks[s.rankIndex||0],artist,tracks[3],tracks[4],tracks[1],tracks[0]][s.pos];
  const order=[preferred,...tracks.slice(s.pos%tracks.length),...tracks.slice(0,s.pos%tracks.length)].filter(Boolean);
  const ids=[...new Set(order.map(t=>t.id))].slice(0,32);
  // Prefer the exact featured song, and avoid repeats on the surrounding slides.
- if(![3,4,5].includes(s.pos)&&ids[0]===s.lastTrack&&ids.length>1)ids.push(ids.shift());
+ if(![0,3,4,5].includes(s.pos)&&ids[0]===s.lastTrack&&ids.length>1)ids.push(ids.shift());
  yearTrack(null);
  const offsets=Object.fromEntries(order.slice(0,34).map(t=>[t.id,Math.min(45000,Math.floor((+t.duration||0)*250))]));
- send('replaySound',{ids,offsets,exact:[3,4,5].includes(s.pos),mode:'play'})
+ send('replaySound',{ids,offsets,exact:true,mode:'play'})
 }
 function refreshYear(){
  const s=yearStory;if(!s||s.year!==season())return endYear();
@@ -133,7 +133,7 @@ function paintYear(s){
 }
 function yearStep(pos){
  const s=yearStory;if(pos<0||pos>=s.pages.length)return;
- s.pos=pos;s.rankIndex=0;s.elapsed=0;s.span=pos===4?Math.min(s.tracks.length,5)*3000:8000;
+ s.pos=pos;s.rankIndex=0;s.elapsed=0;s.span=pos===4?Math.min(s.tracks.length,5)*6000:8000;
  s.root.querySelector('.yrSteps').innerHTML=s.pages.map((_,i)=>'<i class="'+(i<pos?'seen':i===pos?'active':'')+'"></i>').join('');
  paintYear(s);yearTools()
 }

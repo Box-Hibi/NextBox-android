@@ -39,11 +39,28 @@ final class SongCache {
     private final Map<String,String> keys=new HashMap<>();
     private volatile Set<String> keep=Collections.emptySet();
     private String playing="";
+    // Retain existing spans for the five most listened-to tracks within the normal LRU budget.
+    // No new audio is requested by this preference.
+    private final Set<String> replay=new HashSet<>();
+    synchronized void replayTop(JSONArray top){
+        replay.clear();
+        for(int i=0;top!=null&&i<top.length()&&replay.size()<5;i++){
+            String id=top.optString(i);
+            if(id.startsWith("https://")&&id.length()<=1500)replay.add(id);
+        }
+        index.edit().putStringSet("replay",new HashSet<>(replay)).apply();
+    }
+    synchronized Catalog.Source preview(String id){
+        String key=keys.get(id);
+        if(key==null||cachedStart(id)<256*1024)return null;
+        return new Catalog.Source("https://nextbox.invalid/cached","cache",0,key);
+    }
     private boolean dropAfterPlayback;
     volatile int past;
     SongCache(Deck deck,SimpleCache disk,Limit budget){
         cache=disk;this.budget=budget;
         index=deck.getSharedPreferences("window",0);
+        replay.addAll(index.getStringSet("replay",Collections.emptySet()));
         past=index.getInt("past",5);
         budget.max=(long)index.getInt("size",512)*MB;
         try{
@@ -123,7 +140,9 @@ final class SongCache {
                 if(protect)keys.keySet().retainAll(Collections.singleton(playing));else keys.clear();
                 history.clear();index.edit().remove("previous").apply();
             }
-            boolean changed=clear||keys.keySet().retainAll(keep);
+            HashSet<String> retained=new HashSet<>(keep);
+            if(!clear)retained.addAll(replay);else replayTop(null);
+            boolean changed=clear||keys.keySet().retainAll(retained);
             unused.removeAll(keys.values());
             if(changed)index.edit().putString("keys",new JSONObject(keys).toString()).apply();
         }

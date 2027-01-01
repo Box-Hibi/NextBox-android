@@ -33,10 +33,13 @@ public class Check {
   var local=new JSONObject().put("id","content://private").put("source","YouTube");
   var rows=new JSONArray().put(row).put(local).put(new JSONObject(row.toString()).put("id","https://youtu.be/01234567890"));
   assert ConnectV2.selection(rows,1,true)==null;
+  row.put("cover","https://lh3.googleusercontent.com/album=w512-h512");
+  assert ConnectV2.album(new JSONObject().put("cover","file:///private")).isEmpty();
   var exported=ConnectV2.selection(rows,2,true);
   assert exported.getInt("index")==1&&exported.getJSONArray("tracks").length()==2&&!exported.toString().contains("private");
   var move=new JSONObject(pc.command(transfer.put("type","playList").put("data",exported).put("positionMs",4321)));
   assert move.getString("action").equals("transferPlayback");
+  assert move.getJSONObject("payload").getJSONArray("tracks").getJSONObject(0).getString("cover").equals(row.getString("cover"));
   assert move.getJSONObject("payload").getInt("index")==1&&move.getJSONObject("payload").getInt("positionMs")==4321;
   assert ConnectV2.selection(rows,2,false).getJSONArray("tracks").length()==1;
   assert result.getString("trackId").equals("abcdefghijk")&&result.getInt("repeatMode")==2;

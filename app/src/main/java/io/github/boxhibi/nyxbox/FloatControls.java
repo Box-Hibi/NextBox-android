@@ -20,7 +20,7 @@ final class FloatControls {
     final Panel floating=new Panel();
     final ThreadPoolExecutor worker=new ThreadPoolExecutor(2,2,20,TimeUnit.SECONDS,
         new LinkedBlockingQueue<>(2),new ThreadPoolExecutor.DiscardOldestPolicy());
-    boolean outside;
+    boolean outside,hiddenUntilReturn;
     final CoverStore thumbs=new CoverStore();
     final ThreadPoolExecutor images=new ThreadPoolExecutor(2,2,10,TimeUnit.SECONDS,
         new LinkedBlockingQueue<>(24),new ThreadPoolExecutor.DiscardOldestPolicy());
@@ -119,7 +119,7 @@ final class FloatControls {
         }}catch(JSONException ignored){}
         return out;
     }
-    void background(boolean b){outside=b;preview("");}
+    void background(boolean b){outside=b;if(!b)hiddenUntilReturn=false;preview("");}
     void refresh(){floating.refresh();}
     void close(){floating.remove();worker.shutdownNow();images.shutdownNow();thumbs.stop();d.main.removeCallbacks(endPreview);}
     final class Panel {
@@ -156,7 +156,21 @@ final class FloatControls {
             if(query!=null&&bar!=null)d.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(bar.getWindowToken(),0);
             query=null;list=null;feedback=null;
         }
+        private boolean tapPending;
+        private final Runnable singleTap=()->{
+            tapPending=false;
+            if(bar!=null&&!expanded&&cover!=null)cover.performClick();
+        };
+        private void clearTap(){d.main.removeCallbacks(singleTap);tapPending=false;}
+        private void compactTap(){
+            if(tapPending){
+                clearTap();hiddenUntilReturn=true;preview=null;remove();d.verses.refresh();
+                notice("Burbuja oculta hasta que vuelvas a Nextbox");return;
+            }
+            tapPending=true;d.main.postDelayed(singleTap,ViewConfiguration.getDoubleTapTimeout());
+        }
         void remove(){
+            clearTap();
             d.meter.bubble=false;d.main.removeCallbacks(pulse);cancel();
             if(bar!=null)try{wm.removeViewImmediate(bar);}catch(RuntimeException ignored){}
             bar=null;expanded=false;seeking=false;volOpen=false;cover=null;mode="now";
@@ -196,13 +210,14 @@ final class FloatControls {
             public boolean onTouch(View v,MotionEvent e){
                 if(bar==null)return true;
                 switch(e.getActionMasked()){
-                    case MotionEvent.ACTION_DOWN -> {x=e.getRawX();y=e.getRawY();px=params.x;py=params.y;dragged=false;}
+                    case MotionEvent.ACTION_DOWN -> {if(tapPending)d.main.removeCallbacks(singleTap);x=e.getRawX();y=e.getRawY();px=params.x;py=params.y;dragged=false;}
                     case MotionEvent.ACTION_MOVE -> {
                         int dx=Math.round(e.getRawX()-x),dy=Math.round(e.getRawY()-y);
-                        if(dragged||Math.abs(dx)+Math.abs(dy)>dp(6)){dragged=true;params.x=px+dx;params.y=py+dy;fit();}
+                        if(dragged||Math.abs(dx)+Math.abs(dy)>dp(6)){if(!dragged)clearTap();dragged=true;params.x=px+dx;params.y=py+dy;fit();}
                     }
+                    case MotionEvent.ACTION_CANCEL -> clearTap();
                     case MotionEvent.ACTION_UP -> {
-                        if(!dragged)v.performClick();
+                        if(!dragged){if(expanded)v.performClick();else compactTap();}
                         else prefs().edit().putInt(key()+"x",params.x).putInt(key()+"y",params.y).apply();
                     }
                 }
@@ -626,7 +641,7 @@ final class FloatControls {
             update();d.main.postDelayed(this,expanded?450:1250);
         }};
         void refresh(){
-            if(!active()||preview!=this&&(!outside||currentId().isEmpty()||flag("hide")&&!playing())){
+            if(!active()||preview!=this&&(hiddenUntilReturn||!outside||currentId().isEmpty()||flag("hide")&&!playing())){
                 if(bar!=null)remove();return;
             }
             if(bar!=null){update();return;}

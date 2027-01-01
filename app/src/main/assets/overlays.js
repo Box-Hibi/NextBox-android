@@ -24,7 +24,7 @@ function surfaceView(id){
  const range=(k,label,min,max,u='%')=>'<label class="surfaceRange"><span>'+label+'</span><output>'+o[k]+u+'</output><input type="range" data-surface="'+k+'" data-unit="'+u+'" aria-label="'+label+'" min="'+min+'" max="'+max+'" value="'+o[k]+'"></label>';
  const toggle=(k,label)=>surfaceToggle(id,k,label);
  show('overlay',surfaceNames[id],'<div class="surfaceDemo"><div class="orbDemo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>'+
- '<p class="sub">Arrastra el círculo a cualquier parte de la pantalla. Tócalo para ver la letra, buscar música o abrir tus playlists. La posición se guarda por separado en vertical y horizontal.</p>'+
+ '<p class="sub">Arrastra el círculo a cualquier parte de la pantalla. Tócalo para ver la letra, buscar música o abrir tus playlists. Toca dos veces para ocultarlo hasta que vuelvas a abrir Nextbox.</p>'+
  (o.on?action('surfaceLive','tune','Probar en pantalla','','Vista real durante un minuto'):'')+toggle('on','Mostrar al salir de Nextbox')+toggle('glass','Liquid Glass')+(o.glass?range('opacity','Opacidad',52,98):'')+range('scale','Tamaño de la burbuja',80,135)+
  toggle('motion','Animaciones')+toggle('hide','Ocultar en pausa')+action('surfaceReset','sync','Restablecer diseño')+action('looks','back','Apariencia','app'));
  refreshSurfaceDemo()

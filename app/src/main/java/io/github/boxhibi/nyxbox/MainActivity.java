@@ -23,6 +23,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     boolean videoBehind;
     CatIntro intro;
     Deck deck;
+    final ArtistPortraits portraits=new ArtistPortraits(this);
     final ReplayAudio replayAudio=new ReplayAudio(this);
     final PlaylistImport importing=new PlaylistImport(this);
     final Hibi hibi=new Hibi(this);
@@ -343,7 +344,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         dropCurtain();importing.cancel();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null&&deck.ui==this){deck.ui=null;deck.leaveExplore();deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
-        store.destroy();pc.detach();io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
+        portraits.close();store.destroy();pc.detach();io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
     }
     @Override public void onBackPressed(){goBack();}
     void goBack(){if(!ready){moveTaskToBack(true);return;}web.evaluateJavascript("window.backNyx && window.backNyx()",val->{if(!"true".equals(val))moveTaskToBack(true);});}
@@ -416,6 +417,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         }
                         case "cancelImport" -> importing.cancel();
                         case "search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
+                        case "artistPortrait" -> portraits.handle(a);
                         case "overlayAdjust" -> deck.bubble.adjust(a.optString("id"),a.optString("key"),a.optInt("value"));
                         case "overlayPreview" -> deck.bubble.preview(a.optString("id"));
                         case "overlayTheme" -> deck.bubble.theme(a.optString("color"));

@@ -46,6 +46,11 @@ final class ConnectV2 {
     private final java.util.Map<String,JSONObject> hits=new java.util.HashMap<>();
     private long seq;
     private final java.util.Map<String,Long> ids=new java.util.LinkedHashMap<>();
+    static String album(JSONObject t){
+        String url=t.optString("cover","");
+        if(url.length()>700||!url.matches("https://(?:lh3[.]googleusercontent[.]com|yt3[.](?:googleusercontent|ggpht)[.]com)/[^?# ]+"))return "";
+        return url;
+    }
     private static JSONObject row(JSONObject t)throws Exception{
         java.net.URI u=new java.net.URI(t.getString("id"));
         String host=u.getHost(),id="";
@@ -55,7 +60,7 @@ final class ConnectV2 {
         else if((host.equals("youtube.com")||host.endsWith(".youtube.com"))&&"/watch".equals(u.getPath()))
             for(String item:u.getQuery().split("&"))if(item.startsWith("v="))id=item.substring(2);
         if(!id.matches("[a-zA-Z0-9_-]{11}"))throw new IllegalArgumentException();
-        return new JSONObject().put("source","youtube").put("trackId",id).put("title",t.optString("title"))
+        return new JSONObject().put("source","youtube").put("trackId",id).put("cover",album(t)).put("title",t.optString("title"))
             .put("artist",t.optString("artist")).put("durationMs",Math.round(t.optDouble("duration",0)*1000));
     }
     // Only send public IDs and bounded metadata. Local file paths never leave this phone.
@@ -77,7 +82,7 @@ final class ConnectV2 {
             if(i==selected)index=out.length();
             out.put(new JSONObject().put("kind","song").put("source","YouTube")
                 .put("id","https://www.youtube.com/watch?v="+r.getString("trackId"))
-                .put("title",title.substring(0,Math.min(title.length(),160)))
+                .put("cover",album(t)).put("title",title.substring(0,Math.min(title.length(),160)))
                 .put("artist",artist.substring(0,Math.min(artist.length(),120)))
                 .put("duration",Math.max(0,Math.min(86400,t.optLong("duration")))));
         }

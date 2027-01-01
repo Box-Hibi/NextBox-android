@@ -1,12 +1,12 @@
-name: Nextbox Android 37 · Prueba privada
+name: Nextbox Android 38 · Prueba privada
 on:
   push:
-    branches: [test/android-37-flotante-connect-video]
+    branches: [test/android-38-artistas-connect-replay]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: android-37
+  group: android-38
   cancel-in-progress: true
 jobs:
   interface:
@@ -23,7 +23,7 @@ jobs:
       - name: Probar controles y encuadre sin red externa
         run: CHROME_BIN=$(which google-chrome) node tests/stage.cjs
   apk:
-    if: github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.ref == 'refs/heads/test/android-37-flotante-connect-video'
+    if: github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.ref == 'refs/heads/test/android-38-artistas-connect-replay'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -112,17 +112,17 @@ jobs:
         run: |
           set -euo pipefail
           gradle -PnyxPreview :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk Nextbox-Android-beta37.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Nextbox-Android-beta37.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging Nextbox-Android-beta37.apk | head -1 || true
+          cp app/build/outputs/apk/debug/app-debug.apk Nextbox-Android-beta38.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Nextbox-Android-beta38.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging Nextbox-Android-beta38.apk | head -1 || true
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
-            unzip -tq Nextbox-Android-beta37.apk "lib/$abi/libnbconnect.so"
+            unzip -tq Nextbox-Android-beta38.apk "lib/$abi/libnbconnect.so"
           done
-          sha256sum Nextbox-Android-beta37.apk
+          sha256sum Nextbox-Android-beta38.apk
       - name: Conservar prueba solo en Actions
         uses: actions/upload-artifact@v4
         with:
-          name: Nextbox-Android-beta37
-          path: Nextbox-Android-beta37.apk
+          name: Nextbox-Android-beta38
+          path: Nextbox-Android-beta38.apk
           if-no-files-found: error
           retention-days: 14
