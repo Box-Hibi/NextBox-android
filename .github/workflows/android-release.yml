@@ -161,15 +161,17 @@ jobs:
           echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.boxhibi.nyxbox" android:versionCode="56" android:versionName="2.2.2"><uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/><application android:hasCode="false" android:label="Nextbox test"/></manifest>' > "$RUNNER_TEMP/AndroidManifest.xml"
           "$sdk/aapt2" link --manifest "$RUNNER_TEMP/AndroidManifest.xml" -I "$ANDROID_HOME/platforms/android-36/android.jar" -o "$RUNNER_TEMP/test-raw.apk"
           "$sdk/zipalign" -f 4 "$RUNNER_TEMP/test-raw.apk" "$RUNNER_TEMP/fixture.apk"
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Android Debug,O=Android,C=US"
-          fi
-          "$sdk/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out app/src/androidTest/assets/fixture.bin "$RUNNER_TEMP/fixture.apk"
+          # Use one disposable key for all three test APKs, independent of the Gradle debug signing config.
+          testkey="$RUNNER_TEMP/only-emulator.p12"
+          trap 'rm -f -- "$testkey"' EXIT
+          keytool -genkeypair -keystore "$testkey" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 7 -dname "CN=Android Debug,O=Android,C=US"
+          "$sdk/apksigner" sign --ks "$testkey" --ks-pass pass:android --out app/src/androidTest/assets/fixture.bin "$RUNNER_TEMP/fixture.apk"
           "$sdk/apksigner" verify --print-certs app/src/androidTest/assets/fixture.bin | grep 'certificate SHA-256 digest:' > "$RUNNER_TEMP/test-cert"
           "$sdk/aapt" dump badging app/src/androidTest/assets/fixture.bin | grep "versionCode='56' versionName='2.2.2'"
           gradle -PnyxPreview -PnyxProduction -PnextboxReleaseRepo=Box-Hibi/box-hibi.github.io :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk device-check/
+          for file in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; do
+            "$sdk/apksigner" sign --ks "$testkey" --ks-pass pass:android --out "device-check/$(basename "$file")" "$file"
+          done
           for apk in device-check/*.apk; do
             "$sdk/apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$RUNNER_TEMP/app-cert"
             cmp "$RUNNER_TEMP/app-cert" "$RUNNER_TEMP/test-cert"
