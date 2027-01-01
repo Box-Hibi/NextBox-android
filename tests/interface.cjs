@@ -644,7 +644,7 @@ const assert = require('node:assert/strict');
     assert.equal(clipQuery.kind,'clips');
     await call('search',{token:clipQuery.token,data:[sample[1]]});
     await click('row','0');
-    assert.deepEqual(await value(()=>commandsSent.filter(([k])=>k==='clip').at(-1)[1]),{track:sample[0].id,url:sample[1].id});
+    assert.deepEqual(await value(()=>commandsSent.filter(([k])=>k==='clip').at(-1)[1]),{track:sample[0].id,url:sample[1].id,loop:true});
     await value(()=>{navigate('home');nextSlide=0});
     await page.waitForFunction(()=>document.querySelector('.heroes').scrollLeft>100);
     await click('inbox');
