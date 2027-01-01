@@ -3423,6 +3423,8 @@ document.addEventListener('touchend',e=>{
 },{passive:true});
 function receive(name,v){
  if(name==='videoMiss')return failedVisual(v);
+ // The active CSV ticket also falls in the range used by related videos.
+ if(name==='search'&&v.token===csvProgress&&dialog==='matching')return csvResponse(v);
  if(name==='search'&&v.token< -400000)return relatedResults(v);
  if(name==='overlays'){overlayEvent(v);return}
  if(name==='store'){storeEvent(v);return}
@@ -3613,7 +3615,6 @@ function receive(name,v){
   if(v.metered&&!old.metered)preload=[];
   progress();return;
  }
- if(name==='search'&&v.token===csvProgress&&dialog==='matching')return csvResponse(v);
  if(name==='search' && busy && v.token===searchTicket){
   busy=false;failed=!!v.error;
   if(!db.privateMode&&!failed&&v.data?.length){
