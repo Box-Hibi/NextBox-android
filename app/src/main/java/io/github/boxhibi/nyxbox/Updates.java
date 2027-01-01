@@ -55,18 +55,24 @@ public final class Updates extends Worker {
         WorkManager.getInstance(c).enqueueUniqueWork("nextbox-update",manual?ExistingWorkPolicy.REPLACE:ExistingWorkPolicy.KEEP,req);
     }
     @SuppressWarnings("deprecation")
-    private static boolean valid(Context c,File f,JSONObject r)throws Exception{
+    static boolean valid(Context c,File f,JSONObject r)throws Exception{
         MessageDigest hash=MessageDigest.getInstance("SHA-256");
         byte[] b=new byte[65536];int n;
         try(var in=new FileInputStream(f)){while((n=in.read(b))!=-1)hash.update(b,0,n);}
         String hex=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash.digest()));
         if(!hex.equals(r.getString("sha256")))return false;
         var pm=c.getPackageManager();
-        var cur=pm.getPackageInfo(PACKAGE,PackageManager.GET_SIGNATURES);
-        var apk=pm.getPackageArchiveInfo(f.getAbsolutePath(),PackageManager.GET_SIGNATURES);
-        return apk!=null&&PACKAGE.equals(apk.packageName)&&r.getString("version").equals(apk.versionName)
-            &&apk.versionCode==r.getInt("code")&&apk.versionCode>cur.versionCode&&cur.signatures!=null&&cur.signatures.length>0
-            &&Arrays.equals(cur.signatures,apk.signatures);
+        boolean modern=android.os.Build.VERSION.SDK_INT>=28;
+        int flags=modern?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+        var cur=pm.getPackageInfo(PACKAGE,flags);
+        var apk=pm.getPackageArchiveInfo(f.getAbsolutePath(),flags);
+        if(apk==null||!PACKAGE.equals(apk.packageName)||!r.getString("version").equals(apk.versionName))return false;
+        long next=modern?apk.getLongVersionCode():apk.versionCode;
+        if(next!=r.getInt("code")||next<=(modern?cur.getLongVersionCode():cur.versionCode))return false;
+        if(modern&&(cur.signingInfo==null||apk.signingInfo==null))return false;
+        var installed=modern?cur.signingInfo.getApkContentsSigners():cur.signatures;
+        var downloaded=modern?apk.signingInfo.getApkContentsSigners():apk.signatures;
+        return installed!=null&&installed.length>0&&Arrays.equals(installed,downloaded);
     }
     static void disableAutomatic(Context c){
         WorkManager.getInstance(c).cancelUniqueWork("nextbox-update");

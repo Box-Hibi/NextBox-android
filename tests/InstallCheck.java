@@ -31,10 +31,16 @@ public final class InstallCheck extends Instrumentation {
             }
             String digest=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash.digest()));
             var release=new JSONObject().put("code",56).put("version","2.2.2").put("sha256",digest);
+            if(!Updates.valid(c,apk,release)){
+                var meta=c.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+                throw new AssertionError("invalid fixture "+(meta==null?"unreadable":meta.packageName+" "+meta.versionName+" "+meta.versionCode+" signing="+(meta.signingInfo!=null)));
+            }
+            var bad=new JSONObject(release.toString()).put("sha256","0"+digest);
+            if(Updates.valid(c,apk,bad))throw new AssertionError("digest mismatch accepted");
             News.merge(c,new JSONArray(),release,false);
             if(Updates.candidate(c)==null)throw new AssertionError("missing candidate "+BuildConfig.VERSION_CODE+" "+c.getPackageName());
             if(News.snapshot(c).optBoolean("ready"))throw new AssertionError("premature install");
-            News.prefs(c).edit().putString("downloaded",digest).putString("transferState","ready").commit();
+            News.prefs(c).edit().putString("downloaded",digest).putString("transfer",digest).putString("transferState","ready").commit();
             News.release(c,true);
             var notifications=c.getSystemService(NotificationManager.class);
             PendingIntent tap=null;

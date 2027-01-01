@@ -6,6 +6,7 @@ function seasonAvatar(){
   (greenUI()?B('tab',icon('user'),'icon','user','Perfil'):''):B('tab',avatar(),'avatar','user','Perfil'))+'</span>'
 }
 function checkSeason(){
+ if(document.readyState==='loading')return;
  if(yearStory&&season()!==yearStory.year)endYear();
  const el=$('header .yrTrigger');
  if(el&&!!season()!==!!el.querySelector('.yrRing'))el.outerHTML=seasonAvatar()
