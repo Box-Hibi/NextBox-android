@@ -40,11 +40,15 @@ const assert = require('node:assert/strict');
     sample[0].cover='https://lh3.googleusercontent.com/art=w96-h96';
     await value(()=>{db.started=true;db.motion=false;draw(true)});
     const pack=require('../store/prisma-glass.json');
-    await call('store',{linked:true,username:'Test',items:[pack]});
+    // Catalog entries carry metadata only. The store downloads the layout separately.
+    const {id,name,version,description,accent,minCode}=pack;
+    const listing={id,name,version,description,accent,minCode};
+    await call('store',{linked:true,username:'Test',items:[listing]});
     await value(()=>commands.storeOpen());
-    await call('store',{linked:true,username:'Test',items:[pack]});
+    await call('store',{linked:true,username:'Test',items:[listing]});
     await click('storeDetail',pack.id);
     await click('storeInstall',pack.id);
+    assert.deepEqual(await last(),['store',{op:'install',id}]);
     await call('store',{type:'pack',id:pack.id,pack});
     await click('applyPack',pack.id);
     await page.evaluate(items=>{
