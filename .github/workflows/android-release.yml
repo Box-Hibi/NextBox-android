@@ -338,13 +338,17 @@ jobs:
           adb shell am force-stop "$pkg"
           adb shell cmd package query-activities -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://nextbox-store.onrender.com/oauth/discord -p "$pkg" | grep -F MainActivity
           adb uninstall "$pkg"
+          # Only the disposable test device uses a fixture release. Never race it
+          # against the real GitHub feed when the first periodic worker starts.
+          adb shell svc wifi disable
+          adb shell svc data disable
           adb install device-check/app-debug.apk
           adb install device-check/app-debug-androidTest.apk
           adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
           adb shell appops set "$pkg" REQUEST_INSTALL_PACKAGES allow
           adb logcat -c
           timeout 95 adb shell am instrument -w "$pkg.test/$pkg.InstallCheck" | tee install.txt
-          adb logcat -d -s ActivityTaskManager | grep -E 'INSTALL_RELEASE|package-archive|packageinstaller' | tail -10 || true
+          adb logcat -d -s ActivityTaskManager NotificationService | grep -E 'INSTALL_RELEASE|package-archive|packageinstaller|nyxbox' | tail -16 || true
           grep -F NEXTBOX_INSTALL_OK install.txt
           adb emu kill
   deliver:

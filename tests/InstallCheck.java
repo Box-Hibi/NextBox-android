@@ -19,6 +19,9 @@ public final class InstallCheck extends Instrumentation {
             MainActivity a=(MainActivity)startActivitySync(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             for(int i=0;i<60&&!a.visible;i++)Thread.sleep(250);
             if(!a.visible||!c.getPackageManager().canRequestPackageInstalls())throw new AssertionError("test permissions");
+            androidx.work.WorkManager.getInstance(c).cancelUniqueWork("bulletins").getResult().get();
+            androidx.work.WorkManager.getInstance(c).cancelUniqueWork("get-bulletins").getResult().get();
+            if(!News.permission(c)||News.privateChannel())throw new AssertionError("notification permission or channel "+News.permission(c)+"/"+News.privateChannel());
             File apk=new File(c.getCacheDir(),"updates/Nextbox.apk");
             apk.getParentFile().mkdirs();
             var hash=MessageDigest.getInstance("SHA-256");
@@ -29,6 +32,7 @@ public final class InstallCheck extends Instrumentation {
             String digest=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash.digest()));
             var release=new JSONObject().put("code",56).put("version","2.2.2").put("sha256",digest);
             News.merge(c,new JSONArray(),release,false);
+            if(Updates.candidate(c)==null)throw new AssertionError("missing candidate "+BuildConfig.VERSION_CODE+" "+c.getPackageName());
             if(News.snapshot(c).optBoolean("ready"))throw new AssertionError("premature install");
             News.prefs(c).edit().putString("downloaded",digest).putString("transferState","ready").commit();
             News.release(c,true);
@@ -41,13 +45,15 @@ public final class InstallCheck extends Instrumentation {
                     for(var act:item.getNotification().actions)if("Instalar".contentEquals(act.title))tap=act.actionIntent;
                 }
             }
-            if(tap==null)throw new AssertionError("notification action missing");
+            if(tap==null)throw new AssertionError("notification action missing. Active="+notifications.getActiveNotifications().length+
+                " permission="+News.permission(c)+" feed="+News.snapshot(c).optString("update")+" notice="+News.prefs(c).contains("notice"));
             IntentFilter filter=new IntentFilter(Intent.ACTION_VIEW);
             filter.addDataScheme("content");filter.addDataType("application/vnd.android.package-archive");
             ActivityMonitor monitor=addMonitor(filter,null,false);
             tap.send();
             for(int i=0;i<80&&monitor.getHits()==0;i++)Thread.sleep(200);
-            if(monitor.getHits()==0)throw new AssertionError("installer intent missing");
+            if(monitor.getHits()==0)throw new AssertionError("installer intent missing. Foreground="+a.visible+" pending="+a.installer.pending()+
+                " ready="+News.snapshot(c).optBoolean("ready")+" state="+News.snapshot(c).optString("transferState"));
             Thread.sleep(1500);
             out.putString("result","NEXTBOX_INSTALL_OK");
             finish(Activity.RESULT_OK,out);
