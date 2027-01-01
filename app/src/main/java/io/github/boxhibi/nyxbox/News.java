@@ -27,6 +27,8 @@ public final class News extends Worker {
     static boolean firebase(Context c){return !FirebaseApp.getApps(c).isEmpty();}
     static void opt(Context c,boolean enabled){
         prefs(c).edit().putBoolean("alerts",enabled).apply();
+        if(!enabled)cancelRelease(c);
+        else try{release(c,false);}catch(Exception ignored){}
         if(firebase(c)){
             FirebaseMessaging f=FirebaseMessaging.getInstance();
             f.setAutoInitEnabled(enabled);
@@ -91,6 +93,38 @@ public final class News extends Worker {
         nm.notify("news",id.hashCode(),n);
         p.edit().putBoolean("sent-"+id,true).apply();
     }
+    static final String INSTALL="io.github.boxhibi.INSTALL_RELEASE";
+    static void cancelRelease(Context c){
+        c.getSystemService(NotificationManager.class).cancel("release",1);
+    }
+    static synchronized void release(Context c,boolean downloaded)throws Exception{
+        var p=prefs(c);
+        if(privateChannel()||!permission(c)||!p.getBoolean("alerts",false))return;
+        JSONObject r=Updates.candidate(c);
+        if(r==null){cancelRelease(c);return;}
+        String key=r.getString("sha256");
+        boolean ready=Updates.ready(c,key);
+        if(downloaded&&!ready)return;
+        String mark=key+(ready?"-ready":"-available");
+        if(mark.equals(p.getString("notice","")))return;
+        var nm=c.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(TOPIC,"Avisos de Nextbox",NotificationManager.IMPORTANCE_DEFAULT));
+        int flags=Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP;
+        int mode=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
+        var inbox=PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class).setAction("io.github.boxhibi.OPEN_INBOX").addFlags(flags),mode);
+        String nonce=java.util.UUID.randomUUID().toString();
+        var install=PendingIntent.getActivity(c,r.getInt("code"),new Intent(c,MainActivity.class).setAction(INSTALL)
+            .putExtra("target",key).putExtra("nonce",nonce).addFlags(flags),mode);
+        String body=ready?"APK verificada. Pulsa Instalar para continuar.":"Pulsa Instalar para descargar y verificar la actualización.";
+        var n=new Notification.Builder(c,TOPIC).setSmallIcon(R.drawable.cat_notice)
+            .setContentTitle("Nextbox "+r.getString("version")+(ready?" lista para instalar":" disponible"))
+            .setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
+            .setContentIntent(inbox).setAutoCancel(true).setOnlyAlertOnce(true)
+            .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,R.drawable.cat_notice),"Instalar",install).build()).build();
+        p.edit().putString("installNonce",nonce).apply();
+        nm.notify("release",1,n);
+        p.edit().putString("notice",mark).apply();
+    }
     static synchronized void merge(Context c,JSONArray items,JSONObject release,boolean push)throws Exception{
         var p=prefs(c);
         var old=new JSONObject(p.getString("feed","{}"));
@@ -116,8 +150,10 @@ public final class News extends Worker {
         var edit=p.edit().putString("feed",old.toString());
         if(!push)edit.putLong("last",System.currentTimeMillis());
         edit.apply();
+        if(!push)release(c,false);
         if(!sorted.isEmpty()){
             JSONObject n=sorted.get(0);
+            if(n.has("releaseCode")&&!privateChannel())return;
             if(push||before!=null&&n.optLong("id")>(before.length()==0?0:before.getJSONObject(0).optLong("id")))
                 post(c,n.getString("id"),n.getString("title"),n.getString("body"));
         }

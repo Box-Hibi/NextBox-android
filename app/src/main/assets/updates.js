@@ -4,11 +4,11 @@ let releaseTimer,offeredCode=0;
 const releaseAvailable=()=>!bulletins.privateChannel&&!!bulletins.official&&!!bulletins.update&&Number.isSafeInteger(bulletins.release?.code);
 function offerRelease(){
  clearTimeout(releaseTimer);
- if(!releaseAvailable())return;
+ if(!releaseAvailable()||bulletins.installPending)return;
  const code=bulletins.release.code;
  if(code===offeredCode)return;
  releaseTimer=setTimeout(()=>{
-  if(!releaseAvailable()||bulletins.release.code!==code||!foreground||document.hidden||dialog||!db.started||tasteDraft||worldFrame||exploration||yearStory||!player.hidden)return;
+  if(!releaseAvailable()||bulletins.installPending||bulletins.release.code!==code||!foreground||document.hidden||dialog||!db.started||tasteDraft||worldFrame||exploration||yearStory||!player.hidden)return;
   let later=0;
   try{later=Number(localStorage.getItem('nextbox.later.'+code))}catch{}
   if(later>Date.now()&&later<=Date.now()+86400000)return;

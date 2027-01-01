@@ -16,8 +16,8 @@ public final class Updates extends Worker {
     private static final String PACKAGE="io.github.boxhibi.nyxbox";
     private static final String ROOT="https://github.com/"+BuildConfig.RELEASE_REPO+"/releases/download/v";
     public Updates(Context c,WorkerParameters p){super(c,p);}
-    private static JSONObject candidate(Context c)throws Exception{
-        if(!PACKAGE.equals(c.getPackageName()))return null;
+    static JSONObject candidate(Context c)throws Exception{
+        if(News.privateChannel()||!PACKAGE.equals(c.getPackageName()))return null;
         var r=new JSONObject(News.prefs(c).getString("feed","{}")).optJSONObject("release");
         var installed=c.getPackageManager().getPackageInfo(PACKAGE,0);
         if(r==null||r.optInt("code")<=installed.versionCode||!r.optString("version").matches("[0-9]+[.][0-9]+[.][0-9]+")||
@@ -29,6 +29,9 @@ public final class Updates extends Worker {
         return r.optBoolean("patch")&&v!=null&&r.getString("version").startsWith(v.split("-",2)[0].replaceFirst("[0-9]+$",""));
     }
     private static File file(Context c){return new File(c.getCacheDir(),"updates/Nextbox.apk");}
+    static boolean ready(Context c,String key){
+        return file(c).isFile()&&key.equals(News.prefs(c).getString("downloaded",""));
+    }
     static void describe(Context c,JSONObject out)throws Exception{
         out.put("official",PACKAGE.equals(c.getPackageName()));
         var r=candidate(c);if(r==null)return;
@@ -44,7 +47,7 @@ public final class Updates extends Worker {
         if(file(c).isFile()&&r.getString("sha256").equals(News.prefs(c).getString("downloaded","")))return;
         var p=News.prefs(c);
         if(!manual&&r.getString("sha256").equals(p.getString("paused","")))return;
-        if(manual)p.edit().remove("paused").putString("transfer",r.getString("sha256")).putString("transferState","queued").apply();
+        if(manual)p.edit().putInt("percent",-1).remove("paused").putString("transfer",r.getString("sha256")).putString("transferState","queued").apply();
         var req=new OneTimeWorkRequest.Builder(Updates.class)
             .setConstraints(new Constraints.Builder().setRequiredNetworkType(manual?NetworkType.CONNECTED:NetworkType.UNMETERED)
                 .setRequiresStorageNotLow(true).build())
@@ -83,7 +86,7 @@ public final class Updates extends Worker {
         Context c=getApplicationContext();
         String key=getInputData().getString("target");
         if(key==null||!key.matches("[0-9a-f]{64}"))return Result.failure();
-        File dest=file(c),part=new File(dest.getParentFile(),key+".part");
+        File dest=file(c),part=new File(dest.getParentFile(),key+".part.apk");
         var p=News.prefs(c);
         boolean manual=getInputData().getBoolean("manual",false);
         try{
@@ -94,7 +97,7 @@ public final class Updates extends Worker {
             p.edit().putString("transfer",key).putString("transferState","active").apply();
             String v=r.getString("version");
             dest.getParentFile().mkdirs();
-            File[] stale=dest.getParentFile().listFiles((dir,name)->name.endsWith(".part")&&!name.equals(part.getName()));
+            File[] stale=dest.getParentFile().listFiles((dir,name)->(name.endsWith(".part")||name.endsWith(".part.apk"))&&!name.equals(part.getName()));
             if(stale!=null)for(File old:stale)old.delete();
             long offset=part.length();
             var http=(HttpURLConnection)new URL(ROOT+v+"/Nextbox.apk").openConnection();
@@ -127,38 +130,124 @@ public final class Updates extends Worker {
             if(isStopped())return Result.success();
             if(!valid(c,part,r)){part.delete();throw new IOException("No se pudo verificar el paquete");}
             if(isStopped()||key.equals(p.getString("paused","")))return Result.success();
+            JSONObject latest=candidate(c);
+            if(latest==null||!key.equals(latest.optString("sha256"))){part.delete();return Result.success();}
             if(!part.renameTo(dest))throw new IOException("Error al guardar");
             p.edit().putString("downloaded",key).putInt("percent",100).putString("transferState","ready").apply();
-            News.post(c,"release-"+r.getInt("code"),"Nextbox "+v,"Actualización verificada. Abre los avisos para instalarla.");
+            try{News.release(c,true);}catch(Exception ignored){}
             return Result.success();
         }catch(Exception e){
             if(!isStopped()&&!key.equals(p.getString("paused","")))p.edit().putString("transferState",getRunAttemptCount()<2?"retry":"failed").apply();
             return getRunAttemptCount()<2?Result.retry():Result.failure();
         }
     }
-    static void open(MainActivity a)throws Exception{
-        JSONObject r=candidate(a);
-        if(r==null)return;
-        File apk=file(a);
-        if(!News.snapshot(a).optBoolean("ready")){
-            schedule(a,true);a.event("toast","Descarga solicitada. Vuelve aquí para instalarla.");return;
+    // One explicit tap, scoped to this Activity, digest and a bounded time window.
+    static final class Installer {
+        static final int PERMISSION=826;
+        private final MainActivity a;
+        private String target="";
+        private long deadline;
+        private boolean checking,settings;
+        Installer(MainActivity host){a=host;}
+        private static long now(){return android.os.SystemClock.elapsedRealtime();}
+        boolean pending(){return !target.isEmpty()&&now()<=deadline;}
+        void clear(){target="";deadline=0;settings=false;}
+        void save(android.os.Bundle out){
+            out.putString("installTarget",target);out.putLong("installUntil",deadline);out.putBoolean("installSettings",settings);
         }
-        a.event("toast","Verificando actualización…");
-        a.io.execute(()->{
-            boolean good=false;
-            try{good=valid(a,apk,r);}catch(Exception ignored){}
-            final boolean verified=good;
-            a.main.post(()->{
-                if(!a.visible||a.isDestroyed())return;
-                if(!verified){News.prefs(a).edit().remove("downloaded").apply();a.event("toast","Verificación fallida. Descarga de nuevo.");return;}
-                try{
-                    if(!a.getPackageManager().canRequestPackageInstalls()){
-                        a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+PACKAGE)));return;
+        void restore(android.os.Bundle in){
+            if(in==null)return;
+            target=in.getString("installTarget","");deadline=in.getLong("installUntil");settings=in.getBoolean("installSettings");
+        }
+        boolean tap(Intent i){
+            var p=News.prefs(a);
+            String nonce=p.getString("installNonce","");
+            if(nonce.isEmpty()||!nonce.equals(i.getStringExtra("nonce"))||News.privateChannel())return false;
+            p.edit().remove("installNonce").apply();
+            String key=i.getStringExtra("target");
+            i.removeExtra("nonce");i.removeExtra("target");
+            try{
+                JSONObject r=candidate(a);
+                if(r!=null&&r.getString("sha256").equals(key))open();
+            }catch(Exception ignored){}
+            return true;
+        }
+        void open(){
+            try{
+                JSONObject r=candidate(a);
+                if(r==null||settings||checking)return;
+                String key=r.getString("sha256");
+                if(!key.equals(target)||now()>deadline){
+                    target=key;deadline=now()+15*60*1000L;
+                    News.cancelRelease(a);
+                    if(!ready(a,key)){
+                        var prefs=News.prefs(a);
+                        if(!key.equals(prefs.getString("transfer",""))||!"active".equals(prefs.getString("transferState","")))schedule(a,true);
+                        a.sendNews();
+                        a.event("toast","Se abrirá el instalador al verificar la descarga.");
                     }
-                    a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(a,PACKAGE+".updates",apk),
-                        "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-                }catch(Exception ignored){a.event("toast","El instalador no está disponible");}
-            });
-        });
+                }
+                resume();
+            }catch(Exception e){clear();a.event("toast","No se pudo iniciar la actualización. Vuelve a intentarlo.");}
+        }
+        void permissionResult(){
+            settings=false;
+            if(!a.getPackageManager().canRequestPackageInstalls()){
+                clear();a.event("toast","Permiso pendiente. Puedes volver a pulsar Instalar.");
+            }else resume();
+        }
+        private boolean current(String key)throws Exception{
+            if(key.isEmpty()||!key.equals(target)||now()>deadline)return false;
+            JSONObject r=candidate(a);
+            return r!=null&&key.equals(r.getString("sha256"));
+        }
+        void resume(){
+            if(!a.visible||a.isDestroyed()||a.isFinishing()||checking||settings||target.isEmpty())return;
+            try{
+                String key=target;
+                if(!current(key)){clear();return;}
+                var p=News.prefs(a);
+                if(!ready(a,key)){
+                    String phase=p.getString("transferState","");
+                    if(key.equals(p.getString("transfer",""))&&("paused".equals(phase)||"failed".equals(phase)||"ready".equals(phase)))clear();
+                    return;
+                }
+                if(!a.getPackageManager().canRequestPackageInstalls()){
+                    settings=true;
+                    android.widget.Toast.makeText(a,"Permite a Nextbox instalar su actualización y vuelve a la aplicación.",android.widget.Toast.LENGTH_LONG).show();
+                    a.startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+PACKAGE)),PERMISSION);
+                    return;
+                }
+                File apk=file(a);
+                JSONObject r=candidate(a);
+                checking=true;
+                a.event("toast","Verificando actualización…");
+                a.io.execute(()->{
+                    boolean ok=false;
+                    try{ok=valid(a,apk,r);}catch(Exception ignored){}
+                    final boolean verified=ok;
+                    a.main.post(()->launch(key,apk,verified));
+                });
+            }catch(Exception e){unavailable();}
+        }
+        private void unavailable(){
+            checking=false;clear();a.event("toast","No se pudo abrir el instalador. Revisa los permisos de Nextbox.");
+        }
+        private void launch(String key,File apk,boolean verified){
+            checking=false;
+            if(!a.visible||a.isDestroyed()||a.isFinishing())return;
+            try{
+                if(!current(key)||!ready(a,key))return;
+                clear();
+                if(!verified){
+                    News.prefs(a).edit().remove("downloaded").putString("transferState","failed").apply();
+                    News.cancelRelease(a);a.event("toast","Verificación fallida. Descarga de nuevo.");return;
+                }
+                Uri uri=FileProvider.getUriForFile(a,PACKAGE+".updates",apk);
+                a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+                    .setClipData(ClipData.newRawUri("Nextbox",uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                News.cancelRelease(a);
+            }catch(Exception e){unavailable();}
+        }
     }
 }

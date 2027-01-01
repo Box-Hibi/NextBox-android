@@ -1,11 +1,11 @@
-name: Nextbox Android · 2.2.0 oficial
+name: Nextbox Android · 2.2.1 oficial
 on:
   push:
-    branches: [distribution/android-2.2.0]
+    branches: [distribution/android-2.2.1]
 permissions:
   contents: read
 concurrency:
-  group: android-2.2.0
+  group: android-2.2.1
   cancel-in-progress: true
 jobs:
   interface:
@@ -19,6 +19,14 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --ignore-scripts playwright@1.55.1
+      - run: node --test store/test.mjs
+      - name: Comprobar asociación pública de Android y configuración del retorno de Discord
+        run: |
+          set -euo pipefail
+          origin=https://nextbox-store.onrender.com
+          curl -fsS --max-time 90 --retry 3 --retry-all-errors "$origin/.well-known/assetlinks.json" | jq -e '.[0].target.package_name=="io.github.boxhibi.nyxbox" and .[0].target.sha256_cert_fingerprints[0]=="89:6E:E7:EF:23:FB:3E:AD:A6:70:5C:6D:23:AC:1C:67:A9:5F:09:81:BC:BE:96:3A:A8:D2:28:36:67:53:62:18"'
+          proof=$(openssl rand -hex 32)
+          curl -fsS --max-time 90 -X POST -H "X-Nextbox-Proof: $proof" "$origin/auth/start" | jq -e --arg url "$origin/oauth/discord" '.callback==$url and (.state|length)==64 and (.client|test("^[0-9]{15,22}$"))'
       - run: node tests/nextui.cjs
       - run: CHROME_BIN=$(which google-chrome) node tests/dynamic.cjs
       - run: CHROME_BIN=$(which google-chrome) node tests/prisma.cjs
@@ -28,7 +36,7 @@ jobs:
   build:
     outputs:
       digest: ${{ steps.unsigned.outputs.digest }}
-    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.2.0'
+    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.2.1'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -143,6 +151,26 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             unzip -tq unsigned.apk "lib/$abi/libnbconnect.so"
           done
+      - name: Preparar prueba del aviso y el instalador en un emulador aislado
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p device-check app/src/androidTest/assets app/src/androidTest/java/io/github/boxhibi/nyxbox
+          cp tests/InstallCheck.java app/src/androidTest/java/io/github/boxhibi/nyxbox/
+          sed -i 's/nyxbox.PlaybackCheck/nyxbox.InstallCheck/' app/build.gradle
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.boxhibi.nyxbox" android:versionCode="56" android:versionName="2.2.2"><uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/><application android:hasCode="false" android:label="Nextbox test"/></manifest>' > "$RUNNER_TEMP/AndroidManifest.xml"
+          "$sdk/aapt" package -f -M "$RUNNER_TEMP/AndroidManifest.xml" -I "$ANDROID_HOME/platforms/android-36/android.jar" -F "$RUNNER_TEMP/fixture.apk"
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          "$sdk/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out app/src/androidTest/assets/fixture.bin "$RUNNER_TEMP/fixture.apk"
+          gradle -PnyxPreview -PnyxProduction -PnextboxReleaseRepo=Box-Hibi/box-hibi.github.io :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk device-check/
+      - uses: actions/cache/save@v4
+        with:
+          path: device-check
+          key: install-check-${{ github.run_id }}-${{ github.sha }}
       - id: unsigned
         run: echo "digest=$(sha256sum unsigned.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v4
@@ -150,7 +178,7 @@ jobs:
           path: unsigned.apk
           key: nextbox-unsigned-${{ github.run_id }}-${{ steps.unsigned.outputs.digest }}
   sign:
-    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.2.0'
+    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.2.1'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -195,7 +223,7 @@ jobs:
           if grep -q '^application-debuggable' info; then exit 1; fi
           version=$(sed -n "s/^package: .*versionName='\\([^']*\\)'.*/\\1/p" info)
           code=$(sed -n "s/^package: .*versionCode='\\([0-9]*\\)'.*/\\1/p" info)
-          [[ "$version" =~ ^2\.2\.0$ && "$code" == 54 ]]
+          [[ "$version" =~ ^2\.2\.1$ && "$code" == 55 ]]
           sha256sum Nextbox.apk > SHA256SUMS.txt
           echo "digest=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -205,7 +233,7 @@ jobs:
           path: Nextbox.apk
           key: nextbox-signed-${{ github.run_id }}-${{ steps.sign.outputs.digest }}
   reference:
-    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.2.0'
+    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.2.1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Isolate the previous official package download from
@@ -213,7 +241,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Obtener la versión oficial 2.1.1
+      - name: Obtener la versión oficial 2.2.0
         id: run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -221,13 +249,13 @@ jobs:
           set -euo pipefail
           mkdir previous
           file=previous/Nextbox.apk
-          gh release download v2.1.1 --repo "$GITHUB_REPOSITORY" --pattern Nextbox.apk --dir previous
-          echo "cb46900ba087a7cd4bd9400fa79aca317eab837fe9a3017430191c83e619a90e  $file" | sha256sum -c -
+          gh release download v2.2.0 --repo "$GITHUB_REPOSITORY" --pattern Nextbox.apk --dir previous
+          echo "b53990137cac52db999a10d9aadc0d1ca91e622cde48bec15862a5c227c4b29e  $file" | sha256sum -c -
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v4
         with:
           path: previous/Nextbox.apk
-          key: nextbox-reference-211-${{ github.run_id }}-${{ github.run_attempt }}
+          key: nextbox-reference-220-${{ github.run_id }}-${{ github.run_attempt }}
     outputs:
       attempt: ${{ steps.run.outputs.attempt }}
   upgrade:
@@ -243,9 +271,14 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: previous/Nextbox.apk
-          key: nextbox-reference-211-${{ github.run_id }}-${{ needs.reference.outputs.attempt }}
+          key: nextbox-reference-220-${{ github.run_id }}-${{ needs.reference.outputs.attempt }}
           fail-on-cache-miss: true
-      - run: echo "cb46900ba087a7cd4bd9400fa79aca317eab837fe9a3017430191c83e619a90e  previous/Nextbox.apk" | sha256sum -c -
+      - run: echo "b53990137cac52db999a10d9aadc0d1ca91e622cde48bec15862a5c227c4b29e  previous/Nextbox.apk" | sha256sum -c -
+      - uses: actions/cache/restore@v4
+        with:
+          path: device-check
+          key: install-check-${{ github.run_id }}-${{ github.sha }}
+          fail-on-cache-miss: true
       - name: Verify previous package
         run: |
           test -s previous/Nextbox.apk
@@ -286,7 +319,7 @@ jobs:
           adb shell wm density 320
           pkg=io.github.boxhibi.nyxbox
           adb install previous/Nextbox.apk
-          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.1.1'
+          adb shell dumpsys package "$pkg" | grep -F 'versionName=2.2.0'
           adb shell am start -W -n "$pkg/.MainActivity"
           sleep 4
           adb shell pidof "$pkg"
@@ -303,10 +336,20 @@ jobs:
           sleep 8
           adb shell pidof "$pkg"
           adb shell am force-stop "$pkg"
+          adb shell cmd package query-activities -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://nextbox-store.onrender.com/oauth/discord -p "$pkg" | grep -F MainActivity
+          adb uninstall "$pkg"
+          adb install device-check/app-debug.apk
+          adb install device-check/app-debug-androidTest.apk
+          adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
+          adb shell appops set "$pkg" REQUEST_INSTALL_PACKAGES allow
+          adb logcat -c
+          timeout 95 adb shell am instrument -w "$pkg.test/$pkg.InstallCheck" | tee install.txt
+          adb logcat -d -s ActivityTaskManager | grep -E 'INSTALL_RELEASE|package-archive|packageinstaller' | tail -10 || true
+          grep -F NEXTBOX_INSTALL_OK install.txt
           adb emu kill
   deliver:
     needs: [sign, upgrade, interface]
-    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.2.0'
+    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.2.1'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -325,14 +368,14 @@ jobs:
           set -euo pipefail
           sha256sum Nextbox.apk > SHA256SUMS.txt
           echo "VERIFIED_APK_SHA256=$DIGEST"
-          gh release create v2.2.0 Nextbox.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Nextbox para Android · 2.2.0" --notes "NextUI 2 permite instalar y actualizar diseños desde Nextbox Store, conservarlos sin conexión y volver a la versión anterior. Incluye controles de cristal y dial semicircular para interfaces compatibles. Android 8 o posterior. Instala Nextbox.apk sobre la edición oficial sin desinstalar."
-          gh release download v2.2.0 --repo "$GITHUB_REPOSITORY" --pattern Nextbox.apk --dir verify
+          gh release create v2.2.1 Nextbox.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Nextbox para Android · 2.2.1" --notes "Parche para Android. Discord puede volver a Nextbox mediante un enlace verificado. El botón Instalar descarga y verifica las próximas actualizaciones y abre el instalador de Android. Android puede solicitar permiso y confirmación. Instala Nextbox.apk sobre la edición oficial para conservar tus datos."
+          gh release download v2.2.1 --repo "$GITHUB_REPOSITORY" --pattern Nextbox.apk --dir verify
           echo "$DIGEST  verify/Nextbox.apk" | sha256sum -c -
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: Android-2.2.0
+          name: Android-2.2.1
           path: |
             Nextbox.apk
             SHA256SUMS.txt

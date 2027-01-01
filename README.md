@@ -2,9 +2,11 @@
 
 Reproductor para Android con interfaz en español y traducción parcial al inglés, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. Nextbox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
-[Página de Android](https://box-hibi.github.io/android/) · [Descargar Nextbox.apk](https://github.com/Box-Hibi/NextBox-android/releases/latest/download/Nextbox.apk) · [Versión oficial](https://github.com/Box-Hibi/NextBox-android/releases/tag/v2.2.0) · [Nextbox para Windows](https://box-hibi.github.io/Nextbox/) · [Publicar y enviar avisos](docs/PUBLICAR.md) · [Pruebas](docs/PRUEBAS.md) · [Licencias y créditos](CREDITOS.md)
+[Página de Android](https://box-hibi.github.io/android/) · [Descargar Nextbox.apk](https://github.com/Box-Hibi/NextBox-android/releases/latest/download/Nextbox.apk) · [Versión oficial](https://github.com/Box-Hibi/NextBox-android/releases/tag/v2.2.1) · [Nextbox para Windows](https://box-hibi.github.io/Nextbox/) · [Publicar y enviar avisos](docs/PUBLICAR.md) · [Pruebas](docs/PRUEBAS.md) · [Licencias y créditos](CREDITOS.md)
 
-## Nextbox 2.2.0
+## Nextbox 2.2.1
+
+Pulsa **Instalar** en el aviso o en la bandeja. Nextbox comprueba la descarga y abre el instalador de Android. Si Android pide permiso para instalar desde Nextbox, concédelo y vuelve a la aplicación para confirmar. Discord vuelve mediante un enlace de Android asociado al certificado oficial. Si Chrome muestra una advertencia de seguridad, cierra la página.
 
 En **Perfil → Nextbox Store**, vincula Discord, abre una interfaz y pulsa **Instalar**. Selecciónala en **Apariencia**. Las actualizaciones de cada diseño se instalan en la tienda. Puedes recuperar la versión anterior desde su ficha.
 
@@ -17,7 +19,7 @@ Para Android 8.0 o posterior. Instala el APK sobre la edición oficial para cons
 - La burbuja flotante se mueve por la pantalla y se oculta con dos toques.
 - Replay incluye canciones de tu top sin descarga manual cuando tienes conexión. Sin conexión necesita audio guardado en el dispositivo.
 
-El repositorio de Android conserva el código y la publicación original. El sitio [box-hibi.github.io](https://github.com/Box-Hibi/box-hibi.github.io/releases/tag/v2.2.0) distribuye una copia idéntica del APK firmado y su SHA-256. Para futuras actualizaciones, comprueba que el archivo publicado allí coincide con el de la publicación original antes de cambiar el [canal público](https://github.com/Box-Hibi/box-hibi.github.io/blob/main/news/feed.json).
+El repositorio de Android conserva el código y la publicación original. El sitio [box-hibi.github.io](https://github.com/Box-Hibi/box-hibi.github.io/releases/tag/v2.2.1) distribuye una copia idéntica del APK firmado y su SHA-256. Para futuras actualizaciones, comprueba que el archivo publicado allí coincide con el de la publicación original antes de cambiar el [canal público](https://github.com/Box-Hibi/box-hibi.github.io/blob/main/news/feed.json).
 
 ## Novedades de la versión 2.0.0
 

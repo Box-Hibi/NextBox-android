@@ -30,10 +30,12 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     final HibiMic mic=new HibiMic(this);
     final NextStore store=new NextStore(this);
     final ConnectClient pc=new ConnectClient(this);
+    final Updates.Installer installer=new Updates.Installer(this);
     final SharedPreferences.OnSharedPreferenceChangeListener newsListener=(p,key)->{
+        if(this.visible&&("downloaded".equals(key)||"feed".equals(key)||"transferState".equals(key)))installer.resume();
         if(this.visible&&this.ready&&!"last".equals(key))sendNews();
     };
-    void sendNews(){try{event("news",News.snapshot(this));}catch(Exception ignored){}}
+    void sendNews(){try{event("news",News.snapshot(this).put("installPending",installer.pending()));}catch(Exception ignored){}}
     private boolean showInbox;
     private String openingShare;
     private void deliverShare(){
@@ -47,7 +49,13 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             openingShare=ShareLinks.parse(i.getData());
             if(openingShare!=null){i.setData(null);deliverShare();}
         }
+        if(i!=null&&News.INSTALL.equals(i.getAction())){
+            i.setAction(null);
+            if(!installer.tap(i))return;
+            i.setAction("io.github.boxhibi.OPEN_INBOX");
+        }
         if(i!=null&&"io.github.boxhibi.OPEN_INBOX".equals(i.getAction())){
+            i.setAction(null);
             showInbox=true;
             if(ready){showInbox=false;event("openInbox",true);}
         }
@@ -118,8 +126,11 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             main.postDelayed(this,deck!=null&&deck.player.isPlaying()?450:deck!=null&&deck.player.getPlayWhenReady()?1200:5000);
         }
     };
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);installer.save(out);
+    }
     @Override public void onCreate(Bundle saved){
-        super.onCreate(saved);acceptIntent(getIntent());News.start(this);
+        super.onCreate(saved);installer.restore(saved);acceptIntent(getIntent());News.start(this);
         frame=new FrameLayout(this);
         frame.setBackgroundColor(baseColor);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(baseColor));
@@ -314,7 +325,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         super.onResume();visible=true;if(ready)pc.resume();
         if(!News.privateChannel()&&System.currentTimeMillis()-News.prefs(this).getLong("last",0)>900000)News.refresh(this);
         if(deck!=null)deck.availability.refresh();
-        News.prefs(this).registerOnSharedPreferenceChangeListener(newsListener);sendNews();
+        News.prefs(this).registerOnSharedPreferenceChangeListener(newsListener);sendNews();installer.resume();
         if(web!=null)web.onResume();
         seen=-1;
         if(deck!=null&&ready){
@@ -482,8 +493,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             if(enabled)Updates.schedule(MainActivity.this,false);
                             else Updates.disableAutomatic(MainActivity.this);
                         }
-                        case "pauseUpdate" -> Updates.pause(MainActivity.this);
-                        case "updateNow" -> Updates.open(MainActivity.this);
+                        case "pauseUpdate" -> {installer.clear();Updates.pause(MainActivity.this);}
+                        case "updateNow" -> installer.open();
                         case "createLink","readLink" -> ShareLinks.exchange(MainActivity.this,a,cmd.equals("createLink"));
                         case "loveOverlay" -> showLove(a.optBoolean("motion"));
                         case "sendCard" -> ShareLinks.send(MainActivity.this,a);
@@ -709,6 +720,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==Updates.Installer.PERMISSION){installer.permissionResult();return;}
         if(pc.scanned(code,result,data))return;
         if(result!=RESULT_OK || data==null || deck==null){if(code==4)export="";return;}
         if(code==7){

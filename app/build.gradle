@@ -21,8 +21,8 @@ android {
         def shop = project.hasProperty('nextboxStore') ? project.property('nextboxStore') : 'https://nextbox-store.onrender.com'
         if (shop && !(shop ==~ /https:\/\/[a-z0-9.-]+/)) throw new GradleException('URL de tienda no válida')
         buildConfigField 'String', 'STORE_ORIGIN', '"' + shop + '"'
-        versionCode 54
-        versionName "2.2.0"
+        versionCode 55
+        versionName "2.2.1"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')
