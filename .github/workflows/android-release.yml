@@ -24,7 +24,7 @@ jobs:
   build:
     outputs:
       digest: ${{ steps.unsigned.outputs.digest }}
-    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
+    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -146,7 +146,7 @@ jobs:
           path: unsigned.apk
           key: nextbox-unsigned-${{ github.run_id }}-${{ steps.unsigned.outputs.digest }}
   sign:
-    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
+    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -201,7 +201,7 @@ jobs:
           path: Nextbox.apk
           key: nextbox-signed-${{ github.run_id }}-${{ steps.sign.outputs.digest }}
   reference:
-    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
+    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Isolate the previous official package download from
@@ -302,7 +302,7 @@ jobs:
           adb emu kill
   deliver:
     needs: [sign, upgrade, interface]
-    if: github.event.repository.private && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
+    if: github.repository_id == '1501420122' && github.event_name == 'push' && github.event.repository.fork == false && github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.triggering_actor == 'Box-Hibi' && github.ref == 'refs/heads/distribution/android-2.1.1'
     runs-on: ubuntu-latest
     permissions:
       contents: write
