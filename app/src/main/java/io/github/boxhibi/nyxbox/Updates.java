@@ -244,8 +244,10 @@ public final class Updates extends Worker {
                     News.cancelRelease(a);a.event("toast","Verificación fallida. Descarga de nuevo.");return;
                 }
                 Uri uri=FileProvider.getUriForFile(a,PACKAGE+".updates",apk);
-                a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
-                    .setClipData(ClipData.newRawUri("Nextbox",uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                Intent install=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive");
+                install.setClipData(ClipData.newRawUri("Nextbox",uri));
+                install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                a.startActivity(install);
                 News.cancelRelease(a);
             }catch(Exception e){unavailable();}
         }
