@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 final class FloatControls {
     final Deck d;
     static final int WHITE=0xffffffff;
-    final Panel floating=new Panel(false),island=new Panel(true);
+    final Panel floating=new Panel();
     final ThreadPoolExecutor worker=new ThreadPoolExecutor(2,2,20,TimeUnit.SECONDS,
         new LinkedBlockingQueue<>(2),new ThreadPoolExecutor.DiscardOldestPolicy());
     boolean outside;
@@ -27,14 +27,9 @@ final class FloatControls {
     Panel preview;
     void adjust(String id,String key,int value){
         if(preview==null||preview!=panel(id)||preview.bar==null||preview.expanded)return;
-        if(!key.matches("scale|opacity|x|y"))return;
+        if(!key.matches("scale|opacity"))return;
         preview.temp=key;
-        preview.tempValue=switch(key){
-            case "scale" -> clamp(value,80,135);
-            case "opacity" -> clamp(value,52,98);
-            case "x" -> clamp(value,-180,180);
-            default -> clamp(value,-24,100);
-        };
+        preview.tempValue=key.equals("scale")?clamp(value,80,135):clamp(value,52,98);
         preview.layout(false);
         preview.temp="";
     }
@@ -47,11 +42,26 @@ final class FloatControls {
     }
     int accent=0xff6df3c8;
     FloatControls(Deck service){d=service;worker.allowCoreThreadTimeOut(true);images.allowCoreThreadTimeOut(true);}
+    void migrate(){
+        // One-time migration. Never activate an overlay without a previous opt-in.
+        var old=prefs();
+        if(old.contains("island.on")){
+            var e=old.edit();
+            if(old.getBoolean("island.on",false)&&!old.getBoolean("on",false)){
+                e.putBoolean("on",true);
+                for(String k:new String[]{"motion","hide","glass"})
+                    if(old.contains("island."+k))e.putBoolean(k,old.getBoolean("island."+k,false));
+                e.putInt("opacity",old.getInt("island.opacity",86));
+            }
+            for(String k:old.getAll().keySet())if(k.startsWith("island."))e.remove(k);
+            e.apply();
+        }
+    }
     int dp(int x){return Math.round(d.getResources().getDisplayMetrics().density*x);}
     SharedPreferences prefs(){return d.getSharedPreferences("float",0);}
-    Panel panel(String id){return "island".equals(id)?island:floating;}
+    Panel panel(String id){return floating;}
     boolean enabled(){return floating.active();}
-    boolean lyrics(){return floating.showLyrics()||island.showLyrics();}
+    boolean lyrics(){return floating.showLyrics();}
     static int clamp(int value,int min,int max){return Math.max(min,Math.min(value,max));}
     static String words(String text){
         return java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFD)
@@ -78,7 +88,7 @@ final class FloatControls {
         Panel p=panel(id);
         prefs().edit().putBoolean(p.prefix+"on",on).apply();
         refresh();
-        d.notifyUi((p.camera?"Isla dinámica":"Reproductor flotante")+(on?" · Activado":" · Desactivado"));
+        d.notifyUi("Burbuja musical"+(on?" · Activado":" · Desactivado"));
     }
     void theme(String color){
         if(!color.matches("#[0-9a-fA-F]{6}"))return;
@@ -89,13 +99,11 @@ final class FloatControls {
         String prefix=panel(id).prefix;
         var edit=prefs().edit();int n=data.optInt("value");
         switch(k){
-            case "auto","motion","hide","glass","below" -> edit.putBoolean(prefix+k,data.optBoolean("value"));
+            case "motion","hide","glass" -> edit.putBoolean(prefix+k,data.optBoolean("value"));
             case "scale" -> edit.putInt(prefix+k,clamp(n,80,135));
             case "opacity" -> edit.putInt(prefix+k,clamp(n,52,98));
-            case "x" -> edit.putInt(prefix+k,clamp(n,-180,180));
-            case "y" -> edit.putInt(prefix+k,clamp(n,-24,100));
             case "reset" -> {
-                for(String key:new String[]{"auto","motion","hide","glass","below","scale","opacity","x","y","widex","widey","tallx","tally"})edit.remove(prefix+key);
+                for(String key:new String[]{"motion","hide","glass","scale","opacity","widex","widey","tallx","tally"})edit.remove(prefix+key);
             }
             default -> {return;}
         }
@@ -103,21 +111,19 @@ final class FloatControls {
     }
     JSONObject options(){
         JSONObject out=new JSONObject();
-        try{for(Panel p:new Panel[]{floating,island}){
+        try{for(Panel p:new Panel[]{floating}){
             JSONObject o=new JSONObject().put("on",p.active());
-            for(String k:new String[]{"glass","auto","motion","hide","below"})o.put(k,p.flag(k));
-            for(String k:new String[]{"scale","opacity","x","y"})o.put(k,p.number(k));
-            out.put(p.camera?"island":"floating",o);
+            for(String k:new String[]{"glass","motion","hide"})o.put(k,p.flag(k));
+            for(String k:new String[]{"scale","opacity"})o.put(k,p.number(k));
+            out.put("floating",o);
         }}catch(JSONException ignored){}
         return out;
     }
     void background(boolean b){outside=b;preview("");}
-    void refresh(){floating.refresh();island.refresh();}
-    void close(){floating.remove();island.remove();worker.shutdownNow();images.shutdownNow();thumbs.stop();d.main.removeCallbacks(endPreview);}
+    void refresh(){floating.refresh();}
+    void close(){floating.remove();worker.shutdownNow();images.shutdownNow();thumbs.stop();d.main.removeCallbacks(endPreview);}
     final class Panel {
-        final boolean camera;
-        final String prefix;
-        Panel(boolean cam){camera=cam;prefix=cam?"island.":"";}
+        final String prefix="";
         boolean active(){return prefs().getBoolean(prefix+"on",false)&&Settings.canDrawOverlays(d);}
         boolean flag(String k){return prefs().getBoolean(prefix+k,!k.equals("hide"));}
         String temp="";
@@ -128,13 +134,13 @@ final class FloatControls {
         WindowManager wm;
         LinearLayout bar;
         boolean expanded,landscape,seeking,volOpen;
-        int width,height,top,bottom,cx,cy,lens,serial,pillY;
+        int width,height,serial;
         String mode="now";
         Cover cover;
         TextView title,artist,above,line,below,clock,percent,heart;
         ImageButton toggle,shuffle,repeat,prev,next;
         SeekBar progress,volume;
-        View waves;
+
         Future<?> task;
         EditText query;
         ListView list;
@@ -151,57 +157,34 @@ final class FloatControls {
             query=null;list=null;feedback=null;
         }
         void remove(){
-            d.main.removeCallbacks(pulse);cancel();
+            d.meter.bubble=false;d.main.removeCallbacks(pulse);cancel();
             if(bar!=null)try{wm.removeViewImmediate(bar);}catch(RuntimeException ignored){}
-            bar=null;expanded=false;seeking=false;volOpen=false;cover=null;waves=null;mode="now";
+            bar=null;expanded=false;seeking=false;volOpen=false;cover=null;mode="now";
         }
         String key(){return landscape?"wide":"tall";}
         void bounds(){
             var m=d.getResources().getDisplayMetrics();
-            width=m.widthPixels;height=m.heightPixels;top=bottom=lens=0;
+            width=m.widthPixels;height=m.heightPixels;
             if(Build.VERSION.SDK_INT>=30){
                 var metrics=wm.getCurrentWindowMetrics();var insets=metrics.getWindowInsets();
                 var safe=insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
                 width=metrics.getBounds().width();height=metrics.getBounds().height();
-                if(camera){
-                    top=safe.top;bottom=safe.bottom;
-                    var cut=insets.getDisplayCutout();
-                    cx=width/2;cy=Math.max(dp(18),top/2);
-                    if(flag("auto")&&cut!=null&&width<=height){
-                        for(Rect r:cut.getBoundingRects())if(r.top<=top&&r.bottom<dp(92)&&r.width()<width/2){
-                            cx=r.centerX();cy=r.centerY();lens=r.width();break;
-                        }
-                    }
-                }else{width-=safe.left+safe.right;height-=safe.top+safe.bottom;}
-            }else{
-                cx=width/2;cy=dp(20);
-                if(camera){
-                    int res=d.getResources().getIdentifier("status_bar_height","dimen","android");
-                    top=res==0?dp(32):d.getResources().getDimensionPixelSize(res);
-                }
+                width-=safe.left+safe.right;height-=safe.top+safe.bottom;
             }
             landscape=width>height;
         }
         void relocate(){
-            if(camera){
-                params.x=(landscape?width/2:cx)-params.width/2+dp(number("x"));
-                params.y=expanded?Math.max(top+dp(3),cy+dp(21+number("y"))):pillY;
-                if(expanded&&mode.equals("search"))params.y=top;
-            }else{
-                params.x=prefs().getInt(key()+"x",dp(14));
-                params.y=mode.equals("search")?dp(6):prefs().getInt(key()+"y",dp(170));
-            }
+            int x=prefs().getInt(key()+"x",dp(14)),y=prefs().getInt(key()+"y",dp(170));
+            params.x=x;params.y=mode.equals("search")?dp(6):y;
         }
         void fit(){
             if(bar==null)return;
             params.x=clamp(params.x,0,width-params.width);
-            params.y=clamp(params.y,0,height-bottom-params.height);
+            params.y=clamp(params.y,0,height-params.height);
             if(bar.isAttachedToWindow())try{wm.updateViewLayout(bar,params);}catch(RuntimeException e){remove();}
         }
         void open(String page){
             if(bar==null)return;
-            Panel other=camera?floating:island;
-            if(other.expanded)other.collapse();
             expanded=true;mode=page;layout(true);d.verses.refresh();
         }
         void collapse(){
@@ -240,7 +223,7 @@ final class FloatControls {
             Cover(){
                 super(FloatControls.this.d);
                 setContentDescription(expanded?"Minimizar reproductor":"Abrir reproductor");
-                if(!camera)setOnTouchListener(move);
+                setOnTouchListener(move);
                 setOnClickListener(v->{
                     if(expanded)collapse();else open("now");
                 });
@@ -250,7 +233,7 @@ final class FloatControls {
                 box.set(pad,pad,w-pad,w-pad);
                 clip.reset();clip.addRoundRect(box,r,r,Path.Direction.CW);
                 c.save();c.clipPath(clip);c.drawColor(0xff362433);
-                Bitmap b=NowWidget.art;
+                Bitmap b=d.output==null?NowWidget.art:null;
                 p.setStyle(Paint.Style.FILL);
                 if(b!=null&&!b.isRecycled()){
                     int s=Math.min(b.getWidth(),b.getHeight()),x=(b.getWidth()-s)/2,y=(b.getHeight()-s)/2;
@@ -264,10 +247,29 @@ final class FloatControls {
                     badge.setBounds(a,a,a+side,a+side);badge.draw(c);
                 }
                 c.restore();
-                if(!expanded&&!camera){
-                    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setStrokeCap(Paint.Cap.ROUND);
+                if(!expanded){
+                    c.drawCircle(w/2,w/2,w/2-pad,pShade());
+                    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));p.setStrokeCap(Paint.Cap.ROUND);
                     p.setColor(0x55ffffff);c.drawOval(box,p);p.setColor(accent);c.drawArc(box,-90,360*fraction,false,p);
+                    boolean moving=playing()&&flag("motion");
+                    long now=android.os.SystemClock.elapsedRealtime();
+                    int[] spectrum=d.meter.levels;
+                    p.setStrokeWidth(w*.055f);
+                    for(int i=0;i<5;i++){
+                        float x=w*(.30f+i*.10f),power=0;
+                        if(moving){
+                            power=d.output==null&&now-d.meter.captured<300?spectrum[2+5*i]/100f:
+                                (float)Math.abs(Math.sin(now/175.0+i*.86));
+                        }
+                        float h=w*(.045f+.16f*power);
+                        c.drawLine(x,w/2-h,x,w/2+h,p);
+                    }
+                    if(moving&&isShown())postInvalidateDelayed(60);
                 }
+            }
+            Paint pShade(){
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(Color.argb(flag("glass")?number("opacity")*255/100:255,6,7,11));return p;
             }
         }
         LinearLayout row(LinearLayout parent,int h){
@@ -297,19 +299,19 @@ final class FloatControls {
             b.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x55ffffff));
             b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
                 String track;
-                public void onStartTrackingTouch(SeekBar v){if(music){seeking=true;track=d.current();}}
+                public void onStartTrackingTouch(SeekBar v){if(music){seeking=true;track=currentId();}}
                 public void onProgressChanged(SeekBar v,int value,boolean user){
                     if(!user)return;
                     if(music){
-                        long ms=Math.max(0,d.player.getDuration())*value/1000;
+                        long ms=Math.max(0,duration())*value/1000;
                         clock.setText(VerseWidget.Sync.time(ms));
                         if(!seeking)command("seek",ms);
-                    }else{d.mix.change(value);percent.setText(value+" %");}
+                    }else{if(d.output!=null)d.output.level(value);else d.mix.change(value);percent.setText(value+" %");}
                 }
                 public void onStopTrackingTouch(SeekBar v){
                     if(!music)return;
                     seeking=false;
-                    if(d.current().equals(track)&&d.player.getDuration()>0)command("seek",d.player.getDuration()*v.getProgress()/1000);
+                    if(currentId().equals(track)&&duration()>0)command("seek",duration()*v.getProgress()/1000);
                 }
             });return b;
         }
@@ -321,66 +323,15 @@ final class FloatControls {
             return b;
         }
         void compact(){
-            int scale=number("scale");
-            if(!camera){
-                params.width=params.height=dp(58*scale/100);
-                bar.setBackground(null);bar.addView(cover,-1,-1);return;
-            }
-            // SystemUI can consume all touches above the status inset. Keep a visible
-            // grip in the app area. Do not place a full-width touch window over the shade.
-            int safe=Math.max(top,dp(24));
-            int offset=dp(number("x"));
-            int corridor=Math.min(Math.round(width*.205f),dp(100))-2*Math.abs(cx+offset-width/2);
-            boolean detached=flag("below")||lens==0&&flag("auto")||landscape||corridor<Math.max(dp(62),lens+dp(45));
-            int wanted=dp(82*scale/100);
-            params.width=detached?Math.min(width,Math.max(dp(78),wanted)):
-                Math.min(corridor,Math.max(Math.max(dp(62),lens+dp(45)),wanted));
-            int h=dp(32);
-            pillY=detached?safe+dp(3+Math.max(0,number("y"))):Math.max(0,cy-h/2+dp(number("y")));
-            boolean grip=pillY<safe;
-            params.height=grip?Math.max(h+dp(15),safe-pillY+dp(35)):dp(46);
-            bar.setBackground(surface(23,0xff060609,0xff010103));
-            bar.setContentDescription("Isla dinámica · abrir controles de música");
-            bar.setOnClickListener(v->open("now"));
-            bar.setOnLongClickListener(v->{open("now");return true;});
-            var pill=row(bar,grip?h:-1);
-            int side=Math.min(dp(25),(params.width-(detached?0:lens)-dp(6))/2);
-            pill.setPadding(dp(3),0,dp(3),0);
-            cover.setOnClickListener(null);cover.setClickable(false);
-            cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            pill.addView(cover,side,side);
-            pill.addView(new Space(d),new LinearLayout.LayoutParams(0,1,1));
-            waves=new View(d){
-                final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
-                @Override protected void onDraw(Canvas canvas){
-                    ink.setColor(accent);ink.setStrokeCap(Paint.Cap.ROUND);ink.setStrokeWidth(dp(2));
-                    boolean animate=d.player.isPlaying()&&flag("motion");
-                    double phase=animate?android.os.SystemClock.uptimeMillis()/160.0:0;
-                    for(int i=0;i<5;i++){
-                        float x=(i+1)*getWidth()/6f,h=dp(2)+(d.player.isPlaying()?dp(6)*(float)Math.abs(Math.sin(phase+i*.85)):0);
-                        canvas.drawLine(x,getHeight()/2f-h,x,getHeight()/2f+h,ink);
-                    }
-                    if(animate&&isShown())postInvalidateDelayed(65);
-                }
-            };
-            pill.addView(waves,side,dp(26));
-            if(grip){
-                bar.addView(new View(d){
-                    final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
-                    @Override protected void onDraw(Canvas c){
-                        float x=getWidth()/2f,y=getHeight()-dp(14);
-                        pen.setColor(0xffe1e2e7);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(dp(2));
-                        c.drawLine(x-dp(10),y,x+dp(10),y,pen);
-
-                    }
-                },-1,-1);
-            }
+            // A 42 dp disc inside a 48 dp touch target at the default scale.
+            params.width=params.height=dp(Math.max(40,48*number("scale")/100));
+            bar.setBackground(null);bar.addView(cover,-1,-1);
         }
         void layout(boolean animate){
             cancel();bar.removeAllViews();seeking=false;
             bar.setOnClickListener(null);bar.setOnLongClickListener(null);
             bar.setLongClickable(false);bar.setClickable(false);bar.setContentDescription(null);
-            waves=null;cover=new Cover();
+            cover=new Cover();
             bar.setPadding(0,0,0,0);
             boolean search=mode.equals("search");
             params.flags|=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
@@ -388,7 +339,7 @@ final class FloatControls {
             if(!expanded)compact();
             else{
                 boolean playing=mode.equals("now");
-                int usable=height-top-bottom-dp(12);
+                int usable=height-dp(12);
                 params.width=Math.min(width,dp(372));
                 params.height=Math.min(usable,dp(playing?(volOpen?410:362):(search?344:416)));
                 int pad=dp(10);
@@ -402,7 +353,7 @@ final class FloatControls {
                 int art=unit+dp(5);topRow.addView(cover,art,art);
                 var names=new LinearLayout(d);names.setOrientation(LinearLayout.VERTICAL);names.setGravity(Gravity.CENTER_VERTICAL);
                 names.setPadding(dp(10),0,dp(3),0);topRow.addView(names,new LinearLayout.LayoutParams(0,-1,1));
-                if(!camera)names.setOnTouchListener(move);
+                names.setOnTouchListener(move);
                 title=text(names,17,WHITE,true);artist=text(names,13,0xffcbd3df,false);
                 artist.setPadding(0,dp(3),0,0);
                 heart=chip(topRow,"♡","Favorito",false,v->{try{d.browser.toggleFavorite();update();}catch(Exception e){notice("No se pudo cambiar el favorito");}});
@@ -492,7 +443,7 @@ final class FloatControls {
             feedback.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(28)));
             list=new ListView(d);list.setDividerHeight(0);bar.addView(list,new LinearLayout.LayoutParams(-1,0,1));
             if(mode.equals("search"))feedback.setText("Busca en tu música y en la fuente elegida");
-            else if(mode.equals("queue"))render(d.queue(),false,true);
+            else if(mode.equals("queue"))render(tracks(),false,true);
             else load(mode,"");
         }
         void search(boolean submit){
@@ -595,7 +546,7 @@ final class FloatControls {
                         }catch(Exception ignored){}
                     });
                     name.setText(t.optString(playlists?"name":"title","Sin título"));
-                    name.setTextColor(d.current().equals(t.optString("id"))?accent:WHITE);
+                    name.setTextColor(currentId().equals(t.optString("id"))?accent:WHITE);
                     ((TextView)names.getChildAt(1)).setText(playlists?(tracks==null?0:tracks.length())+" canciones":t.optString("artist"));
                     return item;
                 }
@@ -605,8 +556,8 @@ final class FloatControls {
                     JSONObject selected=data.getJSONObject(i);
                     if(playlists){render(selected.getJSONArray("tracks"),false,false);return;}
                     if(queue){
-                        JSONObject actual=d.at(i);
-                        if(actual==null||!actual.getString("id").equals(selected.getString("id"))){render(d.queue(),false,true);return;}
+                        JSONObject actual=tracks().optJSONObject(i);
+                        if(actual==null||!actual.getString("id").equals(selected.getString("id"))){render(tracks(),false,true);return;}
                         d.command("skip",new JSONObject().put("i",i));
                     }else d.command("start",new JSONObject().put("queue",data).put("i",i));
                     open("now");
@@ -619,32 +570,45 @@ final class FloatControls {
                 return true;
             });
         }
+        boolean playing(){return d.output==null?d.player.isPlaying():d.output.playing();}
+        long duration(){return d.output==null?d.player.getDuration():d.output.duration();}
+        String currentId(){return d.output==null?d.current():d.output.current().optString("id");}
+        JSONArray tracks(){return d.output==null?d.queue():d.output.queue;}
         void update(){
             if(bar==null)return;
-            var p=d.player;long duration=p.getDuration(),pos=Math.max(0,p.getCurrentPosition());
+            var remote=d.output;
+            d.meter.bubble=remote==null&&!expanded&&flag("motion")&&playing();
+            var p=d.player;long duration=duration(),pos=remote==null?Math.max(0,p.getCurrentPosition()):remote.position();
             cover.fraction=duration>0?Math.min(1f,(float)pos/duration):0;cover.invalidate();
-            if(waves!=null)waves.invalidate();if(!expanded)return;
+            if(!expanded)return;
             var meta=p.getMediaMetadata();title.setText(meta.title);artist.setText(meta.artist);
             boolean live=d.liveRadio(),play=p.getPlayWhenReady()&&p.getPlaybackState()!=androidx.media3.common.Player.STATE_ENDED;
-            heart.setVisibility(live?View.GONE:View.VISIBLE);
+            if(remote!=null){
+                title.setText(remote.current().optString("title"));artist.setText(remote.current().optString("artist"));
+                live=false;play=remote.playing();
+            }
+            heart.setVisibility(live||remote!=null?View.GONE:View.VISIBLE);
             boolean liked=d.prefs.getStringSet("favoriteIds",java.util.Collections.emptySet()).contains(d.current());
             heart.setText(liked?"♥":"♡");heart.setTextColor(liked?accent:WHITE);
             heart.setContentDescription(liked?"Quitar de favoritos":"Añadir a favoritos");
             if(!mode.equals("now"))return;
             toggle.setContentDescription(play?"Pausar":"Reproducir");toggle.setImageResource(play?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
-            int mode=p.getRepeatMode();repeat.setImageResource(mode==1?R.drawable.repeat_one:mode==2?R.drawable.repeat_all:R.drawable.repeat_off);
+            int mode=remote==null?p.getRepeatMode():remote.repeat();repeat.setImageResource(mode==1?R.drawable.repeat_one:mode==2?R.drawable.repeat_all:R.drawable.repeat_off);
             repeat.setContentDescription(mode==1?"Repetir una":mode==2?"Repetir todas":"Repetición desactivada");
             for(var b:new ImageButton[]{prev,next,repeat,shuffle}){
-                boolean show=!live&&(p.getMediaItemCount()>1||b==repeat);
+                boolean show=!live&&(remote!=null||p.getMediaItemCount()>1||b==repeat);
                 b.setVisibility(show?View.VISIBLE:View.GONE);
-                b.setColorFilter((b==repeat&&mode!=0)||(b==shuffle&&p.getShuffleModeEnabled())?accent:WHITE);
+                b.setColorFilter((b==repeat&&mode!=0)||(b==shuffle&&(remote==null?p.getShuffleModeEnabled():remote.now.optBoolean("shuffle")))?accent:WHITE);
             }
-            progress.setVisibility(!live&&duration>0&&p.isCurrentMediaItemSeekable()?View.VISIBLE:View.GONE);
+            progress.setVisibility(!live&&duration>0&&(remote!=null||p.isCurrentMediaItemSeekable())?View.VISIBLE:View.GONE);
             if(!seeking){
                 progress.setProgress(Math.round(cover.fraction*1000));
                 clock.setText(live?"En directo":VerseWidget.Sync.time(pos)+" / "+VerseWidget.Sync.time(Math.max(0,duration)));
             }
-            if(volOpen){volume.setProgress(d.mix.level());percent.setText(d.mix.level()+" %");}
+            if(volOpen){int level=remote==null?d.mix.level():remote.volume();volume.setProgress(level);percent.setText(level+" %");}
+            if(remote!=null){
+                above.setText("");below.setText("");line.setText(remote.connected()?"♫  "+remote.name():"PC sin conexión");return;
+            }
             var v=d.verses;long ms=pos+v.offset;
             var active=v.lines.floorEntry(ms);
             var before=active==null?null:v.lines.lowerEntry(active.getKey());
@@ -662,7 +626,7 @@ final class FloatControls {
             update();d.main.postDelayed(this,expanded?450:1250);
         }};
         void refresh(){
-            if(!active()||preview!=this&&(!outside||d.current().isEmpty()||flag("hide")&&!d.player.getPlayWhenReady())){
+            if(!active()||preview!=this&&(!outside||currentId().isEmpty()||flag("hide")&&!playing())){
                 if(bar!=null)remove();return;
             }
             if(bar!=null){update();return;}
@@ -672,13 +636,6 @@ final class FloatControls {
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,PixelFormat.TRANSLUCENT);
             params.gravity=Gravity.TOP|Gravity.LEFT;
             params.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
-            if(camera){
-                params.flags|=WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
-                if(Build.VERSION.SDK_INT>=30){
-                    params.setFitInsetsTypes(0);
-                    params.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-                }else if(Build.VERSION.SDK_INT>=28)params.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            }
             bar=new LinearLayout(d){
                 @Override protected void onConfigurationChanged(Configuration c){
                     super.onConfigurationChanged(c);

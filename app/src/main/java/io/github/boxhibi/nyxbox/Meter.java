@@ -22,7 +22,7 @@ final class Meter implements TeeAudioProcessor.AudioBufferSink {
     }
     private final float[] window=new float[2048];
     private int stride,cursor;
-    volatile boolean listening;
+    volatile boolean listening,bubble;
     volatile int[] levels=new int[32];
     volatile long captured;
     @Override public void flush(int rate,int channels,int encoding){
@@ -33,7 +33,7 @@ final class Meter implements TeeAudioProcessor.AudioBufferSink {
         if(rate>0)for(int k=0;k<32;k++)coeff[k]=2*Math.cos(2*Math.PI*Math.min(rate*.45,50*Math.pow(300,k/31.0))/rate);
     }
     @Override public void handleBuffer(ByteBuffer source){
-        if(stride<=0||!listening)return;
+        if(stride<=0||!(listening||bubble))return;
         ByteBuffer b=source.duplicate().order(ByteOrder.nativeOrder());
         for(int p=Math.max(b.position(),b.limit()-2048*stride);p+stride<=b.limit();p+=stride){
             float mono=0;
@@ -49,7 +49,7 @@ final class Meter implements TeeAudioProcessor.AudioBufferSink {
         System.arraycopy(samples,0,frame,2048-split,split);
         double[] bank=coeff;
         try{analysis.execute(()->{
-            try{if(listening&&ticket==generation)analyze(bank,ticket,now);}
+            try{if((listening||bubble)&&ticket==generation)analyze(bank,ticket,now);}
             finally{busy=false;}
         });}catch(RejectedExecutionException stopped){busy=false;}
     }

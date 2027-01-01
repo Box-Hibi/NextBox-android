@@ -30,16 +30,15 @@ function pcPanel(){
  image:'No se pudo leer la imagen. Elige una captura nítida con el QR completo de tu propia PC.',
  scanner:'No se pudo abrir el lector. Prueba con una imagen local del QR.',
  idle:'Abre Nextbox Connect en la PC. Conecta ambos dispositivos a la misma red y escanea el QR o introduce el código de seis dígitos.',connecting:'Conectando con la PC…',offline:'No se encontró la PC. Usa la misma red local y revisa la dirección elegida en Nextbox Connect.',denied:pcLink.pairing?'La PC rechazó la solicitud o venció el QR. Genera uno nuevo y aprueba el acceso en la PC.':'La PC rechazó la sesión guardada. Cierra otras sesiones y vuelve a vincular.',certificate:'La identidad no coincide. No se envió la clave. Comprueba la dirección y la huella en tu PC antes de volver a vincular.',clock:'Certificado fuera de vigencia. Revisa la fecha y hora de ambos equipos.',address:'El certificado no corresponde a esta dirección. Revisa la red elegida en la PC.',tls:'No se pudo establecer la conexión segura. Revisa la red privada elegida en Windows y el puerto de Nextbox. Si usas VPN, prueba sin ella.',invalid:'El código o la respuesta de la PC no es compatible.',timeout:'La PC no respondió a tiempo. Verifica la red y que Nextbox Connect esté abierto.'};
- const control=(cmd,key,label)=>B('pcControl',icon(key,false,26),'icon',cmd,label);
  const detail=pcLink.endpoint&&pcLink.fingerprint?'<div class="pcEndpoint"><b>'+esc(pcLink.endpoint)+'</b><span>Huella esperada · '+esc(pcLink.fingerprint)+'</span></div>':'';
  const busy=['scanning','reading','approval','connecting'].includes(pcLink.status);
- const live='<div class="pcStatus">'+icon('monitorMusic')+esc('Conectado a '+pcName())+'</div>'+
- '<div id="pcArt"></div><h3 id="pcTitle"></h3><p id="pcArtist"></p>'+
- '<input type="range" id="pcSeek" min="0" max="1000" aria-label="Posición en PC"><div class="meta"><span id="pcPos"></span><span id="pcDuration"></span></div>'+
- '<div class="pcControls">'+control('shuffle','shuffle','Aleatorio')+control('previous','prev','Anterior')+control('toggle','play','Reproducir')+control('next','next','Siguiente')+control('repeat','repeat','Repetición')+'</div>'+
- '<label class="line pcVolume">Volumen<input type="range" id="pcVolume" min="0" max="100"><span></span></label>'+
+ const live='<div class="outputList">'+
+ action('pcOutput','monitorMusic',pcName(),'pc',pcLink.selected?'Reproduciendo aquí':'Usar esta PC')+
+ action('pcOutput','headphones','Este teléfono','phone',pcLink.selected?'Cambiar al teléfono': 'Reproduciendo aquí')+'</div>'+
+ (pcLink.selected?'<label class="line pcVolume">Volumen de la PC<input type="range" id="pcVolume" min="0" max="100"><span></span></label>':'')+
  action('pcSearch','search','Buscar en PC')+action('pcQueue','queue','Cola de la PC');
  show('connect','Nextbox Connect',(pcOnline()?live:'<p class="sub" role="status">'+esc(messages[pcLink.status]||messages.offline)+'</p>'+detail)+
+ (!pcOnline()&&pcLink.selected?action('pcOutput','headphones','Usar este teléfono','phone','La PC podría seguir sonando'):'')+
  (!pcOnline()&&pcLink.paired&&!busy?action('pcRetry','sync','Volver a conectar','',pcName()):'')+
  (!pcOnline()&&!busy?action('pcCode','monitorMusic','Vincular con código','','Usa la IP de la PC y los seis dígitos')+action('pcDiscover','search','Buscar equipos cercanos')+'<div id="nearbyPCs" aria-live="polite"></div>'+
  (pcLink.paired?'<div class="field"><input id="pcAddress" maxlength="15" placeholder="IP de tu PC vinculada" aria-label="IP local">'+I('pcAddressGo','arrow','Reconectar por IP')+'</div>':''):'')+
@@ -49,29 +48,18 @@ function pcPanel(){
  if(pcOnline())paintPc();else if(pcDiscovering||nearbyPCs.length)nearbyRows()
 }
 function paintPc(){
- const s=pcNow;
- if(dialog!=='connect'||!$('#pcTitle'))return;
- $('#pcTitle').textContent=s.title||'Sin reproducción';
- $('#pcArtist').textContent=s.artist||'';
- const art=$('#pcArt'),cover=typeof s.cover==='string'&&/^https:\/\/([a-z0-9-]+\.)+(ytimg\.com|googleusercontent\.com|ggpht\.com|sndcdn\.com|bcbits\.com)\//i.test(s.cover)&&s.cover.length<1500?s.cover:'';
- if(art.dataset.cover!==cover){art.dataset.cover=cover;art.innerHTML=cover?artwork({cover},false):icon('music',false,60)}
- const play=sheet.querySelector('[data-a=toggle]');
- if(play.dataset.state!==String(!!s.playing)){
-  play.dataset.state=String(!!s.playing);play.innerHTML=icon(s.playing?'pause':'play',true,24);
-  play.setAttribute('aria-label',s.playing?'Pausar':'Reproducir')
+ for(const b of document.querySelectorAll('.outputList button')){
+  const selected=b.dataset.a===(pcLink.selected?'pc':'phone');
+  b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected))
  }
- for(const cmd of ['repeat','shuffle'])sheet.querySelector('[data-a='+cmd+']').setAttribute('aria-pressed',String(!!s[cmd]));
- const seek=$('#pcSeek'),vol=$('#pcVolume');
- seek.disabled=!(s.durationMs>0);
- if(!seek.matches(':active'))seek.value=seek.disabled?0:1000*s.positionMs/s.durationMs;
- if(!vol.matches(':active'))vol.value=s.volume??0;
- for(const el of [seek,vol])pcRange(el);
- $('#pcDuration').textContent=time(s.durationMs/1000)
+ const el=$('#pcVolume');
+ if(dialog!=='connect'||!el)return;
+ if(!el.matches(':active'))el.value=pcNow.volume??0;
+ pcRange(el)
 }
 function pcRange(el){
  el.style.setProperty('--progress',100*el.value/el.max+'%');
- if(el.id==='pcSeek')$('#pcPos').textContent=time(el.value*(+pcNow.durationMs||0)/1000000);
- else el.nextElementSibling.textContent=el.value+'%'
+ el.nextElementSibling.textContent=el.value+'%'
 }
 function pcSearch(){
  show('pcSearch','Buscar en PC','<div class="field"><input type="search" id="pcQuery" placeholder="Canción o artista" maxlength="180" enterkeyhint="search" aria-label="Buscar en PC">'+I('pcSubmit','search','Buscar')+'</div><div id="pcResults" aria-live="polite"></div>');
@@ -86,7 +74,9 @@ function pcEvent(m){
   return
  }
  if(m.type==='connection'){
+  const firstLink=m.status==='online'&&pcLink.status!=='online'&&m.selected;
   pcLink=m;
+  if(firstLink&&dialog==='connect'){close();toast('Salida de audio · '+pcName())}
   if(!pcOnline()){
    pcNow={};pcResults=[];pcQuery=0;pcWaiting=0;clearTimeout(pcTimer);clearTimeout(pcSearchTimer)
   }
@@ -115,7 +105,7 @@ function pcEvent(m){
  }
 }
 function paintPcQueue(){
- const items=Array.isArray(pcNow.queue)?pcNow.queue:[];
+ const items=Array.isArray(pcNow.queue)?pcNow.queue.slice((pcNow.index??-1)+1):[];
  const html=items.slice(0,100).map((t,i)=>'<div class="line pcRow">'+(i+1)+title(t?.title||'Canción',t?.artist||'')+'</div>').join('')||empty('queue','Cola vacía');
  if($('#pcRows').dataset.value!==html){$('#pcRows').innerHTML=html;$('#pcRows').dataset.value=html}
 }
@@ -157,10 +147,9 @@ const pcActions={
  },
  pcScanFile:()=>send('pc',{action:'scanFile'}),pcScan:()=>send('pc',{action:'scan'}),pcRetry:()=>send('pc',{action:'retry'}),
  pcForget:()=>send('pc',{action:'forget'}),pcSearch,
- pcControl(cmd){
-  if(cmd==='toggle')return pcSend(pcNow.playing?'pause':'play');
-  if(['shuffle','repeat'].includes(cmd))return pcSend(cmd,{enabled:!pcNow[cmd]});
-  if(['previous','next'].includes(cmd))pcSend(cmd)
+ pcOutput(id){
+  send('pc',{action:'output',pc:id==='pc'});close();
+  toast('Salida de audio · '+(id==='pc'?pcName():'Este teléfono'))
  },
  pcQueue(){show('pcQueue','Cola de la PC','<div id="pcRows"></div>');paintPcQueue();pcSend('state')},
  pcSubmit(){
@@ -181,8 +170,8 @@ const pcActions={
  nextboxFile(){shareJson(true)}
 };
 document.addEventListener('keydown',e=>{if(e.target.id==='pcQuery'&&e.key==='Enter'&&!e.isComposing)pcActions.pcSubmit()});
-document.addEventListener('input',e=>{if(['pcSeek','pcVolume'].includes(e.target.id))pcRange(e.target)});
+document.addEventListener('input',e=>{if(e.target.id==='pcVolume')pcRange(e.target)});
 document.addEventListener('change',e=>{
  if(e.target.id==='pcVolume')pcSend('volume',{value:+e.target.value});
- if(e.target.id==='pcSeek')pcSend('seek',{positionMs:Math.round(e.target.value*pcNow.durationMs/1000)})
+
 });

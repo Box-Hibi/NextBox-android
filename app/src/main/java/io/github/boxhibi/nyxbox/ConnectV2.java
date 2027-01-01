@@ -58,6 +58,33 @@ final class ConnectV2 {
         return new JSONObject().put("source","youtube").put("trackId",id).put("title",t.optString("title"))
             .put("artist",t.optString("artist")).put("durationMs",Math.round(t.optDouble("duration",0)*1000));
     }
+    // Only send public IDs and bounded metadata. Local file paths never leave this phone.
+    static JSONObject selection(JSONArray rows,int selected,boolean modern)throws Exception{
+        if(selected<0||selected>=rows.length())return null;
+        int first=modern?Math.max(0,selected-60):selected;
+        JSONArray out=new JSONArray();
+        int index=-1;
+        for(int i=first;i<rows.length()&&out.length()<200;i++){
+            JSONObject t=rows.optJSONObject(i);
+            if(t==null||!"YouTube".equals(t.optString("source")))continue;
+            String id=t.optString("id");
+            if(id.length()>1500)continue;
+            JSONObject r;
+            try{r=row(t);}catch(Exception unsupported){continue;}
+            String title=t.optString("title","").replaceAll("[\\p{Cntrl}]"," ").trim();
+            String artist=t.optString("artist","").replaceAll("[\\p{Cntrl}]"," ").trim();
+            if(title.isEmpty())title="Nextbox";
+            if(i==selected)index=out.length();
+            out.put(new JSONObject().put("kind","song").put("source","YouTube")
+                .put("id","https://www.youtube.com/watch?v="+r.getString("trackId"))
+                .put("title",title.substring(0,Math.min(title.length(),160)))
+                .put("artist",artist.substring(0,Math.min(artist.length(),120)))
+                .put("duration",Math.max(0,Math.min(86400,t.optLong("duration")))));
+        }
+        if(index<0)return null;
+        return new JSONObject().put("format","nyx-playlist-1").put("name","Nextbox Android")
+            .put("index",index).put("tracks",out);
+    }
     String command(JSONObject m)throws Exception{
         String action=m.getString("type");
         JSONObject p=new JSONObject();
@@ -76,6 +103,12 @@ final class ConnectV2 {
                 JSONObject d=m.getJSONObject("data");
                 JSONArray tracks=d.getJSONArray("tracks"),out=new JSONArray();
                 for(int i=0;i<tracks.length();i++)out.put(row(tracks.getJSONObject(i)));
+                if(action.equals("playPlaylist")){
+                    p.put("index",d.optInt("index"));
+                    if(m.optLong("positionMs")>0){
+                        action="transferPlayback";p.put("positionMs",Math.min(86400000,m.optLong("positionMs")));
+                    }
+                }
                 p.put("name",d.optString("name","Android")).put("tracks",out);
             }
             case "unlink","previous","next","play","pause" -> {}
@@ -104,7 +137,10 @@ final class ConnectV2 {
                 .put("playing",p.optBoolean("playing")).put("positionMs",p.optLong("positionMs"))
                 .put("durationMs",p.optLong("durationMs")).put("volume",p.optInt("volume"))
                 .put("repeat",!"off".equals(p.optString("repeat","off"))).put("shuffle",p.optBoolean("shuffle"))
-                .put("queue",p.optJSONArray("queue"));
+                 .put("trackId",t==null?"":t.optString("trackId","")).put("source",t==null?"":t.optString("source",""))
+                .put("repeatMode",switch(p.optString("repeat")){case "one"->1;case "all"->2;default->0;})
+                .put("index",p.optInt("index",-1)).put("loading",p.optBoolean("loading"))
+                .put("playbackError",p.optBoolean("playbackError")).put("queue",p.optJSONArray("queue"));
         }
         if(p!=null&&p.has("tracks")){
             JSONArray rows=p.getJSONArray("tracks"),items=new JSONArray();hits.clear();

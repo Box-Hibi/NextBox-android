@@ -31,20 +31,68 @@ final class ConnectClient {
     private void requestState(){
         try{send(new JSONObject().put("type","state"));}catch(Exception ignored){}
     }
-    private boolean online, stopped, wantsPair, scanning;
+    boolean online;
+    private boolean stopped, wantsPair, scanning;
     private static final int QR_FILE=19473;
     private int scanTicket;
     private String endpoint="", fingerprint="";
     private int retries;
-    private String status="idle", device="";
+    private String status="idle";
+    String device="";
     private final Runnable retry=()->resume();
     private final Runnable timeout=()->failed("timeout");
     ConnectClient(MainActivity activity){host=activity;}
     private SharedPreferences prefs(){return host.getSharedPreferences("pc-v1",0);}
+    private PcPlayback session=new PcPlayback(this);
+    private long controlId=10000000;
+    boolean modern(){return v2!=null;}
+    boolean selected(){return host.deck!=null&&host.deck.output==session;}
+    void notice(String text){host.event("toast",text);}
+    void control(JSONObject command)throws Exception{
+        command.put("id",++controlId);
+        if(!online||!send(command))notice("La PC está desconectada. Reintenta o elige Este teléfono.");
+    }
+    private void publish(boolean force){
+        Deck d=host.deck;
+        if(d==null)return;
+        d.bubble.refresh();
+        try{if(force||host.visible())host.event("state",d.state(force?-1:d.rev));}catch(Exception ignored){}
+    }
+    private void select(boolean pc,boolean transfer)throws Exception{
+        Deck d=host.deck;
+        if(d==null||pc&&!online)return;
+        if(pc&&!selected()){
+            boolean active=transfer&&d.player.isPlaying()&&!d.liveRadio();
+            d.leaveWorld();d.leaveExplore();d.cancelRecovery();d.crossfade.cancel();d.radio.silence();
+            d.player.pause();if(d.videoOpen())d.toggleVideo(false);
+            d.output=session;
+            if(active)session.route("start",new JSONObject().put("queue",d.queue())
+                .put("i",d.player.getCurrentMediaItemIndex()).put("resume",d.player.getCurrentPosition()));
+            requestState();
+        }else if(!pc&&selected()){
+            if(online)control(new JSONObject().put("type","pause"));
+            d.output=null;
+        }
+        prefs().edit().putBoolean("phone",!pc).apply();
+        publish(true);
+    }
+    void detach(){
+        if(selected()){host.deck.output=null;host.deck.bubble.refresh();}
+        stop();
+    }
+    void background(){if(selected()&&online)stopDiscovery();else stop();}
+    private void deliver(JSONObject event)throws Exception{
+        if("state".equals(event.optString("type"))){
+            session.accept(event);
+            if(selected())publish(false);
+        }
+        host.event("pc",event);
+    }
     private void status(String state){
         status=state;
+        if(selected()&&!online)publish(false);
         try{host.event("pc",new JSONObject().put("type","connection").put("status",state)
-            .put("paired",prefs().contains("peer")).put("name",device)
+            .put("selected",selected()).put("paired",prefs().contains("peer")).put("name",device)
             .put("endpoint",endpoint).put("fingerprint",fingerprint).put("pairing",wantsPair));}catch(Exception ignored){}
     }
     private void reset(){
@@ -77,6 +125,7 @@ final class ConnectClient {
     }
     void command(JSONObject a)throws Exception{
         switch(a.optString("action")){
+            case "output" -> {select(a.optBoolean("pc"),true);status(status);}
             case "pairCode" -> {
                 if(online||scanning||socket!=null)return;
                 var fields=new android.widget.LinearLayout(host);
@@ -127,6 +176,8 @@ final class ConnectClient {
             }
             case "scan","scanFile" -> {
                 stopDiscovery();
+                if(selected())select(false,false);
+                session=new PcPlayback(this);
                 reset();scanTicket++;scanning=true;wantsPair=true;retries=0;
                 device=endpoint=fingerprint="";
                 status("scanning");
@@ -140,6 +191,8 @@ final class ConnectClient {
                 }catch(RuntimeException e){scanning=false;failed("scanner");}
             }
             case "forget" -> {
+                if(selected())select(false,false);
+                session=new PcPlayback(this);
                 if(online){send(new JSONObject().put("type","unlink"));socket.close(1000,"unlink");socket=null;}
                 prefs().edit().clear().apply();device=endpoint=fingerprint="";scanning=false;scanTicket++;wantsPair=false;reset();status("idle");
             }
@@ -356,16 +409,18 @@ final class ConnectClient {
                     .put("port",qr.getInt("port")).put("sha256",qr.getString("sha256")).put("name",device).put("token",credential);
                 if(v2!=null)stored.put("deviceId",qr.getString("deviceId"));
                 prefs().edit().putString("peer",stored.toString()).apply();
+                boolean pairing=wantsPair;
                 host.main.removeCallbacks(timeout);online=true;wantsPair=false;retries=0;
+                if(pairing||!prefs().getBoolean("phone",false))select(true,pairing);
                 status("online");requestState();return;
             }
             if(v2!=null){
                 JSONObject event=v2.receive(msg);
-                if(event!=null)host.event("pc",event);
+                if(event!=null)deliver(event);
                 return;
             }
             if(type.matches("state|results|ack|error")){
-                msg.remove("token");host.event("pc",msg);
+                msg.remove("token");deliver(msg);
             }
         }catch(Exception e){failed("invalid");}
     }

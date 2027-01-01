@@ -1,18 +1,18 @@
-name: Nextbox Connect · Android 36
+name: Nextbox Android 37 · Prueba privada
 on:
   push:
-    branches: [test/connect-android-36]
+    branches: [test/android-37-flotante-connect-video]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: connect-test-36
+  group: android-37
   cancel-in-progress: true
 jobs:
   apk:
-    if: github.repository == 'Box-Hibi/NyxBox' && github.actor == 'Box-Hibi' && github.ref == 'refs/heads/test/connect-android-36'
+    if: github.repository == 'Box-Hibi/NextBox-android' && github.actor == 'Box-Hibi' && github.ref == 'refs/heads/test/android-37-flotante-connect-video'
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 28
     steps:
@@ -32,7 +32,7 @@ jobs:
       - name: Verificar Connect y compilar cliente nativo para los cuatro ABI
         run: |
           set -euo pipefail
-          node --check app/src/main/assets/connect.js
+          for js in app/src/main/assets/*.js; do node --check "$js"; done
           cd connect-android
           cargo test
           cargo build --lib --locked
@@ -41,6 +41,7 @@ jobs:
           echo '260c4b1e22b1db9e110ee441c4f13ce115f841fa48c41d78750986214b395557  jna.jar' | sha256sum -c -
           echo '3ea61b2a06e31edf1c91134fe9106b0ebb16628be169f3db75bc7a2b06b45796  json.jar' | sha256sum -c -
           javac --release 17 -cp json.jar:jna.jar -d test-classes ../app/src/main/java/io/github/boxhibi/nyxbox/ConnectV2.java Check.java
+          java -ea -cp test-classes:json.jar:jna.jar io.github.boxhibi.nyxbox.Check
           LAN=$(python3 -c "import subprocess,ipaddress; print(next(i for i in subprocess.check_output(['hostname','-I'],text=True).split() if '.' in i and ipaddress.ip_address(i).is_private))")
           timeout 80 cargo run --example android_pair --locked -- "$LAN"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"
@@ -96,24 +97,18 @@ jobs:
       - name: Compilar y verificar la APK de prueba
         run: |
           set -euo pipefail
-          gradle -PnyxPreview :app:assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk Nextbox-Connect-beta36.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Nextbox-Connect-beta36.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging Nextbox-Connect-beta36.apk | head -1 || true
+          gradle -PnyxPreview :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk Nextbox-Android-beta37.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Nextbox-Android-beta37.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging Nextbox-Android-beta37.apk | head -1 || true
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
-            unzip -tq Nextbox-Connect-beta36.apk "lib/$abi/libnbconnect.so"
+            unzip -tq Nextbox-Android-beta37.apk "lib/$abi/libnbconnect.so"
           done
-          sha256sum Nextbox-Connect-beta36.apk
-      - name: Guardar la APK verificada como borrador privado
-        if: github.event.repository.private && github.run_attempt == 1
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          apk=Nextbox-Connect-beta36.apk
-          tag="connect36-test-${GITHUB_RUN_ID}"
-          sum=$(sha256sum "$apk" | cut -d' ' -f1)
-          gh release create "$tag" "$apk" --draft --prerelease --target "$GITHUB_SHA" --title "Nextbox Prueba · Android beta 36 · QR y código" --notes "APK de prueba separada para Windows RC3. Sin actualización automática. SHA-256 $sum"
-          gh release view "$tag" --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[]|{name,size,digest}]}'
-          gh release download "$tag" -p "$apk" -D "$RUNNER_TEMP/check"
-          test "$sum" = "$(sha256sum "$RUNNER_TEMP/check/$apk" | cut -d' ' -f1)"
+          sha256sum Nextbox-Android-beta37.apk
+      - name: Conservar prueba solo en Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nextbox-Android-beta37
+          path: Nextbox-Android-beta37.apk
+          if-no-files-found: error
+          retention-days: 14

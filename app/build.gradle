@@ -11,7 +11,7 @@ android {
         targetSdk 36
         def preview = project.hasProperty('nyxPreview')
         manifestPlaceholders = [nyxLabel: 'Nextbox Prueba']
-        if (preview && !project.hasProperty('nyxProduction')) applicationIdSuffix = '.preview.nextbox.connect36'
+        if (preview && !project.hasProperty('nyxProduction')) applicationIdSuffix = '.preview.nextbox.connect37'
         def channelRepo = project.findProperty('nextboxReleaseRepo') ?: ''
         if (channelRepo && !(channelRepo ==~ /Box-Hibi\/[A-Za-z0-9_-]+/)) throw new GradleException('Repositorio de distribución no válido')
         buildConfigField 'boolean', 'PRIVATE_CHANNEL', channelRepo ? 'false' : 'true'
@@ -20,8 +20,8 @@ android {
         def shop = project.hasProperty('nextboxStore') ? project.property('nextboxStore') : 'https://nextbox-store.onrender.com'
         if (shop && !(shop ==~ /https:\/\/[a-z0-9.-]+/)) throw new GradleException('URL de tienda no válida')
         buildConfigField 'String', 'STORE_ORIGIN', '"' + shop + '"'
-        versionCode 49
-        versionName "2.1.0-beta.36"
+        versionCode 50
+        versionName "2.1.0-beta.37"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/world')

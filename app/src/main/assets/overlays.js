@@ -1,8 +1,8 @@
 'use strict';
-// Android stores the two preferences independently. Only reflect permission grants after onResume.
-const surfaceNames={floating:'Reproductor flotante',island:'Isla dinámica'};
-const surfaceDefaults={on:false,glass:true,opacity:86,scale:100,auto:true,below:true,x:0,y:0,motion:true,hide:false};
-let surfaces={floating:{...surfaceDefaults},island:{...surfaceDefaults}},surfaceId='floating',lastSurfaceColor='';
+// Android stores the overlay preference. Only reflect permission grants after onResume.
+const surfaceNames={floating:'Burbuja musical'};
+const surfaceDefaults={on:false,glass:true,opacity:86,scale:100,motion:true,hide:false};
+let surfaces={floating:{...surfaceDefaults}},surfaceId='floating',lastSurfaceColor='';
 function surfaceTheme(){
  const color=playerAccent();
  if(color!==lastSurfaceColor){lastSurfaceColor=color;send('overlayTheme',{color})}
@@ -20,13 +20,12 @@ function surfaceView(id){
  if(!Object.prototype.hasOwnProperty.call(surfaceNames,id))return;
  surfaceId=id;
  send('overlayPreview',{id:surfaces[id].on?id:''});
- const cam=id==='island',o=surfaces[id];
+ const o=surfaces[id];
  const range=(k,label,min,max,u='%')=>'<label class="surfaceRange"><span>'+label+'</span><output>'+o[k]+u+'</output><input type="range" data-surface="'+k+'" data-unit="'+u+'" aria-label="'+label+'" min="'+min+'" max="'+max+'" value="'+o[k]+'"></label>';
  const toggle=(k,label)=>surfaceToggle(id,k,label);
- show('overlay',surfaceNames[id],'<div class="surfaceDemo '+(cam?'lens':'')+'"><div>'+artwork(current()||db.history[0])+(cam?'<i></i>':title(current()?.title||'Nextbox',current()?.artist||'Reproductor'))+icon('pause',true,18)+'</div></div>'+
- '<p class="sub">'+(cam?'Toca la isla o mantén pulsada la barra bajo la cámara. Si se cruza con las notificaciones, coloca la isla debajo de la barra de estado.':'Arrastra la burbuja para moverla. Tócala para buscar canciones, abrir tu biblioteca o desplegar el volumen.')+'</p>'+
- (o.on?action('surfaceLive','tune','Probar en pantalla','','Vista real durante un minuto'):'')+toggle('on','Mostrar al salir de Nextbox')+toggle('glass','Liquid Glass')+(o.glass?range('opacity','Opacidad',52,98):'')+range('scale',cam?'Ancho de la isla':'Tamaño de la burbuja',80,135)+
- (cam?toggle('below','Debajo de la barra de estado')+toggle('auto','Detectar la cámara')+range('x','Desplazamiento horizontal',-180,180,' dp')+range('y','Desplazamiento vertical',-24,100,' dp'):'')+
+ show('overlay',surfaceNames[id],'<div class="surfaceDemo"><div class="orbDemo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>'+
+ '<p class="sub">Arrastra el círculo a cualquier parte de la pantalla. Tócalo para ver la letra, buscar música o abrir tus playlists. La posición se guarda por separado en vertical y horizontal.</p>'+
+ (o.on?action('surfaceLive','tune','Probar en pantalla','','Vista real durante un minuto'):'')+toggle('on','Mostrar al salir de Nextbox')+toggle('glass','Liquid Glass')+(o.glass?range('opacity','Opacidad',52,98):'')+range('scale','Tamaño de la burbuja',80,135)+
  toggle('motion','Animaciones')+toggle('hide','Ocultar en pausa')+action('surfaceReset','sync','Restablecer diseño')+action('looks','back','Apariencia','app'));
  refreshSurfaceDemo()
 }
@@ -34,9 +33,9 @@ function refreshSurfaceDemo(){
  const el=$('.surfaceDemo>div');if(!el)return;
  const c={...surfaces[surfaceId]};
  for(const e of document.querySelectorAll('[data-surface]'))c[e.dataset.surface]=+e.value;
- el.parentElement.classList.toggle('under',!!c.below);
+ el.classList.toggle('still',!c.motion);
  el.style.backgroundColor='rgba(9,13,20,'+(c.glass?c.opacity/100:1)+')';
- el.style.transform='translate('+Math.round(c.x*.35)+'px,'+Math.round(c.y*.26+(c.below?20:0))+'px) scale('+(c.scale/100)+')'
+ el.style.transform='scale('+(c.scale/100)+')'
 }
 function overlayEvent(v){
  for(const id of Object.keys(surfaceNames))if(v[id])surfaces[id]={...surfaceDefaults,...v[id]};
