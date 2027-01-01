@@ -28,7 +28,7 @@ body #player[data-style=video] .dock{height:clamp(44px,7vh,72px);justify-content
 body #player[data-style=video] .trackBar{gap:13px}
 body #player[data-style=video] .trackTitle{font-size:clamp(19px,5.4vw,28px);line-height:1.22;letter-spacing:-.035em}
 body #player[data-style=video] .artist{font-size:14px;color:#fffd}
-.clipArt,.clipArt img{display:block;width:clamp(46px,14vw,65px);aspect-ratio:1;flex:none;border-radius:8px;object-fit:cover}
+.stageThumb,.stageThumb img{display:block;width:clamp(46px,14vw,65px);aspect-ratio:1;flex:none;border-radius:8px;object-fit:cover}
 .clipVerse{font-size:clamp(17px,4.5vw,23px);text-align:left;line-height:1.28;letter-spacing:-.02em;
  padding:6px 0 12px;width:95%;text-shadow:0 1px 8px #000a}
 .clipVerse strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -52,7 +52,7 @@ body #player[data-style=video] .artist{font-size:14px;color:#fffd}
  body #player[data-style=video] .playerInfo .transport .icon{height:44px}
  body #player[data-style=video] .playerInfo .transport .playBtn{height:42px;width:42px}
  body #player[data-style=video] .clipVerse{position:fixed;bottom:12%;left:5%;width:37%;font-size:17px}
- body #player[data-style=video] .clipArt,body #player[data-style=video] .clipArt img{width:40px}
+ body #player[data-style=video] .stageThumb,body #player[data-style=video] .stageThumb img{width:40px}
  body #player[data-style=video] .top{top:var(--safe)}
  body #player[data-style=video] #seek{height:24px}
 }

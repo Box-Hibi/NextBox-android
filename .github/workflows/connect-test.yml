@@ -53,8 +53,9 @@ jobs:
           curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/json/json/20250517/json-20250517.jar -o json.jar
           echo '260c4b1e22b1db9e110ee441c4f13ce115f841fa48c41d78750986214b395557  jna.jar' | sha256sum -c -
           echo '3ea61b2a06e31edf1c91134fe9106b0ebb16628be169f3db75bc7a2b06b45796  json.jar' | sha256sum -c -
-          javac --release 17 -cp json.jar:jna.jar -d test-classes ../app/src/main/java/io/github/boxhibi/nyxbox/ConnectV2.java Check.java
+          javac --release 17 -cp json.jar:jna.jar -d test-classes ../app/src/main/java/io/github/boxhibi/nyxbox/ConnectV2.java Check.java ../app/src/main/java/io/github/boxhibi/nyxbox/PcPlayback.java RouteCheck.java
           java -ea -cp test-classes:json.jar:jna.jar io.github.boxhibi.nyxbox.Check
+          java -ea -cp test-classes:json.jar:jna.jar io.github.boxhibi.nyxbox.RouteCheck
           LAN=$(python3 -c "import subprocess,ipaddress; print(next(i for i in subprocess.check_output(['hostname','-I'],text=True).split() if '.' in i and ipaddress.ip_address(i).is_private))")
           timeout 80 cargo run --example android_pair --locked -- "$LAN"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"

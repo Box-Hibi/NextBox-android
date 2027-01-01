@@ -54,7 +54,7 @@ const assert = require('node:assert/strict');
       await page.waitForTimeout(250);
       const details=await value(()=>{
         const r=k=>{let el=$(k);let {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height].map(Math.round)};
-        return {cover:r('#cover'),verse:r('#verse'),thumb:r('.clipArt'),top:r('.top'),controls:r('.transport'),dock:r('#player .dock'),behind:commandsSent.filter(([c])=>c==='texture').at(-1)[1].behind};
+        return {cover:r('#cover'),verse:r('#verse'),thumb:r('.stageThumb'),top:r('.top'),controls:r('.transport'),dock:r('#player .dock'),behind:commandsSent.filter(([c])=>c==='texture').at(-1)[1].behind};
       });
       console.log(width,height,details);
       assert.deepEqual(details.cover,[0,0,width,height]);

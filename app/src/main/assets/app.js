@@ -1172,7 +1172,7 @@ function full(change=false){
  <div class="top">${I('minimize','down','Minimizar')}${`<div class="avSwitch" style="visibility:${!state.remote&&(state.video||videoCapable(t))?'visible':'hidden'}">${B('audioOnly',tr('Canción','Song'),!state.video?'selected':'')+B('videoOnly',tr('Vídeo','Video'),state.video?'selected':'')}</div>`}${light?like:''}${state.video?'':B('dj',hibiImage(),'djKey','','DJ Hibi')}${state.video?I('screenOptions','tune','Ajustar vídeo'):I('nowMenu','more','Opciones')}</div>
  <div id="cover" class="${style}${state.playing?' running':''}">${artwork(t,true)+sleeve(style)}</div>
  <div class="playerInfo">${state.video?B('lyrics','<strong id="verse"></strong>','clipVerse','','Ver letra'):''}
- <div class="line trackBar">${state.video?'<div class="clipArt">'+artwork(t)+'</div>':''}<div class="grow"><div class="trackTitle cut">${esc(t.title)}</div>${B('artist',esc(t.artist),'artist cut')}</div>${light?'':like}</div>
+ <div class="line trackBar">${state.video?'<div class="stageThumb">'+artwork(t)+'</div>':''}<div class="grow"><div class="trackTitle cut">${esc(t.title)}</div>${B('artist',esc(t.artist),'artist cut')}</div>${light?'':like}</div>
  <div class="timeline">${useDuo('lineStyle')&&!state.video?duoWave():''}<canvas id="barSeek" aria-hidden="true"></canvas><input id="seek" aria-label="Posición" type="range" min="0" max="1000" step="1" value="0">
  <div class="meta"><span id="pos"></span>${volumeButton()}<button id="retry" data-do="toggle" ${state.error?'':'hidden'}>Reintentar</button><span id="duration"></span></div></div>
  <div class="transport">${transport()}</div></div>
